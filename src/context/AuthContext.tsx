@@ -14,7 +14,7 @@ interface AuthContextValue {
     password: string;
     cref?: string;
     phone?: string;
-  }) => Promise<UserProfile>;
+  }) => Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }>;
   signOut: () => Promise<void>;
 }
 
@@ -63,9 +63,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cref?: string;
       phone?: string;
     }) => {
-      const created = await dataService.signUpPersonal(input);
-      setUser(created);
-      return created;
+      const result = await dataService.signUpPersonal(input);
+      if (result.user) {
+        setUser(result.user);
+      }
+      return result;
     },
     []
   );

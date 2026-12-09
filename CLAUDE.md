@@ -157,7 +157,7 @@ skill não existir nesse diretório, registrar aqui qual faltou.
 
 ## Pendências ANTES do build
 1. Samuel escolhe o NOME (FOC Treino / FOC Forma / FOC Performance).
-2. ~~Samuel cria o projeto no Supabase (conta dele)~~ **FEITO (09/dez/2026):** projeto criado — ref `sfeqenjhqnktidqnacvg`, URL `https://sfeqenjhqnktidqnacvg.supabase.co` já configurada em `.env.local`. **Falta apenas:** Samuel entregar a `anon key` via Secure Vault para preencher `VITE_SUPABASE_ANON_KEY` em `.env.local` (service role NUNCA no frontend) e rodar `supabase/migrations/001_initial_schema.sql`.
+2. ~~Samuel cria o projeto no Supabase (conta dele)~~ **CONCLUÍDO (09/dez/2026):** projeto `sfeqenjhqnktidqnacvg` (`https://sfeqenjhqnktidqnacvg.supabase.co`) criado, migração `001_initial_schema.sql` (10 tabelas + RLS + 2 buckets) e GRANTs aplicados, `.env.local` configurado com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, conexão live verificada.
 3. Samuel confirma o uso dos GIFs do ExerciseDB V1 (ver "ATENÇÃO" acima).
 
 ## Decisões
@@ -193,5 +193,10 @@ skill não existir nesse diretório, registrar aqui qual faltou.
 - **Módulo Fluxos Integrados (Auth, Painel Personal, Treino Aluno, Check-in, Gate LGPD):** `src/App.test.tsx` — 5/5 testes aprovados.
 - **Typecheck + Build PWA:** `npm run lint` (`tsc --noEmit`) e `npm run build` (`tsc -b && vite build` com geração de `dist/manifest.webmanifest` e `dist/sw.js`) concluídos com zero erros.
 - **Verificação E2E em Navegador Real (Chromium headless 1440px e 375px):** todos os fluxos validados sem erros de console, sem overflow horizontal, download real de relatório PDF validado, cache/manifesto PWA verificado e revisão visual das capturas concluída.
+- **Verificação Live Supabase (`sfeqenjhqnktidqnacvg`, 09/dez/2026):**
+  - App rebuildado em modo Supabase (`npm run build`), saindo do Modo Demo Local (banner demo e contas demo ocultados, campos limpos, chamadas reais para `https://sfeqenjhqnktidqnacvg.supabase.co/auth/v1/token`).
+  - `npm run verify:supabase` (`scripts/verify-supabase-live.mjs`) confirmou: HTTP 200 nas 10 tabelas (`profiles`, `students`, `exercises`, `workout_plans`, `workout_days`, `workout_exercises`, `workout_checkins`, `assessments`, `assessment_photos`, `lgpd_consents`), RLS bloqueando escrita anônima com Postgres `42501`, buckets `exercise-media` e `evolution-photos` acessíveis e Supabase Auth ativo.
+  - **Observação de Auth (`mailer_autoconfirm: false`):** o projeto exige confirmação de e-mail em novos cadastros antes de liberar sessão JWT autenticada (`auth.uid()`). Ajustamos `signUpPersonal`, `getSessionUser` (auto-upsert de `profiles` no 1º login confirmado) e `listExercises` (auto-seed do catálogo pt-BR com UUIDs reais no Postgres) para suportar esse fluxo nativamente. Para rodar o ciclo completo autenticado `INSERT -> SELECT -> DELETE`, basta executar `TEST_EMAIL=... TEST_PASSWORD=... npm run verify:supabase` com uma conta confirmada (ou desativar "Confirm email" temporariamente no painel Auth).
+  - `vitest.config.ts` configurado com `envDir: './src/test'` para manter os 16 testes unitários isolados de `.env.local`.
 
 - Projeto Supabase criado 09/dez pelo Samuel: ref sfeqenjhqnktidqnacvg, URL https://sfeqenjhqnktidqnacvg.supabase.co. .env.local com VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (anon via Secure Vault; service_role nunca no frontend). Migracao 001_initial_schema.sql pronta p/ rodar no SQL Editor.

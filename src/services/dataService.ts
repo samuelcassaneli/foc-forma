@@ -99,12 +99,37 @@ export const dataService = {
     if (supabase) {
       const { data } = await supabase.auth.getUser();
       if (!data.user) return null;
-      const { data: profile } = await supabase
+
+      let { data: profile } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', data.user.id)
-        .single();
-      if (!profile) return null;
+        .maybeSingle();
+
+      // Auto-cria o perfil no primeiro login após confirmação de e-mail (respeita RLS profiles_insert_own)
+      if (!profile) {
+        const meta = (data.user.user_metadata ?? {}) as Record<string, string | undefined>;
+        const role: UserRole = meta.role === 'aluno' ? 'aluno' : 'personal';
+        const fullName =
+          meta.full_name?.trim() || data.user.email?.split('@')[0] || 'Usuário FOC Forma';
+        const { data: created, error: createErr } = await supabase
+          .from('profiles')
+          .upsert(
+            {
+              id: data.user.id,
+              role,
+              full_name: fullName,
+              email: (data.user.email ?? '').toLowerCase(),
+              phone: meta.phone?.trim() || null,
+              cref: meta.cref?.trim() || null,
+            },
+            { onConflict: 'id' }
+          )
+          .select()
+          .single();
+        if (createErr || !created) return null;
+        profile = created;
+      }
 
       let studentRecordId: string | undefined;
       if (profile.role === 'aluno') {
@@ -179,34 +204,54 @@ export const dataService = {
     password: string;
     cref?: string;
     phone?: string;
-  }): Promise<UserProfile> {
+  }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
     const cleanEmail = input.email.trim().toLowerCase();
     const supabase = getSupabaseClient();
     if (supabase) {
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
         password: input.password,
+        options: {
+          data: {
+            role: 'personal',
+            full_name: input.fullName.trim(),
+            phone: input.phone?.trim() || null,
+            cref: input.cref?.trim() || null,
+          },
+        },
       });
       if (error || !data.user) {
         throw new Error(error?.message || 'Não foi possível criar sua conta.');
       }
-      const { error: profErr } = await supabase.from('profiles').insert({
-        id: data.user.id,
-        role: 'personal',
-        full_name: input.fullName.trim(),
-        email: cleanEmail,
-        phone: input.phone?.trim() || null,
-        cref: input.cref?.trim() || null,
-      });
+
+      // Quando "Confirm email" está ativo no Supabase Auth, data.session vem null até o usuário confirmar o link
+      if (!data.session) {
+        return { user: null, emailConfirmationRequired: true };
+      }
+
+      const { error: profErr } = await supabase.from('profiles').upsert(
+        {
+          id: data.user.id,
+          role: 'personal',
+          full_name: input.fullName.trim(),
+          email: cleanEmail,
+          phone: input.phone?.trim() || null,
+          cref: input.cref?.trim() || null,
+        },
+        { onConflict: 'id' }
+      );
       if (profErr) throw new Error(profErr.message);
 
       return {
-        id: data.user.id,
-        role: 'personal',
-        fullName: input.fullName.trim(),
-        email: cleanEmail,
-        phone: input.phone?.trim(),
-        cref: input.cref?.trim(),
+        user: {
+          id: data.user.id,
+          role: 'personal',
+          fullName: input.fullName.trim(),
+          email: cleanEmail,
+          phone: input.phone?.trim(),
+          cref: input.cref?.trim(),
+        },
+        emailConfirmationRequired: false,
       };
     }
 
@@ -230,7 +275,7 @@ export const dataService = {
     const { password: _p, ...profile } = created;
     void _p;
     window.localStorage.setItem(SESSION_KEY, JSON.stringify(profile));
-    return profile;
+    return { user: profile, emailConfirmationRequired: false };
   },
 
   async signOut(): Promise<void> {
@@ -535,14 +580,43 @@ export const dataService = {
   async listExercises(actor: UserProfile): Promise<Exercise[]> {
     const supabase = getSupabaseClient();
     if (supabase) {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('exercises')
         .select('*')
         .order('name_pt');
       if (error) throw new Error(error.message);
-      if (!data || data.length === 0) {
-        return DEMO_EXERCISES;
+
+      // Se a tabela ainda estiver vazia para o personal, semeia automaticamente o catálogo base pt-BR com UUIDs reais no Postgres
+      if ((!data || data.length === 0) && actor.role === 'personal') {
+        const seedRows = DEMO_EXERCISES.map((ex) => ({
+          trainer_id: actor.id,
+          exercisedb_id: ex.exercisedbId ?? null,
+          name_pt: ex.namePt,
+          name_en: ex.nameEn ?? null,
+          muscle_group: ex.muscleGroup,
+          secondary_muscles: ex.secondaryMuscles,
+          equipment: ex.equipment,
+          media_url: ex.mediaUrl ?? null,
+          media_type: ex.mediaType,
+          is_custom_upload: false,
+          attribution: ex.attribution ?? null,
+          steps_pt: ex.stepsPt,
+          common_mistakes_pt: ex.commonMistakesPt,
+        }));
+        const seeded = await supabase.from('exercises').insert(seedRows).select('*').order('name_pt');
+        if (!seeded.error && seeded.data) {
+          data = seeded.data;
+        }
       }
+
+      if (!data || data.length === 0) {
+        return [];
+      }
+
+      const patternByExDb = new Map(
+        DEMO_EXERCISES.filter((e) => e.exercisedbId).map((e) => [e.exercisedbId!, e.animationPattern])
+      );
+
       return data.map((row) => ({
         id: row.id,
         trainerId: row.trainer_id,
@@ -558,7 +632,7 @@ export const dataService = {
         attribution: row.attribution ?? undefined,
         stepsPt: row.steps_pt ?? [],
         commonMistakesPt: row.common_mistakes_pt ?? [],
-        animationPattern: 'press',
+        animationPattern: (row.exercisedb_id && patternByExDb.get(row.exercisedb_id)) || 'press',
       }));
     }
 

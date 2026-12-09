@@ -10,24 +10,35 @@ export function AuthPage() {
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<'login' | 'cadastro'>('login');
-  const [email, setEmail] = useState('personal@focforma.demo');
-  const [password, setPassword] = useState('demo123');
+  const [email, setEmail] = useState(isSupabaseReady ? '' : 'personal@focforma.demo');
+  const [password, setPassword] = useState(isSupabaseReady ? '' : 'demo123');
   const [fullName, setFullName] = useState('');
   const [cref, setCref] = useState('');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setInfoMessage(null);
     setSubmitting(true);
     try {
-      const profile =
-        mode === 'login'
-          ? await signIn(email, password)
-          : await signUpPersonal({ fullName, email, password, cref, phone });
-      navigate(profile.role === 'personal' ? '/personal' : '/aluno', { replace: true });
+      if (mode === 'login') {
+        const profile = await signIn(email, password);
+        navigate(profile.role === 'personal' ? '/personal' : '/aluno', { replace: true });
+      } else {
+        const result = await signUpPersonal({ fullName, email, password, cref, phone });
+        if (result.emailConfirmationRequired) {
+          setInfoMessage(
+            'Conta criada no Supabase! Verifique seu e-mail para confirmar o cadastro e depois faça login.'
+          );
+          setMode('login');
+        } else if (result.user) {
+          navigate(result.user.role === 'personal' ? '/personal' : '/aluno', { replace: true });
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha na autenticação.');
     } finally {
@@ -220,6 +231,15 @@ export function AuthPage() {
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               />
             </Field>
+
+            {infoMessage && (
+              <div
+                role="status"
+                className="rounded-lg border border-[#bde4d0] bg-[#e7f5ee] px-3.5 py-2.5 text-sm text-[#157F4C]"
+              >
+                {infoMessage}
+              </div>
+            )}
 
             {error && (
               <div

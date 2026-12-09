@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
-    "vendor:gifs": "node scripts/vendor-exercise-gifs.mjs"
+    "vendor:gifs": "node scripts/vendor-exercise-gifs.mjs",
+    "verify:supabase": "node scripts/verify-supabase-live.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",
