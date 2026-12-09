@@ -536,7 +536,16 @@ $$;
 
 grant execute on function public.get_my_subscription_status() to authenticated;
 
--- Garante registro de cortesia para a conta do dono (se já existir em profiles)
+-- Re-sincroniza profiles.email com o e-mail do Auth (desfaz qualquer e-mail editado à mão)
+update public.profiles p
+set email = lower(u.email)
+from auth.users u
+where u.id = p.id
+  and u.email is not null
+  and p.email is distinct from lower(u.email);
+
+-- Garante registro de cortesia para a conta do dono, selecionada pelo e-mail CONFIRMADO do Auth
+-- (nunca pelo profiles.email, que é editável pelo próprio usuário)
 insert into public.trainer_subscriptions (
   trainer_id,
   plan_code,
@@ -545,13 +554,15 @@ insert into public.trainer_subscriptions (
   provider
 )
 select
-  p.id,
+  u.id,
   'owner_exempt',
   'cortesia',
   0,
   'manual'
-from public.profiles p
-where lower(p.email) in ('samuel@focsmart.com.br')
+from auth.users u
+join public.profiles p on p.id = u.id
+where lower(u.email) in ('samuel@focsmart.com.br')
+  and u.email_confirmed_at is not null
 on conflict (trainer_id) do update
 set status = 'cortesia',
     plan_code = 'owner_exempt',
