@@ -157,12 +157,16 @@ skill não existir nesse diretório, registrar aqui qual faltou.
 
 ## Pendências ANTES do build
 1. Samuel escolhe o NOME (FOC Treino / FOC Forma / FOC Performance).
-2. Samuel cria o projeto no Supabase (conta dele) e entrega as chaves via
-   Secure Vault (anon key para o app; service role NUNCA no frontend).
+2. ~~Samuel cria o projeto no Supabase (conta dele)~~ **FEITO (09/dez/2026):** projeto criado — ref `sfeqenjhqnktidqnacvg`, URL `https://sfeqenjhqnktidqnacvg.supabase.co` já configurada em `.env.local`. **Falta apenas:** Samuel entregar a `anon key` via Secure Vault para preencher `VITE_SUPABASE_ANON_KEY` em `.env.local` (service role NUNCA no frontend) e rodar `supabase/migrations/001_initial_schema.sql`.
 3. Samuel confirma o uso dos GIFs do ExerciseDB V1 (ver "ATENÇÃO" acima).
 
 ## Decisões
 - **09/dez/2026 — Nome escolhido:** FOC Forma (Samuel). Build autônomo iniciado em 09/dez/2026.
+- **09/dez/2026 — Projeto Supabase provisionado pelo Samuel:**
+  - Ref: `sfeqenjhqnktidqnacvg` | URL: `https://sfeqenjhqnktidqnacvg.supabase.co`.
+  - `.env.local` criado localmente (fora do Git via `.gitignore`) com `VITE_SUPABASE_URL` preenchida e `VITE_SUPABASE_ANON_KEY=` aguardando preenchimento pelo Samuel.
+  - Documentado em `SUPABASE_SETUP.md` com links diretos para o SQL Editor e API Keys do projeto.
+  - Camada `src/services/dataService.ts` com 100% dos métodos (auth, alunos, LGPD, exercícios, fichas de treino, check-ins, avaliações e fotos privadas com signed URL) prontos para Supabase assim que a `anon key` for inserida.
 - **09/dez/2026 — Stack Frontend:** React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + `vite-plugin-pwa` (Workbox) + React Router v7 + Recharts + jsPDF + Lucide React.
   - *Motivo:* PWA web offline-first (o aluno consulta treino, cadência e faz check-in na academia mesmo com sinal ruim), deploy estático gratuito sem servidor intermediário, falando direto com o Supabase Free via Auth + Postgres RLS + Storage.
 - **09/dez/2026 — Arquitetura Dual-Mode (Supabase pronto + Modo Demo Local):**
@@ -189,3 +193,5 @@ skill não existir nesse diretório, registrar aqui qual faltou.
 - **Módulo Fluxos Integrados (Auth, Painel Personal, Treino Aluno, Check-in, Gate LGPD):** `src/App.test.tsx` — 5/5 testes aprovados.
 - **Typecheck + Build PWA:** `npm run lint` (`tsc --noEmit`) e `npm run build` (`tsc -b && vite build` com geração de `dist/manifest.webmanifest` e `dist/sw.js`) concluídos com zero erros.
 - **Verificação E2E em Navegador Real (Chromium headless 1440px e 375px):** todos os fluxos validados sem erros de console, sem overflow horizontal, download real de relatório PDF validado, cache/manifesto PWA verificado e revisão visual das capturas concluída.
+
+- Projeto Supabase criado 09/dez pelo Samuel: ref sfeqenjhqnktidqnacvg, URL https://sfeqenjhqnktidqnacvg.supabase.co. .env.local com VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (anon via Secure Vault; service_role nunca no frontend). Migracao 001_initial_schema.sql pronta p/ rodar no SQL Editor.

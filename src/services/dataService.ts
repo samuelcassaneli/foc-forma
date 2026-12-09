@@ -661,6 +661,61 @@ export const dataService = {
   // FICHAS DE TREINO
   // --------------------------------------------------------------------------
   async listWorkoutPlans(actor: UserProfile, studentId?: string): Promise<WorkoutPlan[]> {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      let query = supabase
+        .from('workout_plans')
+        .select(
+          `
+          *,
+          workout_days (
+            *,
+            workout_exercises (*)
+          )
+        `
+        )
+        .order('created_at', { ascending: false });
+
+      if (studentId) {
+        query = query.eq('student_id', studentId);
+      }
+
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        trainerId: row.trainer_id,
+        studentId: row.student_id,
+        title: row.title,
+        objective: row.objective ?? '',
+        active: row.active,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at ?? undefined,
+        days: ((row.workout_days ?? []) as Array<Record<string, unknown>>)
+          .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+          .map((d) => ({
+            id: String(d.id),
+            code: String(d.code),
+            name: String(d.name),
+            weekdayHint: String(d.weekday_hint ?? ''),
+            sortOrder: Number(d.sort_order ?? 0),
+            exercises: ((d.workout_exercises ?? []) as Array<Record<string, unknown>>)
+              .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+              .map((ex) => ({
+                id: String(ex.id),
+                exerciseId: String(ex.exercise_id),
+                sortOrder: Number(ex.sort_order ?? 0),
+                sets: Number(ex.sets),
+                reps: String(ex.reps),
+                loadKg: Number(ex.load_kg ?? 0),
+                restSeconds: Number(ex.rest_seconds ?? 60),
+                notes: ex.notes ? String(ex.notes) : undefined,
+              })),
+          })),
+      }));
+    }
+
     const allowedStudents = await this.listStudents(actor);
     const allowedIds = new Set(allowedStudents.map((s) => s.id));
     if (studentId && !allowedIds.has(studentId)) {
@@ -681,6 +736,97 @@ export const dataService = {
     }
     const student = await this.getStudentById(actor, plan.studentId);
     if (!student) throw new Error('Aluno não pertence a este personal.');
+
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      let planId = plan.id;
+      if (planId) {
+        const { error: updErr } = await supabase
+          .from('workout_plans')
+          .update({
+            title: plan.title,
+            objective: plan.objective,
+            active: plan.active,
+            starts_at: plan.startsAt,
+            ends_at: plan.endsAt ?? null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', planId)
+          .eq('trainer_id', actor.id);
+        if (updErr) throw new Error(updErr.message);
+
+        // Recria dias/exercícios de forma limpa para refletir edição completa
+        const { error: delDaysErr } = await supabase
+          .from('workout_days')
+          .delete()
+          .eq('plan_id', planId);
+        if (delDaysErr) throw new Error(delDaysErr.message);
+      } else {
+        if (plan.active) {
+          await supabase
+            .from('workout_plans')
+            .update({ active: false })
+            .eq('student_id', plan.studentId)
+            .eq('trainer_id', actor.id);
+        }
+        const { data: insertedPlan, error: insErr } = await supabase
+          .from('workout_plans')
+          .insert({
+            trainer_id: actor.id,
+            student_id: plan.studentId,
+            title: plan.title,
+            objective: plan.objective,
+            active: plan.active,
+            starts_at: plan.startsAt,
+            ends_at: plan.endsAt ?? null,
+          })
+          .select()
+          .single();
+        if (insErr || !insertedPlan) {
+          throw new Error(insErr?.message || 'Erro ao criar ficha de treino.');
+        }
+        planId = insertedPlan.id;
+      }
+
+      for (let dIdx = 0; dIdx < plan.days.length; dIdx++) {
+        const day = plan.days[dIdx];
+        const { data: insertedDay, error: dayErr } = await supabase
+          .from('workout_days')
+          .insert({
+            plan_id: planId,
+            code: day.code,
+            name: day.name,
+            weekday_hint: day.weekdayHint || null,
+            sort_order: dIdx,
+          })
+          .select()
+          .single();
+        if (dayErr || !insertedDay) {
+          throw new Error(dayErr?.message || 'Erro ao salvar divisão de treino.');
+        }
+
+        if (day.exercises.length > 0) {
+          const { error: exErr } = await supabase.from('workout_exercises').insert(
+            day.exercises.map((item, eIdx) => ({
+              workout_day_id: insertedDay.id,
+              exercise_id: item.exerciseId,
+              sort_order: eIdx,
+              sets: item.sets,
+              reps: item.reps,
+              load_kg: item.loadKg,
+              rest_seconds: item.restSeconds,
+              notes: item.notes || null,
+            }))
+          );
+          if (exErr) throw new Error(exErr.message);
+        }
+      }
+
+      const refreshed = await this.listWorkoutPlans(actor, plan.studentId);
+      const found = refreshed.find((p) => p.id === planId);
+      if (!found) throw new Error('Erro ao recarregar ficha salva.');
+      return found;
+    }
 
     const store = loadStore();
     const normalized: WorkoutPlan = {
@@ -709,6 +855,33 @@ export const dataService = {
   // CHECK-INS DE TREINO (Aluno registra; Personal acompanha)
   // --------------------------------------------------------------------------
   async listCheckins(actor: UserProfile, studentId?: string): Promise<WorkoutCheckin[]> {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      let query = supabase
+        .from('workout_checkins')
+        .select('*')
+        .order('performed_date', { ascending: false });
+      if (studentId) {
+        query = query.eq('student_id', studentId);
+      }
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        studentId: row.student_id,
+        workoutDayId: row.workout_day_id,
+        workoutExerciseId: row.workout_exercise_id,
+        exerciseId: row.exercise_id,
+        performedDate: row.performed_date,
+        completed: row.completed,
+        actualLoadKg: Number(row.actual_load_kg ?? 0),
+        actualReps: row.actual_reps ?? '',
+        rpe: row.rpe ?? undefined,
+        studentNote: row.student_note ?? undefined,
+        createdAt: row.created_at,
+      }));
+    }
+
     const allowedStudents = await this.listStudents(actor);
     const allowedIds = new Set(allowedStudents.map((s) => s.id));
     if (studentId && !allowedIds.has(studentId)) {
@@ -726,6 +899,55 @@ export const dataService = {
   ): Promise<WorkoutCheckin> {
     const student = await this.getStudentById(actor, input.studentId);
     if (!student) throw new Error('Acesso negado para registrar check-in.');
+
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { data: existing } = await supabase
+        .from('workout_checkins')
+        .select('id')
+        .eq('student_id', input.studentId)
+        .eq('workout_exercise_id', input.workoutExerciseId)
+        .eq('performed_date', input.performedDate)
+        .maybeSingle();
+
+      const payload = {
+        student_id: input.studentId,
+        workout_day_id: input.workoutDayId,
+        workout_exercise_id: input.workoutExerciseId,
+        exercise_id: input.exerciseId,
+        performed_date: input.performedDate,
+        completed: input.completed,
+        actual_load_kg: input.actualLoadKg,
+        actual_reps: input.actualReps,
+        rpe: input.rpe ?? null,
+        student_note: input.studentNote ?? null,
+      };
+
+      const { data, error } = existing
+        ? await supabase
+            .from('workout_checkins')
+            .update(payload)
+            .eq('id', existing.id)
+            .select()
+            .single()
+        : await supabase.from('workout_checkins').insert(payload).select().single();
+
+      if (error || !data) throw new Error(error?.message || 'Erro ao registrar check-in.');
+      return {
+        id: data.id,
+        studentId: data.student_id,
+        workoutDayId: data.workout_day_id,
+        workoutExerciseId: data.workout_exercise_id,
+        exerciseId: data.exercise_id,
+        performedDate: data.performed_date,
+        completed: data.completed,
+        actualLoadKg: Number(data.actual_load_kg ?? 0),
+        actualReps: data.actual_reps ?? '',
+        rpe: data.rpe ?? undefined,
+        studentNote: data.student_note ?? undefined,
+        createdAt: data.created_at,
+      };
+    }
 
     const store = loadStore();
     const existingIdx = store.checkins.findIndex(
@@ -757,6 +979,100 @@ export const dataService = {
     actor: UserProfile,
     studentId?: string
   ): Promise<PhysicalAssessment[]> {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      let query = supabase
+        .from('assessments')
+        .select('*, assessment_photos (*)')
+        .order('assessed_at', { ascending: false });
+      if (studentId) {
+        query = query.eq('student_id', studentId);
+      }
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+
+      const students = await this.listStudents(actor);
+      const studentMap = new Map(students.map((s) => [s.id, s]));
+
+      const results: PhysicalAssessment[] = [];
+      for (const row of data ?? []) {
+        const st = studentMap.get(row.student_id);
+        const circumferences = {
+          chestCm: row.circ_chest_cm ?? undefined,
+          waistCm: row.circ_waist_cm ?? undefined,
+          abdomenCm: row.circ_abdomen_cm ?? undefined,
+          hipCm: row.circ_hip_cm ?? undefined,
+          rightArmCm: row.circ_right_arm_cm ?? undefined,
+          leftArmCm: row.circ_left_arm_cm ?? undefined,
+          rightThighCm: row.circ_right_thigh_cm ?? undefined,
+          leftThighCm: row.circ_left_thigh_cm ?? undefined,
+          calfCm: row.circ_calf_cm ?? undefined,
+        };
+        const skinfolds = {
+          chestMm: row.sf_chest_mm ?? undefined,
+          midaxillaryMm: row.sf_midaxillary_mm ?? undefined,
+          tricepsMm: row.sf_triceps_mm ?? undefined,
+          subscapularMm: row.sf_subscapular_mm ?? undefined,
+          abdomenMm: row.sf_abdomen_mm ?? undefined,
+          suprailiacMm: row.sf_suprailiac_mm ?? undefined,
+          thighMm: row.sf_thigh_mm ?? undefined,
+        };
+        const composition = calculateBodyComposition({
+          weightKg: Number(row.weight_kg),
+          heightCm: Number(row.height_cm),
+          ageYears: st ? calculateAge(st.birthDate, row.assessed_at) : 30,
+          sex: st?.sex ?? 'M',
+          protocol: row.protocol,
+          skinfolds,
+          circumferences,
+        });
+
+        const photos: AssessmentPhoto[] = [];
+        for (const ph of (row.assessment_photos ?? []) as Array<Record<string, unknown>>) {
+          const storagePath = String(ph.storage_path);
+          const { data: signed } = await supabase.storage
+            .from('evolution-photos')
+            .createSignedUrl(storagePath, 3600);
+          if (signed?.signedUrl) {
+            photos.push({
+              id: String(ph.id),
+              assessmentId: String(ph.assessment_id),
+              studentId: String(ph.student_id),
+              angle: ph.angle as PhotoAngle,
+              url: signed.signedUrl,
+              consentVerified: Boolean(ph.consent_verified),
+              takenAt: String(ph.taken_at),
+            });
+          }
+        }
+
+        results.push({
+          id: row.id,
+          trainerId: row.trainer_id,
+          studentId: row.student_id,
+          assessedAt: row.assessed_at,
+          protocol: row.protocol,
+          anamnesis: {
+            goals: row.anamnesis_goals ?? '',
+            injuries: row.anamnesis_injuries ?? '',
+            medications: row.anamnesis_medications ?? '',
+            activityLevel: row.anamnesis_activity_level ?? 'Intermediário',
+            sleepHours: Number(row.anamnesis_sleep_hours ?? 7),
+            parqCleared: Boolean(row.anamnesis_parq_cleared),
+          },
+          weightKg: Number(row.weight_kg),
+          heightCm: Number(row.height_cm),
+          circumferences,
+          skinfolds,
+          composition,
+          recommendations: row.recommendations ?? '',
+          photos,
+          createdAt: row.created_at,
+        });
+      }
+      return results;
+    }
+
     const allowedStudents = await this.listStudents(actor);
     const allowedIds = new Set(allowedStudents.map((s) => s.id));
     if (studentId && !allowedIds.has(studentId)) {
@@ -806,6 +1122,90 @@ export const dataService = {
       circumferences: input.circumferences,
     });
 
+    const nextDate = new Date(`${input.assessedAt}T00:00:00`);
+    nextDate.setDate(nextDate.getDate() + 60);
+    const nextIso = nextDate.toISOString().slice(0, 10);
+
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { data: inserted, error } = await supabase
+        .from('assessments')
+        .insert({
+          trainer_id: actor.id,
+          student_id: student.id,
+          assessed_at: input.assessedAt,
+          protocol: input.protocol,
+          anamnesis_goals: input.anamnesis.goals,
+          anamnesis_injuries: input.anamnesis.injuries,
+          anamnesis_medications: input.anamnesis.medications,
+          anamnesis_activity_level: input.anamnesis.activityLevel,
+          anamnesis_sleep_hours: input.anamnesis.sleepHours,
+          anamnesis_parq_cleared: input.anamnesis.parqCleared,
+          weight_kg: input.weightKg,
+          height_cm: input.heightCm,
+          circ_chest_cm: input.circumferences.chestCm ?? null,
+          circ_waist_cm: input.circumferences.waistCm ?? null,
+          circ_abdomen_cm: input.circumferences.abdomenCm ?? null,
+          circ_hip_cm: input.circumferences.hipCm ?? null,
+          circ_right_arm_cm: input.circumferences.rightArmCm ?? null,
+          circ_left_arm_cm: input.circumferences.leftArmCm ?? null,
+          circ_right_thigh_cm: input.circumferences.rightThighCm ?? null,
+          circ_left_thigh_cm: input.circumferences.leftThighCm ?? null,
+          circ_calf_cm: input.circumferences.calfCm ?? null,
+          sf_chest_mm: input.skinfolds.chestMm ?? null,
+          sf_midaxillary_mm: input.skinfolds.midaxillaryMm ?? null,
+          sf_triceps_mm: input.skinfolds.tricepsMm ?? null,
+          sf_subscapular_mm: input.skinfolds.subscapularMm ?? null,
+          sf_abdomen_mm: input.skinfolds.abdomenMm ?? null,
+          sf_suprailiac_mm: input.skinfolds.suprailiacMm ?? null,
+          sf_thigh_mm: input.skinfolds.thighMm ?? null,
+          bmi: composition.bmi,
+          body_fat_percent: composition.bodyFatPercent,
+          fat_mass_kg: composition.fatMassKg,
+          lean_mass_kg: composition.leanMassKg,
+          waist_hip_ratio: composition.waistHipRatio ?? null,
+          recommendations: input.recommendations.trim(),
+        })
+        .select()
+        .single();
+      if (error || !inserted) {
+        throw new Error(error?.message || 'Erro ao registrar avaliação física.');
+      }
+
+      if (input.photos && input.photos.length > 0) {
+        for (const p of input.photos) {
+          if (!p.file) continue;
+          const ext = p.file.name.split('.').pop() || 'jpg';
+          const storagePath = `${student.id}/${inserted.id}-${p.angle}-${Date.now()}.${ext}`;
+          const { error: upErr } = await supabase.storage
+            .from('evolution-photos')
+            .upload(storagePath, p.file, { upsert: true });
+          if (upErr) throw new Error(upErr.message);
+
+          const { error: phErr } = await supabase.from('assessment_photos').insert({
+            assessment_id: inserted.id,
+            student_id: student.id,
+            angle: p.angle,
+            storage_path: storagePath,
+            consent_verified: true,
+            taken_at: input.assessedAt,
+          });
+          if (phErr) throw new Error(phErr.message);
+        }
+      }
+
+      await supabase
+        .from('students')
+        .update({ next_assessment_due: nextIso })
+        .eq('id', student.id)
+        .eq('trainer_id', actor.id);
+
+      const refreshed = await this.listAssessments(actor, student.id);
+      const created = refreshed.find((a) => a.id === inserted.id);
+      if (!created) throw new Error('Erro ao recarregar avaliação salva.');
+      return created;
+    }
+
     const assessmentId = generateId('ass');
     const savedPhotos: AssessmentPhoto[] = [];
 
@@ -847,9 +1247,6 @@ export const dataService = {
     store.assessments.unshift(assessment);
 
     // Atualiza próxima avaliação sugerida (+60 dias)
-    const nextDate = new Date(`${input.assessedAt}T00:00:00`);
-    nextDate.setDate(nextDate.getDate() + 60);
-    const nextIso = nextDate.toISOString().slice(0, 10);
     const sIdx = store.students.findIndex((s) => s.id === student.id);
     if (sIdx >= 0) {
       store.students[sIdx] = { ...store.students[sIdx], nextAssessmentDue: nextIso };
