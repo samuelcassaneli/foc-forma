@@ -26,3 +26,13 @@ npm-debug.log*
 coverage
 playwright-report
 test-results
+
+# Android build outputs & machine-local SDK path
+android/local.properties
+android/.gradle
+android/build
+android/app/build
+android/captures
+*.keystore
+*.jks
+
