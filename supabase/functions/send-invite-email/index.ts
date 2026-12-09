@@ -96,6 +96,7 @@ Deno.serve(async (req) => {
     const html = alreadyActive
       ? emailLayout({
         title: 'Seus treinos estão no FOC Forma',
+        preheader: `${trainerName} atualizou seu acompanhamento`,
         paragraphs: [
           `Olá, ${firstName}.`,
           `${trainerName} atualizou seu acompanhamento no FOC Forma. Entre com seu e-mail e senha para ver treinos, avaliações e sua evolução.`,
@@ -105,6 +106,7 @@ Deno.serve(async (req) => {
       })
       : emailLayout({
         title: `${trainerName} convidou você para o FOC Forma`,
+        preheader: `Você foi convidado para acompanhar seus treinos`,
         paragraphs: [
           `Olá, ${firstName}.`,
           `${trainerName} vai acompanhar seus treinos pelo FOC Forma. Pelo app você vê o treino do dia com a animação de cada exercício, registra suas cargas e acompanha sua evolução.`,
