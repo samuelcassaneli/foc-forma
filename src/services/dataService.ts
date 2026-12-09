@@ -2405,6 +2405,110 @@ export const dataService = {
     }
   },
 
+  // --------------------------------------------------------------------------
+  // AÇÕES DO ADMIN (RPCs SECURITY DEFINER da migração 008 — o banco recusa não-admin)
+  // --------------------------------------------------------------------------
+  async adminRpc(actor: UserProfile, fn: string, args: Record<string, unknown>): Promise<void> {
+    if (actor.role !== 'admin') {
+      throw new Error('Acesso restrito ao administrador da plataforma.');
+    }
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase.rpc(fn, args);
+    if (error) {
+      if (/could not find the function|does not exist/i.test(error.message)) {
+        throw new Error('Ação indisponível: aplique a migração 008_admin_actions.sql no Supabase.');
+      }
+      throw new Error(error.message);
+    }
+  },
+
+  async adminUpdateUser(
+    actor: UserProfile,
+    userId: string,
+    patch: { role?: UserRole; studentStatus?: 'ativo' | 'pausado' }
+  ): Promise<void> {
+    await this.adminRpc(actor, 'admin_update_user', {
+      p_user_id: userId,
+      p_role: patch.role ?? null,
+      p_student_status: patch.studentStatus ?? null,
+    });
+  },
+
+  async adminUpdateStudentRecord(
+    actor: UserProfile,
+    studentId: string,
+    status: 'ativo' | 'pausado'
+  ): Promise<void> {
+    await this.adminRpc(actor, 'admin_update_student_record', {
+      p_student_id: studentId,
+      p_status: status,
+    });
+  },
+
+  async adminUpdateSubscription(
+    actor: UserProfile,
+    trainerId: string,
+    status: Exclude<TrainerSubscriptionStatus, 'sem_assinatura'>,
+    periodEnd?: string | null
+  ): Promise<void> {
+    await this.adminRpc(actor, 'admin_update_subscription', {
+      p_trainer_id: trainerId,
+      p_status: status,
+      p_period_end: periodEnd ?? null,
+    });
+  },
+
+  async adminDeleteSubscription(actor: UserProfile, trainerId: string): Promise<void> {
+    await this.adminRpc(actor, 'admin_delete_subscription', { p_trainer_id: trainerId });
+  },
+
+  async adminDeleteUser(actor: UserProfile, userId: string): Promise<void> {
+    await this.adminRpc(actor, 'admin_delete_user', { p_user_id: userId });
+  },
+
+  async adminDeleteStudentRecord(actor: UserProfile, studentId: string): Promise<void> {
+    await this.adminRpc(actor, 'admin_delete_student_record', { p_student_id: studentId });
+  },
+
+  /** Histórico COMPLETO de atividade de um usuário (RLS: somente admin lê activity_logs). */
+  async listUserActivityLogs(
+    actor: UserProfile,
+    target: { userId?: string; email?: string }
+  ): Promise<ActivityLog[]> {
+    if (actor.role !== 'admin') {
+      throw new Error('Acesso restrito ao administrador da plataforma.');
+    }
+    const supabase = requireSupabaseClient();
+    let query = supabase
+      .from('activity_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1000);
+    const email = target.email?.trim().toLowerCase();
+    if (target.userId && email) {
+      query = query.or(`user_id.eq.${target.userId},user_email.eq.${email}`);
+    } else if (target.userId) {
+      query = query.eq('user_id', target.userId);
+    } else if (email) {
+      query = query.eq('user_email', email);
+    } else {
+      return [];
+    }
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      userId: row.user_id ?? undefined,
+      userEmail: row.user_email ?? undefined,
+      userName: row.user_name ?? undefined,
+      userRole: row.user_role ?? undefined,
+      eventType: row.event_type as ActivityEventType,
+      action: row.action,
+      details: (row.details as Record<string, unknown> | null) ?? {},
+      createdAt: row.created_at,
+    }));
+  },
+
   async getAdminOverview(actor: UserProfile): Promise<AdminOverviewPayload> {
     if (actor.role !== 'admin') {
       throw new Error('Acesso restrito ao administrador da plataforma.');
@@ -2504,6 +2608,8 @@ export const dataService = {
           currentPeriodStart: row.current_period_start ?? undefined,
           currentPeriodEnd: row.current_period_end ?? undefined,
           gracePeriodEndsAt: row.grace_period_ends_at ?? undefined,
+          nextBillingDate: row.next_billing_date ?? undefined,
+          cardLast4: row.card_last4 ?? undefined,
           provider: row.provider ?? undefined,
           createdAt: row.created_at,
         }));

@@ -196,6 +196,8 @@ export interface TrainerSubscription {
   currentPeriodStart?: string;
   currentPeriodEnd?: string;
   gracePeriodEndsAt?: string;
+  nextBillingDate?: string;
+  cardLast4?: string;
   provider?: string;
   createdAt: string;
 }

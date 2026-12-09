@@ -1,3 +1,4 @@
+import { isOwnerExempt } from '../lib/ownerBypass';
 import type {
   Student,
   StudentPayment,
@@ -22,7 +23,158 @@ export interface AdminMonthlyUsersPoint {
   total: number;
 }
 
+export type AdminBillingKey =
+  | 'pagando'
+  | 'teste'
+  | 'cortesia'
+  | 'carencia'
+  | 'inadimplente'
+  | 'cancelada'
+  | 'aguardando'
+  | 'sem_assinatura'
+  | 'aluno_gratis';
+
+export type AdminBillingTone = 'brand' | 'success' | 'warning' | 'danger' | 'neutral';
+
+export interface AdminBillingInfo {
+  key: AdminBillingKey;
+  label: string;
+  tone: AdminBillingTone;
+  monthlyAmountCents?: number;
+  /** ISO da data relevante (próxima cobrança, fim do teste ou fim da carência). */
+  nextDateIso?: string;
+  nextDateKind?: 'cobranca' | 'trial' | 'carencia';
+  /** Ex.: "Próx. cobrança 10/01/2027" ou "Teste até 15/12/2026". */
+  nextDateLabel?: string;
+}
+
+export const ADMIN_BILLING_FILTERS: Array<{ id: AdminBillingKey; label: string }> = [
+  { id: 'pagando', label: 'Pagando' },
+  { id: 'teste', label: 'Teste grátis' },
+  { id: 'cortesia', label: 'Cortesia / isento' },
+  { id: 'carencia', label: 'Em carência' },
+  { id: 'inadimplente', label: 'Inadimplente' },
+  { id: 'cancelada', label: 'Cancelada' },
+  { id: 'aguardando', label: 'Aguardando pagamento' },
+  { id: 'sem_assinatura', label: 'Sem assinatura' },
+  { id: 'aluno_gratis', label: 'Aluno grátis' },
+];
+
+function formatDateShort(iso: string): string {
+  const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('pt-BR');
+}
+
+/** Situação de pagamento de um usuário, derivada da assinatura (personal) ou grátis (aluno). */
+export function deriveUserBilling(input: {
+  role: UserRole;
+  email?: string;
+  subscription?: TrainerSubscription | null;
+  now?: Date;
+}): AdminBillingInfo {
+  const now = input.now ?? new Date();
+  const { role, subscription: sub } = input;
+
+  if (role === 'aluno') {
+    return { key: 'aluno_gratis', label: 'Aluno — grátis', tone: 'neutral' };
+  }
+  if (role === 'admin' || isOwnerExempt({ role, email: input.email || '' })) {
+    return { key: 'cortesia', label: 'Cortesia / isento', tone: 'success' };
+  }
+  if (!sub || sub.status === 'sem_assinatura') {
+    return { key: 'sem_assinatura', label: 'Sem assinatura', tone: 'warning' };
+  }
+
+  const monthlyAmountCents = sub.monthlyAmountCents;
+  const billingIso = sub.nextBillingDate || sub.currentPeriodEnd || sub.trialEndsAt;
+  const withDate = (
+    info: Omit<AdminBillingInfo, 'monthlyAmountCents'>,
+    iso: string | undefined,
+    kind: 'cobranca' | 'trial' | 'carencia'
+  ): AdminBillingInfo => {
+    const out: AdminBillingInfo = { ...info, monthlyAmountCents };
+    if (iso) {
+      const f = formatDateShort(iso);
+      if (f) {
+        out.nextDateIso = iso;
+        out.nextDateKind = kind;
+        out.nextDateLabel =
+          kind === 'trial'
+            ? `Teste até ${f}`
+            : kind === 'carencia'
+              ? `Carência até ${f}`
+              : `Próx. cobrança ${f}`;
+      }
+    }
+    return out;
+  };
+
+  switch (sub.status) {
+    case 'ativo': {
+      const end = sub.currentPeriodEnd;
+      // Mesma regra do backend: 'ativo' só libera com período pago vigente
+      const valid = Boolean(end) && new Date(end as string).getTime() > now.getTime();
+      return valid
+        ? withDate({ key: 'pagando', label: 'Pagando', tone: 'success' }, billingIso, 'cobranca')
+        : withDate(
+            { key: 'aguardando', label: 'Aguardando pagamento', tone: 'warning' },
+            end,
+            'cobranca'
+          );
+    }
+    case 'trial':
+      return withDate(
+        { key: 'teste', label: 'Teste grátis', tone: 'brand' },
+        sub.trialEndsAt || sub.currentPeriodEnd,
+        'trial'
+      );
+    case 'cortesia':
+      return withDate(
+        { key: 'cortesia', label: 'Cortesia / isento', tone: 'neutral' },
+        sub.currentPeriodEnd,
+        'cobranca'
+      );
+    case 'em_carencia':
+      return withDate(
+        { key: 'carencia', label: 'Em carência', tone: 'warning' },
+        sub.gracePeriodEndsAt || sub.currentPeriodEnd,
+        'carencia'
+      );
+    case 'inadimplente':
+      return withDate(
+        { key: 'inadimplente', label: 'Inadimplente', tone: 'danger' },
+        billingIso,
+        'cobranca'
+      );
+    case 'cancelado':
+      return { key: 'cancelada', label: 'Cancelada', tone: 'neutral', monthlyAmountCents };
+    default:
+      return withDate(
+        { key: 'aguardando', label: 'Aguardando pagamento', tone: 'warning' },
+        billingIso,
+        'cobranca'
+      );
+  }
+}
+
+/** Resumo curto (até 3 pares chave: valor) dos detalhes de um log. */
+export function summarizeLogDetails(details: Record<string, unknown> | undefined, max = 3): string {
+  const entries = Object.entries(details || {}).filter(
+    ([, v]) => v !== null && v !== undefined && v !== ''
+  );
+  if (entries.length === 0) return '';
+  const fmt = (v: unknown): string => {
+    const t = typeof v === 'object' ? JSON.stringify(v) : String(v);
+    return t.length > 60 ? `${t.slice(0, 57)}...` : t;
+  };
+  const parts = entries.slice(0, max).map(([k, v]) => `${k}: ${fmt(v)}`);
+  const extra = entries.length - max;
+  return extra > 0 ? `${parts.join(' · ')} · +${extra}` : parts.join(' · ');
+}
+
 export interface AdminSupportUserRow {
+  billing: AdminBillingInfo;
   id: string;
   profileId?: string;
   studentId?: string;
@@ -116,6 +268,11 @@ export function computeAdminSnapshot(input: {
 
   const personalProfiles = profiles.filter((p) => p.role === 'personal');
   const personalById = new Map(personalProfiles.map((p) => [p.id, p]));
+  const subByTrainer = new Map<string, TrainerSubscription>();
+  for (const sub of subscriptions) {
+    const prev = subByTrainer.get(sub.trainerId);
+    if (!prev || (sub.createdAt || '') >= (prev.createdAt || '')) subByTrainer.set(sub.trainerId, sub);
+  }
   const studentsByTrainer = new Map<string, Student[]>();
   const studentByUserId = new Map<string, Student>();
 
@@ -129,7 +286,12 @@ export function computeAdminSnapshot(input: {
   }
 
   const totalPersonals = personalProfiles.length;
-  const payingPersonals = subscriptions.filter((s) => s.status === 'ativo').length;
+  const payingPersonals = subscriptions.filter(
+    (s) =>
+      s.status === 'ativo' &&
+      Boolean(s.currentPeriodEnd) &&
+      new Date(s.currentPeriodEnd as string).getTime() > now.getTime()
+  ).length;
   const activePersonals = personalProfiles.filter((p) => {
     const stList = studentsByTrainer.get(p.id) ?? [];
     const hasActiveStudent = stList.some((s) => s.status === 'ativo');
@@ -220,6 +382,12 @@ export function computeAdminSnapshot(input: {
         fullName: prof.fullName,
         email: prof.email,
         role: 'personal',
+        billing: deriveUserBilling({
+          role: 'personal',
+          email: prof.email,
+          subscription: subByTrainer.get(prof.id),
+          now,
+        }),
         studentsCount: stList.length,
         statusLabel: 'Ativo',
         isPendingInvite: false,
@@ -236,6 +404,7 @@ export function computeAdminSnapshot(input: {
         fullName: prof.fullName,
         email: prof.email,
         role: 'admin',
+        billing: deriveUserBilling({ role: 'admin', email: prof.email, now }),
         statusLabel: 'Admin',
         isPendingInvite: false,
         phone: prof.phone,
@@ -251,6 +420,7 @@ export function computeAdminSnapshot(input: {
         fullName: prof.fullName,
         email: prof.email,
         role: 'aluno',
+        billing: deriveUserBilling({ role: 'aluno', now }),
         linkedTrainerId: linkedSt?.trainerId,
         linkedTrainerName: trainer?.fullName,
         statusLabel: linkedSt ? (linkedSt.status === 'ativo' ? 'Ativo' : 'Pausado') : 'Pausado',
@@ -272,6 +442,7 @@ export function computeAdminSnapshot(input: {
         fullName: st.fullName,
         email: st.email,
         role: 'aluno',
+        billing: deriveUserBilling({ role: 'aluno', now }),
         linkedTrainerId: st.trainerId,
         linkedTrainerName: trainer?.fullName,
         statusLabel: 'Convite pendente',

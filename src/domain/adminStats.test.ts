@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeAdminSnapshot } from './adminStats';
+import { computeAdminSnapshot, deriveUserBilling, summarizeLogDetails } from './adminStats';
 import type { Student, StudentPayment, TrainerSubscription, UserProfile } from '../types/domain';
 
 describe('computeAdminSnapshot (Painel do Dono /admin)', () => {
@@ -130,6 +130,7 @@ describe('computeAdminSnapshot (Painel do Dono /admin)', () => {
       planCode: 'personal_ilimitado',
       status: 'ativo',
       monthlyAmountCents: 3990,
+      currentPeriodEnd: '2027-01-15T10:00:00Z',
       createdAt: '2026-11-15T10:00:00Z',
     },
   ];
@@ -174,5 +175,46 @@ describe('computeAdminSnapshot (Painel do Dono /admin)', () => {
     const activeRow = snap.supportUsers.find((u) => u.email === 'a1@foc.com');
     expect(activeRow?.statusLabel).toBe('Ativo');
     expect(activeRow?.linkedTrainerName).toBe('Personal A');
+  });
+
+  it('deriva situação de pagamento por usuário', () => {
+    const base = { trainerId: 'x', planCode: 'p', monthlyAmountCents: 3990, createdAt: '2026-11-01T00:00:00Z' };
+    const sub = (o: Partial<TrainerSubscription>): TrainerSubscription => ({
+      id: 's',
+      status: 'ativo',
+      ...base,
+      ...o,
+    });
+    const d = (s: TrainerSubscription | null, role: 'personal' | 'aluno' | 'admin' = 'personal') =>
+      deriveUserBilling({ role, email: 'x@y.com', subscription: s, now });
+
+    expect(d(null, 'aluno').label).toBe('Aluno — grátis');
+    expect(d(null, 'admin').key).toBe('cortesia');
+    expect(d(null).key).toBe('sem_assinatura');
+    const paying = d(sub({ currentPeriodEnd: '2027-01-10T00:00:00Z', nextBillingDate: '2027-01-10T00:00:00Z' }));
+    expect(paying.key).toBe('pagando');
+    expect(paying.tone).toBe('success');
+    expect(paying.monthlyAmountCents).toBe(3990);
+    expect(paying.nextDateKind).toBe('cobranca');
+    expect(d(sub({ currentPeriodEnd: '2026-12-01T00:00:00Z' })).key).toBe('aguardando');
+    // 'ativo' sem prazo não libera acesso no backend: não conta como pagando
+    expect(d(sub({})).key).toBe('aguardando');
+    const trial = d(sub({ status: 'trial', trialEndsAt: '2026-12-15T12:00:00Z' }));
+    expect(trial.key).toBe('teste');
+    expect(trial.nextDateLabel).toMatch(/^Teste até /);
+    expect(d(sub({ status: 'em_carencia' })).key).toBe('carencia');
+    expect(d(sub({ status: 'inadimplente' })).tone).toBe('danger');
+    expect(d(sub({ status: 'cancelado' })).key).toBe('cancelada');
+    expect(d(sub({ status: 'cortesia' })).label).toBe('Cortesia / isento');
+    expect(d(sub({ status: 'pendente' })).label).toBe('Aguardando pagamento');
+  });
+
+  it('inclui billing na lista de suporte e resume detalhes de log', () => {
+    const snap = computeAdminSnapshot({ profiles, students, payments, subscriptions, now });
+    expect(snap.supportUsers.find((u) => u.email === 'pa@foc.com')?.billing.key).toBe('pagando');
+    expect(snap.supportUsers.find((u) => u.email === 'pb@foc.com')?.billing.key).toBe('sem_assinatura');
+    expect(snap.supportUsers.find((u) => u.email === 'a1@foc.com')?.billing.key).toBe('aluno_gratis');
+    expect(summarizeLogDetails({ a: 1, b: 'x', c: null, d: 4, e: 5 })).toBe('a: 1 · b: x · d: 4 · +1');
+    expect(summarizeLogDetails({})).toBe('');
   });
 });

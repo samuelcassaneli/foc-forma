@@ -69,3 +69,29 @@ describe('DataService — Regras de Acesso (RBAC) e Guardas Supabase', () => {
     ).rejects.toThrow(/personal trainer/i);
   });
 });
+
+describe('DataService — Ações do Admin bloqueadas para personal e aluno', () => {
+  const trainerActor: UserProfile = {
+    id: 'user-trainer-1',
+    role: 'personal',
+    fullName: 'Personal Teste',
+    email: 'personal@exemplo.com',
+  };
+
+  it.each([
+    ['aluno', studentActor],
+    ['personal', trainerActor],
+  ])('recusa todas as ações e leituras de admin para %s', async (_label, actor) => {
+    const denied = /administrador/i;
+    await expect(dataService.getAdminOverview(actor)).rejects.toThrow(denied);
+    await expect(dataService.listUserActivityLogs(actor, { userId: 'x' })).rejects.toThrow(denied);
+    await expect(dataService.adminUpdateUser(actor, 'x', { role: 'admin' })).rejects.toThrow(denied);
+    await expect(dataService.adminUpdateStudentRecord(actor, 'x', 'pausado')).rejects.toThrow(denied);
+    await expect(
+      dataService.adminUpdateSubscription(actor, actor.id, 'cortesia')
+    ).rejects.toThrow(denied);
+    await expect(dataService.adminDeleteSubscription(actor, 'x')).rejects.toThrow(denied);
+    await expect(dataService.adminDeleteUser(actor, 'x')).rejects.toThrow(denied);
+    await expect(dataService.adminDeleteStudentRecord(actor, 'x')).rejects.toThrow(denied);
+  });
+});

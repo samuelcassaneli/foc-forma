@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -23,9 +23,16 @@ import {
 } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import {
+  ADMIN_BILLING_FILTERS,
   computeAdminSnapshot,
+  summarizeLogDetails,
+  type AdminBillingKey,
   type AdminSupportUserRow,
 } from '../../domain/adminStats';
+import { formatBrlFromCents } from '../../lib/billingConfig';
+import { UserActionsPanel } from '../../components/admin/UserActionsPanel';
+import { UserActivityTimeline } from '../../components/admin/UserActivityTimeline';
+import { activityTone, formatDateTimePtBr } from '../../components/admin/adminFormat';
 import { dataService } from '../../services/dataService';
 import type { ActivityEventType, AdminOverviewPayload } from '../../types/domain';
 import { Button, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
@@ -39,19 +46,6 @@ function formatBrl(cents: number): string {
   });
 }
 
-function formatDateTimePtBr(iso?: string): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 const invoiceStatusMap: Record<
   string,
   { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }
@@ -61,16 +55,6 @@ const invoiceStatusMap: Record<
   falhou: { label: 'Recusado', tone: 'danger' },
   estornado: { label: 'Estornado', tone: 'neutral' },
 };
-
-function getEventTone(
-  type: ActivityEventType
-): 'brand' | 'success' | 'warning' | 'danger' | 'neutral' {
-  if (type === 'erro') return 'danger';
-  if (type === 'pagamento') return 'success';
-  if (type === 'convite' || type === 'solicitacao') return 'warning';
-  if (type === 'cadastro' || type === 'onboarding') return 'brand';
-  return 'neutral';
-}
 
 export function AdminDashboardPage() {
   const { user } = useAuth();
@@ -91,7 +75,10 @@ export function AdminDashboardPage() {
   const [logTypeFilter, setLogTypeFilter] = useState<'todos' | ActivityEventType>('todos');
   const [logSearch, setLogSearch] = useState('');
 
-  const loadOverview = async (isRefresh = false) => {
+  const [billingFilter, setBillingFilter] = useState<'todos' | AdminBillingKey>('todos');
+  const detailRef = useRef<HTMLElement | null>(null);
+
+  const loadOverview = async (isRefresh = false): Promise<void> => {
     if (!user || user.role !== 'admin') return;
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -143,6 +130,41 @@ export function AdminDashboardPage() {
     [payload]
   );
 
+  // Mantém a seleção sincronizada após recarregar o overview.
+  useEffect(() => {
+    if (!snapshot) return;
+    setSelectedUser((cur) => {
+      if (!cur) return cur;
+      return snapshot.supportUsers.find((r) => r.id === cur.id) ?? null;
+    });
+  }, [snapshot]);
+
+  useEffect(() => {
+    if (selectedUser && activeTab === 'usuarios') {
+      detailRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [selectedUser?.id, activeTab]);
+
+  const openUserTrace = (log: { userId?: string; userEmail?: string }) => {
+    if (!snapshot) return;
+    const email = (log.userEmail || '').toLowerCase();
+    const row = snapshot.supportUsers.find(
+      (r) =>
+        (log.userId && r.profileId === log.userId) || (email && r.email.toLowerCase() === email)
+    );
+    if (!row) return;
+    setSelectedUser(row);
+    setActiveTab('usuarios');
+  };
+
+  const selectedSubscription = useMemo(
+    () =>
+      selectedUser?.profileId
+        ? payload?.subscriptions.find((x) => x.trainerId === selectedUser.profileId)
+        : undefined,
+    [selectedUser, payload]
+  );
+
   const trainerLabel = (id: string): string => {
     const p = payload?.profiles.find((x) => x.id === id);
     return p?.fullName || p?.email || id;
@@ -152,6 +174,7 @@ export function AdminDashboardPage() {
     if (!snapshot) return [];
     const q = userSearch.trim().toLowerCase();
     return snapshot.supportUsers.filter((row) => {
+      if (billingFilter !== 'todos' && row.billing.key !== billingFilter) return false;
       if (roleFilter === 'convite_pendente' && !row.isPendingInvite) return false;
       if (
         roleFilter !== 'todos' &&
@@ -168,7 +191,7 @@ export function AdminDashboardPage() {
         row.role.toLowerCase().includes(q)
       );
     });
-  }, [snapshot, userSearch, roleFilter]);
+  }, [snapshot, userSearch, roleFilter, billingFilter]);
 
   const filteredLogs = useMemo(() => {
     if (!payload) return [];
@@ -194,17 +217,6 @@ export function AdminDashboardPage() {
         (selectedUser.studentId && p.studentId === selectedUser.studentId) ||
         (selectedUser.profileId && p.trainerId === selectedUser.profileId)
     );
-  }, [selectedUser, payload]);
-
-  const selectedUserLogs = useMemo(() => {
-    if (!selectedUser || !payload) return [];
-    return payload.logs
-      .filter(
-        (l) =>
-          (selectedUser.profileId && l.userId === selectedUser.profileId) ||
-          (l.userEmail && l.userEmail.toLowerCase() === selectedUser.email.toLowerCase())
-      )
-      .slice(0, 8);
   }, [selectedUser, payload]);
 
   if (loading) {
@@ -627,7 +639,7 @@ export function AdminDashboardPage() {
                   key={id}
                   type="button"
                   onClick={() => setRoleFilter(id)}
-                  className={`min-h-9 rounded-lg px-3 text-xs font-medium transition-colors ${
+                  className={`min-h-11 rounded-lg px-3 text-xs font-medium transition-colors ${
                     roleFilter === id
                       ? 'bg-[#16181C] text-white'
                       : 'border border-[#dce1de] bg-white text-[#4a5058] hover:text-[#16181C]'
@@ -639,9 +651,29 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="billing-filter" className="text-xs font-medium text-[#4a5058]">
+              Situação de pagamento
+            </label>
+            <select
+              id="billing-filter"
+              value={billingFilter}
+              onChange={(e) => setBillingFilter(e.target.value as 'todos' | AdminBillingKey)}
+              className="min-h-11 rounded-lg border border-[#c3cbc6] bg-white px-3 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
+            >
+              <option value="todos">Todas</option>
+              {ADMIN_BILLING_FILTERS.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Painel de detalhe para suporte (quando um usuário é selecionado) */}
           {selectedUser && (
             <section
+              ref={detailRef}
               aria-label="Detalhes do usuário para suporte"
               className="rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-5 space-y-4"
             >
@@ -675,7 +707,7 @@ export function AdminDashboardPage() {
                   type="button"
                   onClick={() => setSelectedUser(null)}
                   aria-label="Fechar detalhes do usuário"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4a5058] hover:bg-white"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#4a5058] hover:bg-white"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -722,20 +754,47 @@ export function AdminDashboardPage() {
                 </div>
 
                 <div className="rounded-lg border border-[#dce1de] bg-white p-3 space-y-1">
-                  <p className="font-semibold text-[#16181C]">Últimos eventos no log</p>
-                  {selectedUserLogs.length === 0 ? (
-                    <p className="text-[#4a5058]">Sem eventos recentes registrados.</p>
-                  ) : (
-                    <ul className="space-y-1">
-                      {selectedUserLogs.slice(0, 3).map((l) => (
-                        <li key={l.id} className="truncate text-[#4a5058]">
-                          {formatDateTimePtBr(l.createdAt)} · {l.action}
-                        </li>
-                      ))}
-                    </ul>
+                  <p className="font-semibold text-[#16181C]">Pagamento</p>
+                  <p>
+                    <StatusBadge tone={selectedUser.billing.tone}>
+                      {selectedUser.billing.label}
+                    </StatusBadge>
+                  </p>
+                  {selectedUser.billing.monthlyAmountCents !== undefined && (
+                    <p className="text-[#4a5058]">
+                      Valor mensal:{' '}
+                      <strong>{formatBrlFromCents(selectedUser.billing.monthlyAmountCents)}</strong>
+                    </p>
+                  )}
+                  {selectedUser.billing.nextDateLabel && (
+                    <p className="text-[#4a5058]">{selectedUser.billing.nextDateLabel}</p>
+                  )}
+                  {selectedSubscription?.cardLast4 && (
+                    <p className="text-[#4a5058]">Cartão final {selectedSubscription.cardLast4}</p>
                   )}
                 </div>
               </div>
+
+              {user && (
+                <UserActionsPanel
+                  key={`${selectedUser.id}-${selectedUser.role}-${selectedUser.statusLabel}-${selectedSubscription?.status ?? 'none'}`}
+                  actor={user}
+                  row={selectedUser}
+                  subscription={selectedSubscription}
+                  onChanged={async (opts) => {
+                    if (opts?.removed) setSelectedUser(null);
+                    await loadOverview(true);
+                  }}
+                />
+              )}
+
+              {user && (
+                <UserActivityTimeline
+                  actor={user}
+                  profileId={selectedUser.profileId}
+                  email={selectedUser.email}
+                />
+              )}
             </section>
           )}
 
@@ -753,6 +812,7 @@ export function AdminDashboardPage() {
                     <th className="px-4 py-3 font-semibold">Papel</th>
                     <th className="px-4 py-3 font-semibold">Vínculo</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold">Pagamento</th>
                     <th className="px-4 py-3 font-semibold">Data</th>
                     <th className="px-4 py-3 font-semibold text-right">Suporte</th>
                   </tr>
@@ -787,6 +847,17 @@ export function AdminDashboardPage() {
                           {row.statusLabel}
                         </StatusBadge>
                       </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge tone={row.billing.tone}>{row.billing.label}</StatusBadge>
+                        {row.billing.monthlyAmountCents !== undefined && (
+                          <p className="mt-1 text-[#4a5058] tabular-nums">
+                            {formatBrlFromCents(row.billing.monthlyAmountCents)}/mês
+                          </p>
+                        )}
+                        {row.billing.nextDateLabel && (
+                          <p className="text-[#646c75]">{row.billing.nextDateLabel}</p>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-[#4a5058] tabular-nums">
                         {row.createdAt ? formatDatePtBr(row.createdAt) : '—'}
                       </td>
@@ -795,7 +866,7 @@ export function AdminDashboardPage() {
                           type="button"
                           variant="secondary"
                           onClick={() => setSelectedUser(row)}
-                          className="min-h-8 px-2.5 text-xs"
+                          className="px-2.5 text-xs"
                         >
                           Detalhes
                         </Button>
@@ -838,13 +909,14 @@ export function AdminDashboardPage() {
                   'onboarding',
                   'solicitacao',
                   'erro',
+                  'sistema',
                 ] as const
               ).map((type) => (
                 <button
                   key={type}
                   type="button"
                   onClick={() => setLogTypeFilter(type)}
-                  className={`min-h-9 rounded-lg px-3 text-xs font-medium capitalize transition-colors ${
+                  className={`min-h-11 rounded-lg px-3 text-xs font-medium capitalize transition-colors ${
                     logTypeFilter === type
                       ? 'bg-[#16181C] text-white'
                       : 'border border-[#dce1de] bg-white text-[#4a5058] hover:text-[#16181C]'
@@ -862,32 +934,61 @@ export function AdminDashboardPage() {
             </div>
           ) : (
             <div className="divide-y divide-[#eef1f0] rounded-xl border border-[#dce1de] bg-white">
-              {filteredLogs.map((log) => (
-                <article
-                  key={log.id}
-                  className="flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusBadge tone={getEventTone(log.eventType)}>{log.eventType}</StatusBadge>
-                      <p className="text-sm font-semibold text-[#16181C]">{log.action}</p>
+              <div className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_7rem_8rem] gap-3 bg-[#f7f8f7] px-4 py-2.5 text-xs font-semibold text-[#4a5058] md:grid">
+                <span>Usuário</span>
+                <span>Ação</span>
+                <span>Tipo</span>
+                <span>Data/hora</span>
+              </div>
+              {filteredLogs.map((log) => {
+                const email = (log.userEmail || '').toLowerCase();
+                const known = snapshot.supportUsers.some(
+                  (r) =>
+                    (log.userId && r.profileId === log.userId) ||
+                    (email && r.email.toLowerCase() === email)
+                );
+                const summary = summarizeLogDetails(log.details);
+                const body = (
+                  <>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#16181C]">
+                        {log.userName || (log.userEmail ? log.userEmail : 'Sistema')}
+                      </p>
+                      <p className="truncate text-xs text-[#4a5058]">
+                        {log.userName && log.userEmail ? log.userEmail : ''}
+                        {log.userRole ? `${log.userEmail && log.userName ? ' · ' : ''}${log.userRole}` : ''}
+                      </p>
                     </div>
-                    <p className="text-xs text-[#4a5058]">
-                      {log.userName || 'Sistema'}
-                      {log.userEmail ? ` (${log.userEmail})` : ''}
-                      {log.userRole ? ` · ${log.userRole}` : ''}
-                    </p>
-                    {Object.keys(log.details || {}).length > 0 && (
-                      <pre className="mt-1 max-w-full overflow-x-auto rounded-md bg-[#f7f8f7] px-2.5 py-1.5 font-mono text-[11px] text-[#4a5058]">
-                        {JSON.stringify(log.details)}
-                      </pre>
-                    )}
+                    <div className="min-w-0">
+                      <p className="break-words text-sm text-[#16181C]">{log.action}</p>
+                      {summary && <p className="break-words text-[11px] text-[#4a5058]">{summary}</p>}
+                    </div>
+                    <div>
+                      <StatusBadge tone={activityTone(log.eventType)}>{log.eventType}</StatusBadge>
+                    </div>
+                    <span className="text-xs text-[#646c75] tabular-nums">
+                      {formatDateTimePtBr(log.createdAt)}
+                    </span>
+                  </>
+                );
+                const rowCls =
+                  'grid w-full grid-cols-1 gap-1.5 px-4 py-3 text-left md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_7rem_8rem] md:items-start md:gap-3';
+                return known ? (
+                  <button
+                    key={log.id}
+                    type="button"
+                    onClick={() => openUserTrace(log)}
+                    aria-label={`Abrir rastreio de ${log.userName || log.userEmail}`}
+                    className={`${rowCls} min-h-11 hover:bg-[#f2fafb]`}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div key={log.id} className={rowCls}>
+                    {body}
                   </div>
-                  <span className="shrink-0 text-xs text-[#646c75] tabular-nums">
-                    {formatDateTimePtBr(log.createdAt)}
-                  </span>
-                </article>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

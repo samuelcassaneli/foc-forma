@@ -439,9 +439,23 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
     vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
 
-    renderAt('/app/admin');
+    const overviewSpy = vi.spyOn(dataService, 'getAdminOverview');
+    const { unmount: unmountTrainer } = renderAt('/app/admin');
     expect(await screen.findByRole('heading', { name: /Painel do Personal/i })).toBeInTheDocument();
     expect(screen.queryByText(/Painel do Dono/i)).not.toBeInTheDocument();
+    unmountTrainer();
+
+    // 3. Aluno -> redireciona para /aluno (não vê Painel do Dono)
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'student-1',
+      role: 'aluno',
+      fullName: 'Aluno Comum',
+      email: 'aluno@real.com',
+    });
+    renderAt('/app/admin');
+    expect(await screen.findByText(/escolher um profissional|Encontre seu personal|Meu Treino/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Painel do Dono/i)).not.toBeInTheDocument();
+    expect(overviewSpy).not.toHaveBeenCalled();
   });
 
   it('libera /admin somente para role admin com KPIs, Financeiro, Usuários (detalhes) e Logs de suporte', async () => {
