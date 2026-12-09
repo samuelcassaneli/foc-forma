@@ -12,6 +12,10 @@
 /manifest.webmanifest
   Content-Type: application/manifest+json; charset=utf-8
 
+/exercises/*.webp
+  Content-Type: image/webp
+  Cache-Control: public, max-age=2592000
+
 /exercises/*.gif
   Content-Type: image/gif
   Cache-Control: public, max-age=2592000

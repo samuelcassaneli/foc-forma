@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import { Camera, Lock, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { EmptyStudentState } from '../components/EmptyStudentState';
 import { dataService } from '../services/dataService';
 import type {
   Exercise,
@@ -28,6 +29,7 @@ export function EvolutionPage() {
   const isTrainer = user?.role === 'personal';
 
   const [students, setStudents] = useState<Student[]>([]);
+  const [loadingStudents, setLoadingStudents] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
     searchParams.get('aluno') || ''
   );
@@ -39,15 +41,15 @@ export function EvolutionPage() {
 
   useEffect(() => {
     if (!user) return;
-    Promise.all([dataService.listStudents(user), dataService.listExercises(user)]).then(
-      ([stList, exList]) => {
+    Promise.all([dataService.listStudents(user), dataService.listExercises(user)])
+      .then(([stList, exList]) => {
         setStudents(stList);
         setExercises(exList);
         const fromUrl = searchParams.get('aluno');
         const valid = fromUrl && stList.some((s) => s.id === fromUrl) ? fromUrl : stList[0]?.id || '';
         setSelectedStudentId(valid);
-      }
-    );
+      })
+      .finally(() => setLoadingStudents(false));
   }, [user]);
 
   useEffect(() => {
@@ -141,6 +143,14 @@ export function EvolutionPage() {
         )}
       </div>
 
+      {isTrainer && !loadingStudents && students.length === 0 ? (
+        <EmptyStudentState
+          title="Nenhum aluno cadastrado para acompanhar evolução"
+          description="Cadastre seu primeiro aluno e registre check-ins ou avaliações físicas para visualizar os gráficos de progresso."
+          actionLabel="Cadastrar primeiro aluno"
+        />
+      ) : (
+      <>
       {isTrainer && students.length > 0 && (
         <div className="max-w-md">
           <Field label="Selecionar aluno" htmlFor="evo-student">
@@ -424,6 +434,8 @@ export function EvolutionPage() {
           </div>
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }

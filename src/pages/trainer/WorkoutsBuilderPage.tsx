@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Plus, Save, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../components/ToastProvider';
+import { EmptyStudentState } from '../../components/EmptyStudentState';
 import { dataService } from '../../services/dataService';
 import type {
   Exercise,
@@ -15,8 +17,10 @@ import { Button, Field, StatusBadge, TextInput } from '../../components/ui';
 
 export function WorkoutsBuilderPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [students, setStudents] = useState<Student[]>([]);
+  const [loadingStudents, setLoadingStudents] = useState(true);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
     searchParams.get('aluno') || ''
@@ -30,8 +34,8 @@ export function WorkoutsBuilderPage() {
 
   useEffect(() => {
     if (!user) return;
-    Promise.all([dataService.listStudents(user), dataService.listExercises(user)]).then(
-      ([st, ex]) => {
+    Promise.all([dataService.listStudents(user), dataService.listExercises(user)])
+      .then(([st, ex]) => {
         setStudents(st);
         setExercises(ex);
         if (ex.length > 0) setNewExerciseId(ex[0].id);
@@ -40,8 +44,8 @@ export function WorkoutsBuilderPage() {
             ? searchParams.get('aluno')!
             : st[0]?.id || '';
         setSelectedStudentId(initialStudent);
-      }
-    );
+      })
+      .finally(() => setLoadingStudents(false));
   }, [user]);
 
   useEffect(() => {
@@ -148,13 +152,26 @@ export function WorkoutsBuilderPage() {
   };
 
   const handleSave = async () => {
-    if (!user || !plan) return;
+    if (!user || !plan) {
+      toast.warning(
+        'Nenhum aluno selecionado',
+        'Cadastre um aluno primeiro para montar e salvar a ficha de treino.'
+      );
+      return;
+    }
     setSaving(true);
     setSavedMsg(null);
     try {
       const saved = await dataService.saveWorkoutPlan(user, plan);
       setPlan(saved);
-      setSavedMsg('Ficha de treino salva e sincronizada para o acesso do aluno.');
+      const msg = 'Ficha de treino salva e sincronizada para o acesso do aluno.';
+      setSavedMsg(msg);
+      toast.success('Ficha salva com sucesso', msg);
+    } catch (err) {
+      toast.error(
+        'Erro ao salvar ficha',
+        err instanceof Error ? err.message : 'Tente novamente em instantes.'
+      );
     } finally {
       setSaving(false);
     }
@@ -191,8 +208,16 @@ export function WorkoutsBuilderPage() {
         </div>
       )}
 
-      {/* Seleção do Aluno e Cabeçalho da Ficha */}
-      <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">
+      {/* Aviso quando não há aluno cadastrado */}
+      {!loadingStudents && students.length === 0 ? (
+        <EmptyStudentState
+          title="Nenhum aluno cadastrado para montar treino"
+          description="Cadastre seu primeiro aluno na aba Alunos para criar divisões de treino (A/B/C), prescrever cargas e acompanhar os check-ins."
+          actionLabel="Cadastrar primeiro aluno"
+        />
+      ) : (
+        /* Seleção do Aluno e Cabeçalho da Ficha */
+        <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <Field label="Aluno" htmlFor="wb-student">
             <select
@@ -229,6 +254,7 @@ export function WorkoutsBuilderPage() {
           )}
         </div>
       </section>
+      )}
 
       {plan && (
         <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-5">

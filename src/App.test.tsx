@@ -42,6 +42,7 @@ describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
       email: 'personal@real.com',
     });
     vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
     vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
     vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
     vi.spyOn(dataService, 'listAssessments').mockResolvedValue([]);
@@ -103,5 +104,44 @@ describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
     expect(
       await screen.findByText(/Termo de Consentimento LGPD — Dados de Saúde/i)
     ).toBeInTheDocument();
+  });
+
+  it('mostra orientação clara ao acessar Avaliações sem aluno vinculado e clicar em Nova avaliação', async () => {
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'trainer-1',
+      role: 'personal',
+      fullName: 'Personal Real',
+      email: 'personal@real.com',
+    });
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+
+    renderAt('/personal/avaliacoes');
+    expect(await screen.findByText(/Nenhum aluno vinculado para avaliar/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Cadastrar primeiro aluno/i })).toHaveAttribute(
+      'href',
+      '/personal/alunos?novo=1'
+    );
+  });
+
+  it('permite primeiro acesso do aluno pela aba Ativar Aluno com aviso de confirmação por e-mail', async () => {
+    vi.spyOn(dataService, 'signUpStudent').mockResolvedValue({
+      user: null,
+      emailConfirmationRequired: true,
+    });
+
+    renderAt('/entrar');
+    fireEvent.click(await screen.findByRole('tab', { name: /Ativar Aluno/i }));
+    fireEvent.change(screen.getByLabelText(/Nome completo/i), {
+      target: { value: 'João Aluno' },
+    });
+    fireEvent.change(screen.getByLabelText(/E-mail/i), {
+      target: { value: 'joao@exemplo.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Crie sua senha/i), {
+      target: { value: 'senha123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Ativar minha conta de aluno/i }));
+
+    expect(await screen.findByText(/E-mail de confirmação enviado/i)).toBeInTheDocument();
   });
 });

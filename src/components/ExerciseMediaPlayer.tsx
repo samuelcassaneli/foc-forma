@@ -1,167 +1,140 @@
 import { useEffect, useState } from 'react';
-import { Film, RefreshCw } from 'lucide-react';
+import { Film, Gauge, ImageOff } from 'lucide-react';
 import type { Exercise } from '../types/domain';
 
-function BiomechanicalSvg({
-  pattern,
-  label,
-}: {
-  pattern: Exercise['animationPattern'];
-  label: string;
-}) {
-  const pathConfig: Record<
-    Exercise['animationPattern'],
-    { caption: string; cx: number; cy1: number; cy2: number; barY1: number; barY2: number }
-  > = {
-    press: {
-      caption: 'Fase excêntrica controlada -> empurrão estável',
-      cx: 120,
-      cy1: 112,
-      cy2: 64,
-      barY1: 108,
-      barY2: 60,
-    },
-    squat: {
-      caption: 'Desça com quadril para trás -> suba pelo meio do pé',
-      cx: 120,
-      cy1: 72,
-      cy2: 126,
-      barY1: 66,
-      barY2: 120,
-    },
-    hinge: {
-      caption: 'Coluna neutra -> controle de quadril e posterior',
-      cx: 120,
-      cy1: 82,
-      cy2: 122,
-      barY1: 96,
-      barY2: 132,
-    },
-    pull: {
-      caption: 'Depressão escapular -> conduza pelos cotovelos',
-      cx: 120,
-      cy1: 58,
-      cy2: 108,
-      barY1: 54,
-      barY2: 104,
-    },
-    curl: {
-      caption: 'Cotovelos fixos -> flexão e retorno controlado',
-      cx: 120,
-      cy1: 124,
-      cy2: 76,
-      barY1: 122,
-      barY2: 74,
-    },
-    extension: {
-      caption: 'Ombros encaixados -> extensão completa controlada',
-      cx: 120,
-      cy1: 78,
-      cy2: 124,
-      barY1: 74,
-      barY2: 120,
-    },
-    core: {
-      caption: 'Expiração ativa -> estabilização lombo-pélvica',
-      cx: 120,
-      cy1: 118,
-      cy2: 86,
-      barY1: 114,
-      barY2: 82,
-    },
-    calf: {
-      caption: 'Amplitude total -> pausa 1s no topo da elevação',
-      cx: 120,
-      cy1: 124,
-      cy2: 86,
-      barY1: 120,
-      barY2: 82,
-    },
-  };
+interface CadenceSpec {
+  tempoLabel: string;
+  phases: Array<{
+    name: string;
+    seconds: number;
+    cue: string;
+  }>;
+}
 
-  const cfg = pathConfig[pattern];
+const CADENCE_BY_PATTERN: Record<Exercise['animationPattern'], CadenceSpec> = {
+  press: {
+    tempoLabel: 'Cadência 3-1-1',
+    phases: [
+      { name: 'Excêntrica', seconds: 3, cue: 'Desça controlando o movimento (inspire)' },
+      { name: 'Pausa', seconds: 1, cue: 'Estabilize escápulas sem quicar' },
+      { name: 'Concêntrica', seconds: 1, cue: 'Empurre firme mantendo o eixo (expire)' },
+    ],
+  },
+  squat: {
+    tempoLabel: 'Cadência 3-1-1',
+    phases: [
+      { name: 'Descida', seconds: 3, cue: 'Desça controlando joelhos e quadril (inspire)' },
+      { name: 'Pausa', seconds: 1, cue: 'Mantenha coluna neutra no fundo' },
+      { name: 'Subida', seconds: 1, cue: 'Empurre pelo meio do pé (expire)' },
+    ],
+  },
+  hinge: {
+    tempoLabel: 'Cadência 3-1-1',
+    phases: [
+      { name: 'Retorno', seconds: 3, cue: 'Alongue sob tensão controlada (inspire)' },
+      { name: 'Pico', seconds: 1, cue: 'Sustente a contração máxima' },
+      { name: 'Contração', seconds: 1, cue: 'Execute mantendo quadril estável (expire)' },
+    ],
+  },
+  pull: {
+    tempoLabel: 'Cadência 2-1-2',
+    phases: [
+      { name: 'Puxada', seconds: 2, cue: 'Deprima escápulas e conduza pelos cotovelos' },
+      { name: 'Pico', seconds: 1, cue: 'Sustente o pico de contração nas costas' },
+      { name: 'Retorno', seconds: 2, cue: 'Estenda controladamente sem soltar os ombros' },
+    ],
+  },
+  curl: {
+    tempoLabel: 'Cadência 2-1-3',
+    phases: [
+      { name: 'Subida', seconds: 2, cue: 'Flexione com cotovelos fixos ao tronco' },
+      { name: 'Pico', seconds: 1, cue: 'Contraia o bíceps sem elevar ombros' },
+      { name: 'Descida', seconds: 3, cue: 'Desça devagar resistindo à carga' },
+    ],
+  },
+  extension: {
+    tempoLabel: 'Cadência 2-1-2',
+    phases: [
+      { name: 'Descida', seconds: 2, cue: 'Flexione controladamente mantendo ombros baixos' },
+      { name: 'Pausa', seconds: 1, cue: 'Controle a amplitude articular' },
+      { name: 'Extensão', seconds: 2, cue: 'Estenda ativando o tríceps (expire)' },
+    ],
+  },
+  core: {
+    tempoLabel: 'Cadência 2-2-2',
+    phases: [
+      { name: 'Contração', seconds: 2, cue: 'Expire ativando o abdômen sem impulso' },
+      { name: 'Isometria', seconds: 2, cue: 'Sustente o controle lombo-pélvico' },
+      { name: 'Retorno', seconds: 2, cue: 'Retorne devagar sem arquear a lombar' },
+    ],
+  },
+  calf: {
+    tempoLabel: 'Cadência 2-2-2',
+    phases: [
+      { name: 'Subida', seconds: 2, cue: 'Eleve o calcanhar na amplitude máxima' },
+      { name: 'Pausa', seconds: 2, cue: 'Segure no topo sem balançar' },
+      { name: 'Descida', seconds: 2, cue: 'Alongue totalmente sem quicar no fundo' },
+    ],
+  },
+};
+
+function CadenceBar({ pattern }: { pattern: Exercise['animationPattern'] }) {
+  const spec = CADENCE_BY_PATTERN[pattern];
+  const totalSeconds = spec.phases.reduce((acc, p) => acc + p.seconds, 0);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setTick((prev) => (prev + 1) % totalSeconds);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [totalSeconds]);
+
+  // Determina qual fase está ativa no segundo atual
+  let acc = 0;
+  let activeIdx = 0;
+  let secondInPhase = 1;
+  for (let i = 0; i < spec.phases.length; i++) {
+    const end = acc + spec.phases[i].seconds;
+    if (tick < end) {
+      activeIdx = i;
+      secondInPhase = tick - acc + 1;
+      break;
+    }
+    acc = end;
+  }
+
+  const activePhase = spec.phases[activeIdx];
 
   return (
     <div
-      className="relative flex h-full w-full flex-col items-center justify-center bg-[#16181C] px-4 py-5 text-[#f7f8f7]"
-      role="img"
-      aria-label={`Animação esquemática de execução: ${label}`}
+      className="border-t border-[#272b33] bg-[#16181C] px-3.5 py-3 text-[#f7f8f7]"
+      aria-live="polite"
     >
-      <svg viewBox="0 0 240 176" className="h-40 w-full max-w-[240px]">
-        {/* Grade de referência */}
-        <line x1="24" y1="146" x2="216" y2="146" stroke="#2c313b" strokeWidth="2" />
-        <line
-          x1="120"
-          y1="30"
-          x2="120"
-          y2="146"
-          stroke="#2c313b"
-          strokeDasharray="4 4"
-          strokeWidth="1.5"
-        />
-        {/* Arco guia da trajetória */}
-        <line
-          x1={cfg.cx}
-          y1={cfg.cy1}
-          x2={cfg.cx}
-          y2={cfg.cy2}
-          stroke="#35C8D8"
-          strokeOpacity="0.35"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-        {/* Barra / Eixo de carga animado */}
-        <g>
-          <line
-            x1="68"
-            x2="172"
-            y1={cfg.barY1}
-            y2={cfg.barY1}
-            stroke="#f7f8f7"
-            strokeWidth="4"
-            strokeLinecap="round"
-          >
-            <animate
-              attributeName="y1"
-              values={`${cfg.barY1};${cfg.barY2};${cfg.barY1}`}
-              dur="2.6s"
-              repeatCount="indefinite"
-            />
-            <animate
-              attributeName="y2"
-              values={`${cfg.barY1};${cfg.barY2};${cfg.barY1}`}
-              dur="2.6s"
-              repeatCount="indefinite"
-            />
-          </line>
-          <rect x="58" y={cfg.barY1 - 12} width="10" height="24" rx="3" fill="#35C8D8">
-            <animate
-              attributeName="y"
-              values={`${cfg.barY1 - 12};${cfg.barY2 - 12};${cfg.barY1 - 12}`}
-              dur="2.6s"
-              repeatCount="indefinite"
-            />
-          </rect>
-          <rect x="172" y={cfg.barY1 - 12} width="10" height="24" rx="3" fill="#35C8D8">
-            <animate
-              attributeName="y"
-              values={`${cfg.barY1 - 12};${cfg.barY2 - 12};${cfg.barY1 - 12}`}
-              dur="2.6s"
-              repeatCount="indefinite"
-            />
-          </rect>
-          <circle cx={cfg.cx} cy={cfg.cy1} r="8" fill="#35C8D8">
-            <animate
-              attributeName="cy"
-              values={`${cfg.cy1};${cfg.cy2};${cfg.cy1}`}
-              dur="2.6s"
-              repeatCount="indefinite"
-            />
-          </circle>
-        </g>
-      </svg>
-      <p className="mt-1 text-center text-xs font-medium text-[#35C8D8]">{cfg.caption}</p>
-      <p className="mt-0.5 text-[11px] text-[#9ea6b2]">Guia de cadência offline (2-1-2)</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#35C8D8]">
+          <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+          {spec.tempoLabel} · {activePhase.name} ({secondInPhase}/{activePhase.seconds}s)
+        </span>
+        <span className="text-xs text-[#c9cfd8]">{activePhase.cue}</span>
+      </div>
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+        {spec.phases.map((phase, idx) => {
+          const isCurrent = idx === activeIdx;
+          return (
+            <div
+              key={phase.name}
+              className={`rounded-md px-2 py-1.5 text-center text-[11px] transition-colors ${
+                isCurrent
+                  ? 'bg-[#35C8D8] font-semibold text-[#16181C]'
+                  : 'bg-[#232831] text-[#9ea6b2]'
+              }`}
+            >
+              {phase.name} · {phase.seconds}s
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -175,77 +148,103 @@ export function ExerciseMediaPlayer({
 }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [forceSchematic, setForceSchematic] = useState(false);
+  const [showCadence, setShowCadence] = useState(false);
 
   useEffect(() => {
     setFailed(false);
     setLoaded(false);
-    setForceSchematic(false);
+    setShowCadence(false);
   }, [exercise.id, exercise.mediaUrl]);
 
-  const tryMedia = Boolean(exercise.mediaUrl) && !failed && !forceSchematic;
-  const showMediaLayer = tryMedia && (exercise.mediaType === 'video' || loaded);
+  const hasMedia = Boolean(exercise.mediaUrl) && !failed;
+  const webpSource =
+    exercise.mediaUrl &&
+    exercise.mediaUrl.startsWith('/exercises/') &&
+    exercise.mediaUrl.endsWith('.gif')
+      ? exercise.mediaUrl.replace(/\.gif$/, '.webp')
+      : null;
 
   return (
-    <div
-      className={`relative overflow-hidden rounded-lg border border-[#dce1de] bg-[#16181C] ${
-        compact ? 'h-36' : 'h-60 sm:h-72'
-      }`}
-    >
-      {/* Fallback animado offline sempre presente até o GIF/vídeo concluir carregamento */}
-      {!showMediaLayer && (
-        <BiomechanicalSvg pattern={exercise.animationPattern} label={exercise.namePt} />
-      )}
+    <div className="overflow-hidden rounded-lg border border-[#dce1de] bg-white">
+      <div
+        className={`relative flex items-center justify-center bg-white ${
+          compact ? 'h-40' : 'h-60 sm:h-72'
+        }`}
+      >
+        {hasMedia && exercise.mediaType === 'video' ? (
+          <video
+            src={exercise.mediaUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            onError={() => setFailed(true)}
+            className="h-full w-full bg-[#16181C] object-contain"
+          />
+        ) : hasMedia && exercise.mediaUrl ? (
+          <>
+            {!loaded && (
+              <div className="absolute inset-0 flex items-center justify-center bg-[#f7f8f7]">
+                <div className="h-36 w-36 animate-pulse rounded-xl bg-[#e4e8e6]" />
+              </div>
+            )}
+            <picture className="flex h-full w-full items-center justify-center p-2">
+              {webpSource && <source srcSet={webpSource} type="image/webp" />}
+              <img
+                src={exercise.mediaUrl}
+                alt={`Animação de execução: ${exercise.namePt}`}
+                onLoad={() => setLoaded(true)}
+                onError={() => setFailed(true)}
+                className={`max-h-full max-w-[300px] object-contain transition-opacity duration-200 ${
+                  loaded ? 'opacity-100' : 'opacity-0'
+                }`}
+              />
+            </picture>
+          </>
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#f7f8f7] px-4 text-center text-[#4a5058]">
+            <ImageOff className="h-6 w-6 text-[#646c75]" aria-hidden="true" />
+            <p className="text-xs font-medium text-[#16181C]">
+              Animação indisponível no momento
+            </p>
+            <p className="text-[11px] text-[#4a5058]">
+              Siga o passo a passo abaixo ou ative o guia de cadência.
+            </p>
+          </div>
+        )}
 
-      {tryMedia && exercise.mediaType === 'video' ? (
-        <video
-          src={exercise.mediaUrl}
-          autoPlay
-          loop
-          muted
-          playsInline
-          onError={() => setFailed(true)}
-          className="h-full w-full object-contain bg-[#16181C]"
-        />
-      ) : tryMedia && exercise.mediaUrl ? (
-        <img
-          src={exercise.mediaUrl}
-          alt={`Animação de execução: ${exercise.namePt}`}
-          onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
-          className={`h-full w-full object-contain bg-white transition-opacity duration-200 ${
-            loaded ? 'opacity-100' : 'sr-only'
-          }`}
-        />
-      ) : null}
-
-      {!compact && (
-        <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1 rounded bg-[#16181C]/90 px-2 py-1 text-[11px] text-[#f7f8f7]">
-            <Film className="h-3 w-3 text-[#35C8D8]" aria-hidden="true" />
-            {exercise.isCustomUpload
-              ? 'Mídia do Personal'
-              : showMediaLayer
-                ? exercise.mediaUrl?.startsWith('/exercises/')
-                  ? 'Animação vendored (offline)'
+        {!compact && (
+          <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 rounded bg-[#16181C]/90 px-2 py-1 text-[11px] text-[#f7f8f7]">
+              <Film className="h-3 w-3 text-[#35C8D8]" aria-hidden="true" />
+              {exercise.isCustomUpload
+                ? 'Mídia do Personal'
+                : webpSource
+                  ? 'Animação HD (offline)'
                   : exercise.mediaUrl?.includes('supabase.co/storage')
-                    ? 'Animação Supabase Storage'
-                    : 'Animação ExerciseDB'
-                : 'Guia de Cadência'}
-          </span>
+                    ? 'Supabase Storage'
+                    : 'Animação do exercício'}
+            </span>
 
-          {exercise.mediaUrl && !failed && loaded && (
             <button
               type="button"
-              onClick={() => setForceSchematic((prev) => !prev)}
-              className="inline-flex items-center gap-1 rounded bg-[#16181C]/90 px-2 py-1 text-[11px] text-[#35C8D8] hover:bg-[#16181C]"
+              onClick={() => setShowCadence((prev) => !prev)}
+              aria-pressed={showCadence}
+              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                showCadence
+                  ? 'bg-[#35C8D8] text-[#16181C]'
+                  : 'bg-[#16181C]/90 text-[#35C8D8] hover:bg-[#16181C]'
+              }`}
             >
-              <RefreshCw className="h-3 w-3" aria-hidden="true" />
-              {forceSchematic ? 'Ver GIF' : 'Ver cadência'}
+              <Gauge className="h-3 w-3" aria-hidden="true" />
+              {showCadence ? 'Ocultar cadência' : 'Ver cadência'}
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
+
+      {/* Guia de cadência acoplado SEM trocar a animação do exercício */}
+      {!compact && showCadence && <CadenceBar pattern={exercise.animationPattern} />}
     </div>
   );
 }

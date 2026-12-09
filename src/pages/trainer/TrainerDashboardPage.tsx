@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
@@ -8,24 +8,30 @@ import {
   ClipboardCheck,
   Dumbbell,
   ShieldAlert,
+  TrendingUp,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { buildDailyCheckinFeed } from '../../domain/checkinStats';
 import { dataService } from '../../services/dataService';
 import type {
+  Exercise,
   PhysicalAssessment,
   Student,
   WorkoutCheckin,
   WorkoutPlan,
 } from '../../types/domain';
+import { EmptyStudentState } from '../../components/EmptyStudentState';
 import { Button, daysUntil, formatDatePtBr, StatusBadge } from '../../components/ui';
 
 export function TrainerDashboardPage() {
   const { user } = useAuth();
   const [students, setStudents] = useState<Student[]>([]);
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
   const [checkins, setCheckins] = useState<WorkoutCheckin[]>([]);
   const [assessments, setAssessments] = useState<PhysicalAssessment[]>([]);
+  const [feedStudentFilter, setFeedStudentFilter] = useState<string>('todos');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -34,13 +40,15 @@ export function TrainerDashboardPage() {
     Promise.all([
       dataService.listStudents(user),
       dataService.listWorkoutPlans(user),
+      dataService.listExercises(user),
       dataService.listCheckins(user),
       dataService.listAssessments(user),
     ])
-      .then(([st, pl, ch, as]) => {
+      .then(([st, pl, ex, ch, as]) => {
         if (!active) return;
         setStudents(st);
         setPlans(pl);
+        setExercises(ex);
         setCheckins(ch);
         setAssessments(as);
       })
@@ -60,7 +68,11 @@ export function TrainerDashboardPage() {
 
   const pendingLgpd = students.filter((s) => !s.lgpdHealthConsent);
 
-  const studentNameById = new Map(students.map((s) => [s.id, s.fullName]));
+  const dailyFeed = useMemo(() => {
+    const all = buildDailyCheckinFeed({ checkins, students, plans, exercises });
+    if (feedStudentFilter === 'todos') return all.slice(0, 8);
+    return all.filter((entry) => entry.studentId === feedStudentFilter).slice(0, 8);
+  }, [checkins, students, plans, exercises, feedStudentFilter]);
 
   if (loading) {
     return (
@@ -83,7 +95,8 @@ export function TrainerDashboardPage() {
             Painel do Personal
           </h1>
           <p className="mt-1 text-sm text-[#4a5058]">
-            Resumo operacional de alunos, fichas ativas, check-ins recentes e reavaliações.
+            Resumo operacional de alunos, check-ins diários na academia, evolução de cargas e
+            reavaliações.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -140,194 +153,271 @@ export function TrainerDashboardPage() {
 
         <div className="rounded-xl border border-[#dce1de] bg-white p-4">
           <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
-            <span>Avaliações registradas</span>
-            <ClipboardCheck className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
+            <span>Check-ins registrados</span>
+            <CheckCircle2 className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
           </div>
           <p className="mt-2 font-display text-2xl font-bold text-[#16181C] tabular-nums">
-            {assessments.length}
+            {checkins.filter((c) => c.completed).length}
           </p>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Próximas avaliações a vencer */}
-        <section className="rounded-xl border border-[#dce1de] bg-white p-5 lg:col-span-6">
-          <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#eef1f0]">
-            <h2 className="font-display text-lg font-bold text-[#16181C]">
-              Avaliações a vencer
-            </h2>
-            <Link
-              to="/personal/avaliacoes"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7482] hover:underline"
-            >
-              Ver todas
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          {dueAssessments.length === 0 ? (
-            <p className="py-6 text-sm text-[#4a5058]">
-              Nenhuma avaliação prevista para os próximos 14 dias.
-            </p>
-          ) : (
-            <ul className="divide-y divide-[#eef1f0]">
-              {dueAssessments.map(({ student, days }) => {
-                const overdue = (days ?? 0) < 0;
-                return (
-                  <li
-                    key={student.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3.5"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-[#16181C]">{student.fullName}</p>
-                      <p className="text-xs text-[#4a5058]">
-                        Prevista: {formatDatePtBr(student.nextAssessmentDue)} · {student.planName}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <StatusBadge tone={overdue ? 'danger' : 'warning'}>
-                        <AlertCircle className="h-3 w-3" aria-hidden="true" />
-                        {overdue
-                          ? `Vencida há ${Math.abs(days ?? 0)}d`
-                          : days === 0
-                            ? 'Vence hoje'
-                            : `Em ${days} dias`}
-                      </StatusBadge>
-                      <Link
-                        to={`/personal/avaliacoes?aluno=${student.id}`}
-                        className="text-xs font-semibold text-[#0E7482] hover:underline"
-                      >
-                        Avaliar
-                      </Link>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          {pendingLgpd.length > 0 && (
-            <div className="mt-4 rounded-lg border border-[#f2d6a6] bg-[#fef4e4] p-3 text-xs text-[#9A5B00]">
-              <p className="flex items-center gap-1.5 font-semibold">
-                <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                Consentimento LGPD pendente ({pendingLgpd.length})
-              </p>
-              <p className="mt-1">
-                {pendingLgpd.map((s) => s.fullName).join(', ')} ainda precisa confirmar o termo de
-                dados sensíveis ao acessar o app.
-              </p>
+      {students.length === 0 ? (
+        <EmptyStudentState
+          title="Comece cadastrando seu primeiro aluno"
+          description="Após cadastrar um aluno, você poderá montar treinos com animações, receber os check-ins diários feitos na academia e emitir avaliações físicas em PDF."
+          actionLabel="Cadastrar primeiro aluno"
+        />
+      ) : (
+        <>
+          {/* Diário de Check-ins na Academia (O que o aluno fez no dia e quanto evoluiu) */}
+          <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef1f0] pb-4">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[#16181C]">
+                  Check-ins na academia e evolução diária
+                </h2>
+                <p className="text-xs text-[#4a5058]">
+                  Acompanhe exatamente o treino, exercícios, séries, cargas e evolução de cada aluno
+                  por dia.
+                </p>
+              </div>
+              <select
+                aria-label="Filtrar check-ins por aluno"
+                value={feedStudentFilter}
+                onChange={(e) => setFeedStudentFilter(e.target.value)}
+                className="min-h-10 rounded-lg border border-[#c3cbc6] bg-white px-3 py-1.5 text-xs font-medium text-[#16181C]"
+              >
+                <option value="todos">Todos os alunos</option>
+                {students.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.fullName}
+                  </option>
+                ))}
+              </select>
             </div>
-          )}
-        </section>
 
-        {/* Próximos treinos / Fichas ativas e check-ins */}
-        <section className="rounded-xl border border-[#dce1de] bg-white p-5 lg:col-span-6">
-          <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#eef1f0]">
-            <h2 className="font-display text-lg font-bold text-[#16181C]">
-              Treinos e check-ins recentes
-            </h2>
-            <Link
-              to="/personal/treinos"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7482] hover:underline"
-            >
-              Gerenciar fichas
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-
-          <ul className="divide-y divide-[#eef1f0]">
-            {plans
-              .filter((p) => p.active)
-              .map((plan) => {
-                const lastCheckin = checkins.find((c) => c.studentId === plan.studentId);
-                return (
-                  <li
-                    key={plan.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+            {dailyFeed.length === 0 ? (
+              <p className="py-6 text-sm text-[#4a5058]">
+                Nenhum check-in concluído ainda. Quando o aluno marcar exercícios na academia, o
+                detalhamento completo do dia e a evolução de cargas aparecerão aqui.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {dailyFeed.map((entry) => (
+                  <article
+                    key={entry.key}
+                    className="rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-4 space-y-3"
                   >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#16181C]">
-                        {studentNameById.get(plan.studentId) ?? 'Aluno'}
-                      </p>
-                      <p className="truncate text-xs text-[#4a5058]">
-                        {plan.title} · {plan.days.map((d) => `Treino ${d.code}`).join(', ')}
-                      </p>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-display text-base font-bold text-[#16181C]">
+                          {entry.studentName} ·{' '}
+                          <span className="font-normal text-[#4a5058]">
+                            {formatDatePtBr(entry.performedDate)}
+                          </span>
+                        </p>
+                        <p className="text-xs text-[#4a5058]">{entry.workoutLabel}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                        <StatusBadge tone="neutral">
+                          {entry.totalExercises} exerc. · {entry.totalSets} séries
+                        </StatusBadge>
+                        {entry.totalVolumeKg > 0 && (
+                          <StatusBadge tone="brand">
+                            {entry.totalVolumeKg.toLocaleString('pt-BR')} kg
+                          </StatusBadge>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-right">
-                      {lastCheckin ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-[#157F4C]">
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          Último check-in {formatDatePtBr(lastCheckin.performedDate)}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[#4a5058]">Sem check-in recente</span>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-          </ul>
-        </section>
-      </div>
 
-      {/* Tabela resumida de alunos */}
-      <section className="rounded-xl border border-[#dce1de] bg-white overflow-hidden">
-        <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-[#eef1f0]">
-          <h2 className="font-display text-lg font-bold text-[#16181C]">Meus alunos</h2>
-          <Link
-            to="/personal/alunos"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7482] hover:underline"
-          >
-            Gerenciar cadastro
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
+                    {entry.highlights.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {entry.highlights.map((h) => (
+                          <span
+                            key={h.exerciseName}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#bde4d0] bg-[#e7f5ee] px-2.5 py-1 text-xs font-semibold text-[#157F4C] tabular-nums"
+                          >
+                            <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />+{h.deltaKg}{' '}
+                            kg em {h.exerciseName} ({h.loadKg} kg)
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-[#f7f8f7] text-xs font-semibold text-[#4a5058]">
-              <tr>
-                <th className="px-5 py-3">Aluno</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">Plano / Frequência</th>
-                <th className="px-5 py-3">Próxima avaliação</th>
-                <th className="px-5 py-3">LGPD</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#eef1f0]">
-              {students.map((st) => (
-                <tr key={st.id} className="hover:bg-[#f7f8f7]/70">
-                  <td className="px-5 py-3.5">
-                    <p className="font-semibold text-[#16181C]">{st.fullName}</p>
-                    <p className="text-xs text-[#4a5058]">{st.goal}</p>
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <StatusBadge tone={st.status === 'ativo' ? 'success' : 'neutral'}>
-                      {st.status === 'ativo' ? 'Ativo' : 'Pausado'}
-                    </StatusBadge>
-                  </td>
-                  <td className="px-5 py-3.5 text-xs text-[#4a5058]">
-                    <p className="font-medium text-[#16181C]">{st.planName}</p>
-                    <p className="tabular-nums">{st.frequencyPerWeek}x / semana</p>
-                  </td>
-                  <td className="px-5 py-3.5 text-xs tabular-nums text-[#16181C]">
-                    {formatDatePtBr(st.nextAssessmentDue)}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <StatusBadge tone={st.lgpdHealthConsent ? 'brand' : 'warning'}>
-                      {st.lgpdHealthConsent
-                        ? st.lgpdPhotoConsent
-                          ? 'Saúde + Fotos'
-                          : 'Só Saúde'
-                        : 'Pendente'}
-                    </StatusBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                    <ul className="divide-y divide-[#e4e8e6] rounded-md border border-[#dce1de] bg-white">
+                      {entry.items.map((item) => (
+                        <li
+                          key={item.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[#16181C]">{item.exerciseName}</p>
+                            {item.studentNote && (
+                              <p className="text-[#4a5058] italic">Nota: {item.studentNote}</p>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                            <span className="font-medium text-[#16181C]">
+                              {item.actualReps}
+                              {item.actualLoadKg > 0 ? ` · ${item.actualLoadKg} kg` : ''}
+                            </span>
+                            {item.rpe && (
+                              <span className="rounded bg-[#eef1f0] px-1.5 py-0.5 text-[11px] text-[#4a5058]">
+                                RPE {item.rpe}
+                              </span>
+                            )}
+                            {item.progress.deltaKg !== null && item.progress.deltaKg !== 0 && (
+                              <span
+                                className={`font-semibold ${
+                                  item.progress.deltaKg > 0 ? 'text-[#157F4C]' : 'text-[#9A5B00]'
+                                }`}
+                              >
+                                {item.progress.deltaKg > 0 ? '+' : ''}
+                                {item.progress.deltaKg} kg
+                                {item.progress.deltaPercent !== null
+                                  ? ` (${item.progress.deltaPercent > 0 ? '+' : ''}${item.progress.deltaPercent}%)`
+                                  : ''}
+                              </span>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Próximas avaliações a vencer */}
+            <section className="rounded-xl border border-[#dce1de] bg-white p-5 lg:col-span-6">
+              <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#eef1f0]">
+                <h2 className="font-display text-lg font-bold text-[#16181C]">
+                  Avaliações a vencer
+                </h2>
+                <Link
+                  to="/personal/avaliacoes"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7482] hover:underline"
+                >
+                  Ver todas ({assessments.length})
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+
+              {dueAssessments.length === 0 ? (
+                <p className="py-6 text-sm text-[#4a5058]">
+                  Nenhuma avaliação prevista para os próximos 14 dias.
+                </p>
+              ) : (
+                <ul className="divide-y divide-[#eef1f0]">
+                  {dueAssessments.map(({ student, days }) => {
+                    const overdue = (days ?? 0) < 0;
+                    return (
+                      <li
+                        key={student.id}
+                        className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                      >
+                        <div>
+                          <p className="text-sm font-semibold text-[#16181C]">{student.fullName}</p>
+                          <p className="text-xs text-[#4a5058]">
+                            Prevista: {formatDatePtBr(student.nextAssessmentDue)} ·{' '}
+                            {student.planName}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge tone={overdue ? 'danger' : 'warning'}>
+                            <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                            {overdue
+                              ? `Vencida há ${Math.abs(days ?? 0)}d`
+                              : days === 0
+                                ? 'Vence hoje'
+                                : `Em ${days} dias`}
+                          </StatusBadge>
+                          <Link
+                            to={`/personal/avaliacoes?aluno=${student.id}`}
+                            className="text-xs font-semibold text-[#0E7482] hover:underline"
+                          >
+                            Avaliar
+                          </Link>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {pendingLgpd.length > 0 && (
+                <div className="mt-4 rounded-lg border border-[#f2d6a6] bg-[#fef4e4] p-3 text-xs text-[#9A5B00]">
+                  <p className="flex items-center gap-1.5 font-semibold">
+                    <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    Consentimento LGPD pendente ({pendingLgpd.length})
+                  </p>
+                  <p className="mt-1">
+                    {pendingLgpd.map((s) => s.fullName).join(', ')} ainda precisa confirmar o termo
+                    de dados sensíveis ao acessar o app.
+                  </p>
+                </div>
+              )}
+            </section>
+
+            {/* Tabela resumida de alunos */}
+            <section className="rounded-xl border border-[#dce1de] bg-white overflow-hidden lg:col-span-6">
+              <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-[#eef1f0]">
+                <h2 className="font-display text-lg font-bold text-[#16181C]">Meus alunos</h2>
+                <Link
+                  to="/personal/alunos"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7482] hover:underline"
+                >
+                  Gerenciar cadastro
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#f7f8f7] text-xs font-semibold text-[#4a5058]">
+                    <tr>
+                      <th className="px-5 py-3">Aluno</th>
+                      <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3">Próx. avaliação</th>
+                      <th className="px-5 py-3">LGPD</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#eef1f0]">
+                    {students.map((st) => (
+                      <tr key={st.id} className="hover:bg-[#f7f8f7]/70">
+                        <td className="px-5 py-3">
+                          <p className="font-semibold text-[#16181C]">{st.fullName}</p>
+                          <p className="text-xs text-[#4a5058]">{st.planName}</p>
+                        </td>
+                        <td className="px-5 py-3">
+                          <StatusBadge tone={st.status === 'ativo' ? 'success' : 'neutral'}>
+                            {st.status === 'ativo' ? 'Ativo' : 'Pausado'}
+                          </StatusBadge>
+                        </td>
+                        <td className="px-5 py-3 text-xs tabular-nums text-[#16181C]">
+                          {formatDatePtBr(st.nextAssessmentDue)}
+                        </td>
+                        <td className="px-5 py-3">
+                          <StatusBadge tone={st.lgpdHealthConsent ? 'brand' : 'warning'}>
+                            {st.lgpdHealthConsent
+                              ? st.lgpdPhotoConsent
+                                ? 'Saúde + Fotos'
+                                : 'Só Saúde'
+                              : 'Pendente'}
+                          </StatusBadge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </>
+      )}
     </div>
   );
 }

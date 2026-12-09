@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Camera,
   ClipboardCheck,
+  Copy,
   Dumbbell,
+  Mail,
   Phone,
   Plus,
   Search,
@@ -14,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../components/ToastProvider';
 import { calculateAge } from '../../domain/assessment';
 import { dataService } from '../../services/dataService';
 import type { Sex, Student, StudentStatus } from '../../types/domain';
@@ -21,10 +24,14 @@ import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../com
 
 export function StudentsPage() {
   const { user } = useAuth();
+  const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [students, setStudents] = useState<Student[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'todos' | StudentStatus>('todos');
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(() => searchParams.get('novo') === '1');
+  const [sendInviteOnCreate, setSendInviteOnCreate] = useState(true);
+  const [sendingInviteId, setSendingInviteId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +69,48 @@ export function StudentsPage() {
     return matchesStatus && matchesQuery;
   });
 
+  const buildActivationLink = (st: { email: string; fullName: string }) => {
+    const base = typeof window !== 'undefined' ? window.location.origin : 'https://focforma.focsmart.com.br';
+    const params = new URLSearchParams({
+      ativar: '1',
+      email: st.email,
+      nome: st.fullName,
+    });
+    return `${base}/entrar?${params.toString()}`;
+  };
+
+  const handleCopyInvite = async (st: { email: string; fullName: string }) => {
+    const link = buildActivationLink(st);
+    const text = `Olá ${st.fullName}! Seu cadastro no FOC Forma está pronto. Acesse o link abaixo com o e-mail ${st.email} para criar sua senha e ver seus treinos:\n${link}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(
+        'Convite copiado',
+        'Cole no WhatsApp do aluno para ele ativar o acesso.'
+      );
+    } catch {
+      toast.info('Link de ativação', link);
+    }
+  };
+
+  const handleSendInviteEmail = async (st: Student) => {
+    setSendingInviteId(st.id);
+    try {
+      await dataService.sendStudentActivationEmail(st.email, st.fullName);
+      toast.success(
+        'E-mail de ativação enviado',
+        `Oriente ${st.fullName} a verificar a caixa de entrada (ou spam) de ${st.email}.`
+      );
+    } catch (err) {
+      toast.warning(
+        'Aviso no envio de e-mail',
+        err instanceof Error ? err.message : 'Use "Copiar convite" para enviar pelo WhatsApp.'
+      );
+    } finally {
+      setSendingInviteId(null);
+    }
+  };
+
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -69,7 +118,7 @@ export function StudentsPage() {
     setFeedback(null);
     setSaving(true);
     try {
-      await dataService.createStudent(user, {
+      const created = await dataService.createStudent(user, {
         fullName,
         email,
         phone,
@@ -82,6 +131,20 @@ export function StudentsPage() {
         nextAssessmentDue,
         notes,
       });
+
+      let inviteNote = 'Use "Copiar convite" para enviar o link de primeiro acesso no WhatsApp.';
+      if (sendInviteOnCreate) {
+        try {
+          await dataService.sendStudentActivationEmail(created.email, created.fullName);
+          inviteNote = `E-mail de ativação disparado para ${created.email}.`;
+        } catch (invErr) {
+          inviteNote =
+            invErr instanceof Error
+              ? `Aluno salvo, mas o envio de e-mail retornou aviso: ${invErr.message}`
+              : inviteNote;
+        }
+      }
+
       await loadStudents();
       setFullName('');
       setEmail('');
@@ -89,9 +152,15 @@ export function StudentsPage() {
       setGoal('');
       setNotes('');
       setShowForm(false);
-      setFeedback('Aluno cadastrado com sucesso no banco de dados.');
+      if (searchParams.get('novo')) {
+        setSearchParams({});
+      }
+      setFeedback(`Aluno ${created.fullName} cadastrado! ${inviteNote}`);
+      toast.success('Aluno cadastrado', inviteNote);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao cadastrar aluno.');
+      const msg = err instanceof Error ? err.message : 'Erro ao cadastrar aluno.';
+      setError(msg);
+      toast.error('Erro ao cadastrar aluno', msg);
     } finally {
       setSaving(false);
     }
@@ -102,9 +171,9 @@ export function StudentsPage() {
     const nextStatus: StudentStatus = student.status === 'ativo' ? 'pausado' : 'ativo';
     await dataService.updateStudent(user, student.id, { status: nextStatus });
     await loadStudents();
-    setFeedback(
-      `Status de ${student.fullName} atualizado para ${nextStatus === 'ativo' ? 'Ativo' : 'Pausado'}.`
-    );
+    const msg = `Status de ${student.fullName} atualizado para ${nextStatus === 'ativo' ? 'Ativo' : 'Pausado'}.`;
+    setFeedback(msg);
+    toast.info('Status atualizado', msg);
   };
 
   return (
@@ -263,6 +332,16 @@ export function StudentsPage() {
             />
           </Field>
 
+          <label className="flex items-center gap-2.5 text-sm text-[#16181C]">
+            <input
+              type="checkbox"
+              checked={sendInviteOnCreate}
+              onChange={(e) => setSendInviteOnCreate(e.target.checked)}
+              className="h-4 w-4 accent-[#0E7482]"
+            />
+            Enviar e-mail de ativação de acesso para o aluno ao salvar
+          </label>
+
           {error && (
             <p role="alert" className="text-sm font-medium text-[#B92B27]">
               {error}
@@ -370,6 +449,29 @@ export function StudentsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {!student.userId && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      disabled={sendingInviteId === student.id}
+                      onClick={() => handleSendInviteEmail(student)}
+                      className="min-h-10 px-3 text-xs"
+                    >
+                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                      {sendingInviteId === student.id ? 'Enviando...' : 'Enviar e-mail'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => handleCopyInvite(student)}
+                      className="min-h-10 px-3 text-xs"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      Copiar convite
+                    </Button>
+                  </>
+                )}
                 <Link to={`/personal/treinos?aluno=${student.id}`}>
                   <Button type="button" variant="secondary" className="min-h-10 px-3 text-xs">
                     <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" />

@@ -10,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../components/ToastProvider';
+import { EmptyStudentState } from '../components/EmptyStudentState';
 import {
   calculateAge,
   calculateBodyComposition,
@@ -30,10 +32,12 @@ import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../compon
 
 export function AssessmentsPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const isTrainer = user?.role === 'personal';
 
   const [students, setStudents] = useState<Student[]>([]);
+  const [loadingStudents, setLoadingStudents] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
     searchParams.get('aluno') || ''
   );
@@ -80,12 +84,16 @@ export function AssessmentsPage() {
 
   useEffect(() => {
     if (!user) return;
-    dataService.listStudents(user).then((list) => {
-      setStudents(list);
-      const fromUrl = searchParams.get('aluno');
-      const valid = fromUrl && list.some((s) => s.id === fromUrl) ? fromUrl : list[0]?.id || '';
-      setSelectedStudentId(valid);
-    });
+    setLoadingStudents(true);
+    dataService
+      .listStudents(user)
+      .then((list) => {
+        setStudents(list);
+        const fromUrl = searchParams.get('aluno');
+        const valid = fromUrl && list.some((s) => s.id === fromUrl) ? fromUrl : list[0]?.id || '';
+        setSelectedStudentId(valid);
+      })
+      .finally(() => setLoadingStudents(false));
   }, [user]);
 
   const loadAssessments = async (studentId: string) => {
@@ -155,12 +163,29 @@ export function AssessmentsPage() {
       setShowForm(false);
       setPhotoFiles({});
       setRecommendations('');
-      setFeedback('Avaliação física registrada com composição corporal calculada e pronta para PDF.');
+      const msg =
+        'Avaliação física registrada com composição corporal calculada e pronta para PDF.';
+      setFeedback(msg);
+      toast.success('Avaliação física salva', msg);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao registrar avaliação.');
+      const msg = err instanceof Error ? err.message : 'Erro ao registrar avaliação.';
+      setError(msg);
+      toast.error('Não foi possível salvar a avaliação', msg);
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleToggleNewAssessment = () => {
+    setError(null);
+    if (!selectedStudent) {
+      toast.warning(
+        'Cadastre um aluno primeiro',
+        'Vincule ou cadastre pelo menos um aluno antes de registrar uma avaliação física.'
+      );
+      return;
+    }
+    setShowForm((prev) => !prev);
   };
 
   const handleExportPdf = (assessment: PhysicalAssessment, idx: number) => {
@@ -173,6 +198,7 @@ export function AssessmentsPage() {
       trainerName: isTrainer ? user.fullName : 'Personal Responsável FOC Forma',
       trainerCref: user.cref,
     });
+    toast.success('Relatório PDF gerado', 'O download do relatório da avaliação foi iniciado.');
   };
 
   return (
@@ -193,10 +219,7 @@ export function AssessmentsPage() {
           <Button
             type="button"
             variant={showForm ? 'secondary' : 'dark'}
-            onClick={() => {
-              setShowForm((prev) => !prev);
-              setError(null);
-            }}
+            onClick={handleToggleNewAssessment}
           >
             {showForm ? (
               <>
@@ -212,6 +235,15 @@ export function AssessmentsPage() {
           </Button>
         )}
       </div>
+
+      {/* Aviso claro quando o Personal ainda não possui alunos vinculados */}
+      {isTrainer && !loadingStudents && students.length === 0 && (
+        <EmptyStudentState
+          title="Nenhum aluno vinculado para avaliar"
+          description="Para realizar uma nova avaliação física (anamnese, medidas e protocolo Pollock 3/7), primeiro cadastre um aluno na aba Alunos."
+          actionLabel="Cadastrar primeiro aluno"
+        />
+      )}
 
       {/* Seletor de aluno (somente Personal) */}
       {isTrainer && students.length > 0 && (
@@ -563,7 +595,7 @@ export function AssessmentsPage() {
       )}
 
       {/* Histórico de Avaliações */}
-      {assessments.length === 0 ? (
+      {isTrainer && students.length === 0 ? null : assessments.length === 0 ? (
         <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
           <p className="text-sm font-semibold text-[#16181C]">
             Nenhuma avaliação física registrada ainda.

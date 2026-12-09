@@ -67,6 +67,14 @@ export const dataService = {
         .eq('user_id', data.user.id)
         .maybeSingle();
       studentRecordId = st?.id;
+
+      // Se o personal já cadastrou o e-mail do aluno mas ainda sem user_id, tenta vínculo automático via RPC
+      if (!studentRecordId) {
+        const { data: linkedId } = await supabase.rpc('link_student_self_by_email');
+        if (typeof linkedId === 'string' && linkedId) {
+          studentRecordId = linkedId;
+        }
+      }
     }
 
     return {
@@ -104,10 +112,14 @@ export const dataService = {
   }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
     const cleanEmail = input.email.trim().toLowerCase();
     const supabase = requireSupabaseClient();
+    const redirectUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}/entrar` : undefined;
+
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
       password: input.password,
       options: {
+        emailRedirectTo: redirectUrl,
         data: {
           role: 'personal',
           full_name: input.fullName.trim(),
@@ -117,6 +129,11 @@ export const dataService = {
       },
     });
     if (error || !data.user) {
+      if (error?.message?.toLowerCase().includes('rate limit')) {
+        throw new Error(
+          'Limite temporário de envio de e-mails atingido no servidor de autenticação. Aguarde alguns minutos ou configure um SMTP próprio no Supabase.'
+        );
+      }
       throw new Error(error?.message || 'Não foi possível criar sua conta.');
     }
 
@@ -148,6 +165,71 @@ export const dataService = {
       },
       emailConfirmationRequired: false,
     };
+  },
+
+  async signUpStudent(input: {
+    fullName: string;
+    email: string;
+    password: string;
+  }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
+    const cleanEmail = input.email.trim().toLowerCase();
+    const supabase = requireSupabaseClient();
+    const redirectUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}/entrar` : undefined;
+
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password: input.password,
+      options: {
+        emailRedirectTo: redirectUrl,
+        data: {
+          role: 'aluno',
+          full_name: input.fullName.trim(),
+        },
+      },
+    });
+    if (error || !data.user) {
+      if (error?.message?.toLowerCase().includes('rate limit')) {
+        throw new Error(
+          'Limite temporário de envio de e-mails atingido. Aguarde alguns minutos e tente novamente.'
+        );
+      }
+      throw new Error(error?.message || 'Não foi possível ativar sua conta de aluno.');
+    }
+
+    if (!data.session) {
+      return { user: null, emailConfirmationRequired: true };
+    }
+
+    const profile = await this.getSessionUser();
+    return { user: profile, emailConfirmationRequired: false };
+  },
+
+  async sendStudentActivationEmail(email: string, fullName: string): Promise<void> {
+    const cleanEmail = email.trim().toLowerCase();
+    const supabase = requireSupabaseClient();
+    const redirectUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}/aluno` : undefined;
+
+    const { error } = await supabase.auth.signInWithOtp({
+      email: cleanEmail,
+      options: {
+        emailRedirectTo: redirectUrl,
+        shouldCreateUser: true,
+        data: {
+          role: 'aluno',
+          full_name: fullName.trim(),
+        },
+      },
+    });
+    if (error) {
+      if (error.message.toLowerCase().includes('rate limit')) {
+        throw new Error(
+          'Limite de envio de e-mails do Supabase Free atingido (2 e-mails/hora sem SMTP próprio). Use o botão "Copiar convite" para enviar o link direto pelo WhatsApp.'
+        );
+      }
+      throw new Error(error.message);
+    }
   },
 
   async signOut(): Promise<void> {

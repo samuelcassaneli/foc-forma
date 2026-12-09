@@ -15,6 +15,11 @@ interface AuthContextValue {
     cref?: string;
     phone?: string;
   }) => Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }>;
+  signUpStudent: (input: {
+    fullName: string;
+    email: string;
+    password: string;
+  }) => Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }>;
   signOut: () => Promise<void>;
 }
 
@@ -72,6 +77,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const signUpStudent = useCallback(
+    async (input: { fullName: string; email: string; password: string }) => {
+      const result = await dataService.signUpStudent(input);
+      if (result.user) {
+        setUser(result.user);
+      }
+      return result;
+    },
+    []
+  );
+
   const signOut = useCallback(async () => {
     await dataService.signOut();
     setUser(null);
@@ -86,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isOnline,
         signIn,
         signUpPersonal,
+        signUpStudent,
         signOut,
       }}
     >
