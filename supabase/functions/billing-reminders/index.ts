@@ -10,6 +10,7 @@
 import { json } from '../_shared/cors.ts';
 import { addDays, appUrl, DAY_MS, env, timingSafeEqual } from '../_shared/env.ts';
 import { getAdminClient, logActivity } from '../_shared/supabase.ts';
+import { sendPushToUser } from '../_shared/push.ts';
 import { emailLayout, escapeHtml, isEmailConfigured, sendEmail } from '../_shared/email.ts';
 
 interface SubRow {
@@ -40,6 +41,7 @@ interface Summary {
   emails_sent: number;
   emails_skipped: number;
   emails_failed: number;
+  push_sent: number;
   errors: number;
 }
 
@@ -86,6 +88,7 @@ Deno.serve(async (req) => {
     emails_sent: 0,
     emails_skipped: 0,
     emails_failed: 0,
+    push_sent: 0,
     errors: 0,
   };
 
@@ -129,6 +132,16 @@ Deno.serve(async (req) => {
     return false;
   }
 
+  // Web Push ao lado do e-mail (mesma lógica de envio/dedupe do _shared/push.ts).
+  async function pushTrainer(trainerId: string, kind: string, title: string, body: string): Promise<void> {
+    const r = await sendPushToUser(admin, trainerId, 'pagamento', `pagamento:billing:${trainerId}:${kind}`, {
+      title,
+      body,
+      url: manageUrl.replace(/^https?:\/\/[^/]+/, ''),
+    });
+    if (r.status === 'sent') summary.push_sent++;
+  }
+
   async function patchSub(trainerId: string, patch: Record<string, unknown>): Promise<void> {
     const { error } = await admin
       .from('trainer_subscriptions')
@@ -151,6 +164,12 @@ Deno.serve(async (req) => {
         await logActivity(sub.trainer_id, 'pagamento', 'Carência encerrada: assinatura marcada como inadimplente', {
           grace_period_ends_at: sub.grace_period_ends_at,
         });
+        await pushTrainer(
+          sub.trainer_id,
+          `bloqueio:${sub.grace_period_ends_at ?? ''}`,
+          'Acesso pausado por falta de pagamento',
+          'O período de carência terminou. Atualize seu cartão para voltar a usar o painel.'
+        );
         await notify(
           profile?.email,
           'Seu acesso ao FOC Forma foi pausado',
@@ -207,6 +226,14 @@ Deno.serve(async (req) => {
             ? `${escapeHtml(sub.card_brand ?? 'Cartão')} final ${escapeHtml(sub.card_last4)}`
             : 'seu cartão cadastrado';
           const validity = `${String(sub.card_exp_month).padStart(2, '0')}/${sub.card_exp_year}`;
+          await pushTrainer(
+            sub.trainer_id,
+            `cartao${window}:${sub.card_exp_year}-${sub.card_exp_month}`,
+            left <= 0 ? 'Cartão vencido' : 'Seu cartão está perto de vencer',
+            left <= 0
+              ? 'Atualize o cartão para evitar a interrupção do acesso.'
+              : `O cartão vence em ${String(sub.card_exp_month).padStart(2, '0')}/${sub.card_exp_year}. Atualize com antecedência.`
+          );
           const sent = await notify(
             profile?.email,
             left <= 0 ? 'Seu cartão cadastrado venceu' : `Seu cartão vence em ${left} dia${left === 1 ? '' : 's'}`,
@@ -252,6 +279,12 @@ Deno.serve(async (req) => {
             const cardInfo = sub.card_last4
               ? ` no ${escapeHtml(sub.card_brand ?? 'cartão')} final ${escapeHtml(sub.card_last4)}`
               : '';
+            await pushTrainer(
+              sub.trainer_id,
+              `renovacao${window}:${sub.next_billing_date}`,
+              status === 'trial' ? 'Seu teste gratuito está acabando' : 'Sua assinatura será renovada',
+              `A cobrança de ${amount} será feita em ${formatDate(billing)}.`
+            );
             const sent = await notify(
               profile?.email,
               status === 'trial'

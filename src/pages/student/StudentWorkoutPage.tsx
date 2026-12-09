@@ -307,6 +307,15 @@ export function StudentWorkoutPage() {
 
       const exName = exerciseMap.get(item.exerciseId)?.namePt ?? 'Exercício';
       if (completed) {
+        // Treino do dia concluído: avisa o personal (push; o servidor deduplica por aluno/dia).
+        const doneIds = new Set(
+          [saved, ...checkins]
+            .filter((c) => c.completed && c.performedDate === todayIso && c.workoutDayId === activeDay.id)
+            .map((c) => c.workoutExerciseId)
+        );
+        if (activeDay.exercises.every((ex) => doneIds.has(ex.id))) {
+          void dataService.notifyEvent('treino_finalizado');
+        }
         const progress = computeExerciseProgress(checkins, item.exerciseId, todayIso, chosenLoad);
         toast.success(
           `${exName} registrado`,

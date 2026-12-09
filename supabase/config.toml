@@ -5,3 +5,9 @@ verify_jwt = false
 
 [functions.billing-reminders]
 verify_jwt = false
+
+# send-push-notification: aceita (a) JWT de usuário e (b) header x-cron-secret.
+# verify_jwt=false porque o modo cron não tem JWT; a função valida o JWT
+# (getAuthedProfile) ou o CRON_SECRET (timingSafeEqual) ANTES de qualquer ação.
+[functions.send-push-notification]
+verify_jwt = false
