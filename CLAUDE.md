@@ -158,7 +158,7 @@ skill não existir nesse diretório, registrar aqui qual faltou.
 ## Pendências ANTES do build
 1. Samuel escolhe o NOME (FOC Treino / FOC Forma / FOC Performance).
 2. ~~Samuel cria o projeto no Supabase (conta dele)~~ **CONCLUÍDO (09/dez/2026):** projeto `sfeqenjhqnktidqnacvg` (`https://sfeqenjhqnktidqnacvg.supabase.co`) criado, migração `001_initial_schema.sql` (10 tabelas + RLS + 2 buckets) e GRANTs aplicados, `.env.local` configurado com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, conexão live verificada.
-3. Samuel confirma o uso dos GIFs do ExerciseDB V1 (ver "ATENÇÃO" acima).
+3. ~~Samuel confirma o uso dos GIFs do ExerciseDB V1 (ver "ATENÇÃO" acima).~~ **APROVADO (09/dez/2026):** 14/14 GIFs baixados via `npm run vendor:gifs` em `public/exercises/*.gif` (1,3 MB total, precacheados no PWA e servidos sem depender da API externa; `0MlxeMn` retornou 404 na API e foi substituído por `3xK09Sk`). Upload para o bucket `exercise-media` via `npm run upload:gifs` pronto (requer sessão autenticada ou `service_role` temporária porque o RLS do Storage bloqueia corretamente upload anônimo com `403 AccessDenied`).
 
 ## Decisões
 - **09/dez/2026 — Nome escolhido:** FOC Forma (Samuel). Build autônomo iniciado em 09/dez/2026.
@@ -197,6 +197,9 @@ skill não existir nesse diretório, registrar aqui qual faltou.
   - App rebuildado em modo Supabase (`npm run build`), saindo do Modo Demo Local (banner demo e contas demo ocultados, campos limpos, chamadas reais para `https://sfeqenjhqnktidqnacvg.supabase.co/auth/v1/token`).
   - `npm run verify:supabase` (`scripts/verify-supabase-live.mjs`) confirmou: HTTP 200 nas 10 tabelas (`profiles`, `students`, `exercises`, `workout_plans`, `workout_days`, `workout_exercises`, `workout_checkins`, `assessments`, `assessment_photos`, `lgpd_consents`), RLS bloqueando escrita anônima com Postgres `42501`, buckets `exercise-media` e `evolution-photos` acessíveis e Supabase Auth ativo.
   - **Observação de Auth (`mailer_autoconfirm: false`):** o projeto exige confirmação de e-mail em novos cadastros antes de liberar sessão JWT autenticada (`auth.uid()`). Ajustamos `signUpPersonal`, `getSessionUser` (auto-upsert de `profiles` no 1º login confirmado) e `listExercises` (auto-seed do catálogo pt-BR com UUIDs reais no Postgres) para suportar esse fluxo nativamente. Para rodar o ciclo completo autenticado `INSERT -> SELECT -> DELETE`, basta executar `TEST_EMAIL=... TEST_PASSWORD=... npm run verify:supabase` com uma conta confirmada (ou desativar "Confirm email" temporariamente no painel Auth).
-  - `vitest.config.ts` configurado com `envDir: './src/test'` para manter os 16 testes unitários isolados de `.env.local`.
+- **Vendoring de animações ExerciseDB V1 (09/dez/2026):**
+  - `npm run vendor:gifs` baixou **14/14 GIFs válidos** em `public/exercises/*.gif` (1,3 MB total), incluídos no precache do PWA (`vite.config.ts`). Substituído `0MlxeMn` (HTTP 404 na origem) por `3xK09Sk` (`Remada / Puxada Horizontal (Costas)`, 68 KB).
+  - Verificação em Chromium headless confirmou carregamento de todos os 14 GIFs a partir do próprio servidor (`/exercises/*.gif`, HTTP 200, `naturalWidth > 0`) sem nenhuma chamada externa a `static.exercisedb.dev`.
+  - Script `npm run upload:gifs` (`scripts/upload-exercise-gifs-supabase.mjs`) validou que o RLS do bucket `exercise-media` bloqueia corretamente upload anônimo (`HTTP 400 / 403 AccessDenied`); pronto para publicar no bucket assim que executado com conta autenticada (`TEST_EMAIL`/`TEST_PASSWORD`) ou `SUPABASE_SERVICE_ROLE_KEY` pontual em terminal.
 
 - Projeto Supabase criado 09/dez pelo Samuel: ref sfeqenjhqnktidqnacvg, URL https://sfeqenjhqnktidqnacvg.supabase.co. .env.local com VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (anon via Secure Vault; service_role nunca no frontend). Migracao 001_initial_schema.sql pronta p/ rodar no SQL Editor.

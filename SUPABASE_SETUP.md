@@ -31,11 +31,20 @@ VITE_SUPABASE_ANON_KEY=cole-aqui-a-chave-anon-publica
    - Políticas **Row Level Security (RLS)** garantindo que o personal vê apenas seus alunos e o aluno vê apenas os próprios dados.
    - Buckets de Storage: `exercise-media` (GIFs/vídeos de exercícios) e `evolution-photos` (privado, com checagem de consentimento LGPD).
 
-## 3. Vendoring de animações (ExerciseDB V1 OSS)
+## 3. Vendoring de animações (ExerciseDB V1 OSS — aprovado em 09/dez/2026)
 
-Para não depender da API pública do ExerciseDB em produção (que possui rate limit):
-- Execute `npm run vendor:gifs` para baixar localmente em `public/exercises/` os GIFs dos exercícios do catálogo padrão (mantendo atribuição).
-- Depois, opcionalmente faça upload desses arquivos para o bucket `exercise-media` no Supabase Storage, ou substitua pelos vídeos/GIFs gravados pelo próprio personal diretamente na tela **Biblioteca de Exercícios**.
+Os 14 GIFs do catálogo pt-BR já foram baixados em `public/exercises/*.gif` (1,3 MB no total) via `npm run vendor:gifs` e entram no precache offline do PWA (`dist/exercises/*.gif`), eliminando dependência da API externa do ExerciseDB em produção.
+
+Para publicar esses mesmos 14 GIFs também no bucket `exercise-media` do Supabase Storage (a política RLS `exercise_media_trainer_upload` bloqueia corretamente uploads anônimos):
+- Via conta de Personal confirmada:
+  ```bash
+  TEST_EMAIL=seu@email.com TEST_PASSWORD=suasenha npm run upload:gifs
+  ```
+- Ou via `service_role` pontual no terminal (NUNCA salvar no `.env.local` ou Git):
+  ```bash
+  SUPABASE_SERVICE_ROLE_KEY=sua-service-role npm run upload:gifs
+  ```
+- O personal também pode subir GIF/vídeo próprio diretamente na tela **Biblioteca de Exercícios**.
 
 ## 4. Mitigação de pausa do Supabase Free (7 dias sem uso)
 

@@ -226,7 +226,11 @@ export function ExerciseMediaPlayer({
             {exercise.isCustomUpload
               ? 'Mídia do Personal'
               : showMediaLayer
-                ? 'Animação ExerciseDB'
+                ? exercise.mediaUrl?.startsWith('/exercises/')
+                  ? 'Animação vendored (offline)'
+                  : exercise.mediaUrl?.includes('supabase.co/storage')
+                    ? 'Animação Supabase Storage'
+                    : 'Animação ExerciseDB'
                 : 'Guia de Cadência'}
           </span>
 

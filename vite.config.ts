@@ -37,13 +37,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,gif,woff2}'],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/static\.exercisedb\.dev\/media\/.*/i,
+            urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/public\/exercise-media\/.*/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'exercisedb-gifs-cache',
+              cacheName: 'supabase-exercise-media-cache',
               expiration: {
                 maxEntries: 120,
                 maxAgeSeconds: 60 * 60 * 24 * 30,
