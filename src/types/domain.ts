@@ -51,6 +51,9 @@ export interface UserProfile {
   bio?: string;
   specialties?: string[];
   city?: string;
+  neighborhood?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   instagram?: string;
   publicProfileEnabled?: boolean;
   discoverableInDirectory?: boolean;
@@ -153,11 +156,35 @@ export interface TrainerReview {
 }
 
 export type TrainerSubscriptionStatus =
+  | 'pendente'
+  | 'sem_assinatura'
   | 'trial'
   | 'ativo'
+  | 'em_carencia'
   | 'inadimplente'
   | 'cancelado'
   | 'cortesia';
+
+/** Estado de acesso do personal (PCI-safe: apenas marca/últimos 4/validade do cartão, nunca o número). */
+export interface TrainerSubscriptionAccess {
+  isExempt: boolean;
+  hasAccess: boolean;
+  status: TrainerSubscriptionStatus;
+  planCode: string;
+  monthlyAmountCents: number;
+  trialEndsAt?: string;
+  currentPeriodEnd?: string;
+  nextBillingDate?: string;
+  gracePeriodEndsAt?: string;
+  lastPaymentFailureReason?: string;
+  retryAttempts?: number;
+  provider?: string;
+  managePaymentUrl?: string;
+  cardBrand?: string;
+  cardLast4?: string;
+  cardExpMonth?: number;
+  cardExpYear?: number;
+}
 
 export interface TrainerSubscription {
   id: string;
@@ -165,9 +192,28 @@ export interface TrainerSubscription {
   planCode: string;
   status: TrainerSubscriptionStatus;
   monthlyAmountCents: number;
+  trialEndsAt?: string;
   currentPeriodStart?: string;
   currentPeriodEnd?: string;
+  gracePeriodEndsAt?: string;
   provider?: string;
+  createdAt: string;
+}
+
+export type TrainerInvoiceStatus = 'aprovado' | 'pendente' | 'falhou' | 'estornado';
+
+export interface TrainerInvoice {
+  id: string;
+  trainerId: string;
+  amountCents: number;
+  status: TrainerInvoiceStatus;
+  paymentMethod?: string;
+  cardBrand?: string;
+  cardLast4?: string;
+  failureReason?: string;
+  paidAt?: string;
+  billingPeriodStart?: string;
+  billingPeriodEnd?: string;
   createdAt: string;
 }
 
@@ -188,6 +234,7 @@ export interface AdminOverviewPayload {
   students: Student[];
   payments: StudentPayment[];
   subscriptions: TrainerSubscription[];
+  invoices: TrainerInvoice[];
   logs: ActivityLog[];
   missingTables: string[];
 }
@@ -349,6 +396,10 @@ export interface PublicTrainerProfile {
   bio?: string;
   specialties: string[];
   city?: string;
+  /** Bairro e coordenadas APROXIMADAS (arredondadas ~1 km) — o endereço exato nunca é exposto. */
+  neighborhood?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   instagram?: string;
   phone?: string;
   publicSlug: string;

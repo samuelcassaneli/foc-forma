@@ -23,6 +23,7 @@ import {
   TextInput,
 } from '../components/ui';
 import { useToast } from '../components/ToastProvider';
+import { formatAreaLabel } from '../domain/geo';
 
 function formatPriceMonthly(cents?: number | null): string {
   if (cents === null || cents === undefined || cents <= 0) return 'Sob consulta';
@@ -126,10 +127,10 @@ export function PublicTrainerProfilePage() {
           Este link pode estar incorreto ou o personal ainda não ativou a página pública.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link to="/personais">
+          <Link to="/app/personais">
             <Button variant="primary">Encontre seu personal</Button>
           </Link>
-          <Link to="/entrar">
+          <Link to="/app/entrar">
             <Button variant="dark">Acessar FOC Forma</Button>
           </Link>
         </div>
@@ -151,13 +152,13 @@ export function PublicTrainerProfilePage() {
           <BrandMark />
           <div className="flex items-center gap-4">
             <Link
-              to="/personais"
+              to="/app/personais"
               className="inline-flex items-center gap-1 text-xs font-medium text-[#c9cfd8] hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Diretório
             </Link>
-            <Link to="/entrar" className="text-xs font-semibold text-[#35C8D8] hover:underline">
+            <Link to="/app/entrar" className="text-xs font-semibold text-[#35C8D8] hover:underline">
               Já sou aluno · Entrar
             </Link>
           </div>
@@ -169,10 +170,10 @@ export function PublicTrainerProfilePage() {
             <span className="rounded-md border border-[#2c313b] bg-[#20242b] px-2.5 py-0.5 text-xs font-medium text-[#d6dce5]">
               {formatServiceMode(profile.serviceMode)}
             </span>
-            {profile.city && (
+            {formatAreaLabel(profile.neighborhood, profile.city) && (
               <span className="inline-flex items-center gap-1 text-xs text-[#c9cfd8]">
                 <MapPin className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
-                {profile.city}
+                {formatAreaLabel(profile.neighborhood, profile.city)}
               </span>
             )}
           </div>

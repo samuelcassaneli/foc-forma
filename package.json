@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "tsc --noEmit",
+    "lint": "tsc -b",
     "vendor:gifs": "node scripts/vendor-exercise-gifs.mjs",
     "upload:gifs": "node scripts/upload-exercise-gifs-supabase.mjs",
     "verify:supabase": "node scripts/verify-supabase-live.mjs",

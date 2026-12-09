@@ -491,7 +491,7 @@ export function StudentsPage() {
               </p>
               <p className="mx-auto max-w-md text-xs text-[#4a5058]">
                 Ative seu Perfil Público e a visibilidade na busca em{' '}
-                <Link to="/personal/perfil-publico" className="font-semibold text-[#0E7482] underline">
+                <Link to="/app/personal/perfil-publico" className="font-semibold text-[#0E7482] underline">
                   Perfil Público
                 </Link>{' '}
                 para receber pedidos de alunos pelo botão &quot;Quero treinar com ele&quot;.
@@ -814,19 +814,19 @@ export function StudentsPage() {
                         </Button>
                       </>
                     )}
-                    <Link to={`/personal/treinos?aluno=${student.id}`}>
+                    <Link to={`/app/personal/treinos?aluno=${student.id}`}>
                       <Button type="button" variant="secondary" className="min-h-10 px-3 text-xs">
                         <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" />
                         Treinos
                       </Button>
                     </Link>
-                    <Link to={`/personal/avaliacoes?aluno=${student.id}`}>
+                    <Link to={`/app/personal/avaliacoes?aluno=${student.id}`}>
                       <Button type="button" variant="secondary" className="min-h-10 px-3 text-xs">
                         <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
                         Avaliação
                       </Button>
                     </Link>
-                    <Link to={`/personal/evolucao?aluno=${student.id}`}>
+                    <Link to={`/app/personal/evolucao?aluno=${student.id}`}>
                       <Button type="button" variant="secondary" className="min-h-10 px-3 text-xs">
                         <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
                         Evolução

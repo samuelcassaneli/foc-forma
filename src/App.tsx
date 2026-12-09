@@ -1,8 +1,15 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './components/ToastProvider';
 import { AppShell } from './components/AppShell';
+import { TrainerPaywallGate } from './components/TrainerPaywallGate';
+import { SubscriptionAccessContext } from './context/SubscriptionAccessContext';
+import { LandingPage } from './pages/LandingPage';
+import { SubscribePage } from './pages/SubscribePage';
 import { AuthPage } from './pages/AuthPage';
+import { StudentSignUpPage } from './pages/StudentSignUpPage';
+import { SubscriptionPage } from './pages/trainer/SubscriptionPage';
 import { StudentInvitePage } from './pages/StudentInvitePage';
 import { FindTrainerDirectoryPage } from './pages/FindTrainerDirectoryPage';
 import { TrainerDashboardPage } from './pages/trainer/TrainerDashboardPage';
@@ -19,23 +26,58 @@ import { HomeWorkoutsPage } from './pages/HomeWorkoutsPage';
 import { PublicProfileSettingsPage } from './pages/trainer/PublicProfileSettingsPage';
 import { PublicTrainerProfilePage } from './pages/PublicTrainerProfilePage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
-import type { UserRole } from './types/domain';
-import type { ReactNode } from 'react';
+import { appPath } from './lib/appBase';
+import { isOwnerExempt } from './lib/ownerBypass';
+import { dataService } from './services/dataService';
+import type { TrainerSubscriptionAccess, UserRole } from './types/domain';
 
 function homePathForRole(role: UserRole): string {
-  if (role === 'admin') return '/admin';
-  if (role === 'personal') return '/personal';
-  return '/aluno';
+  if (role === 'admin') return appPath('/admin');
+  if (role === 'personal') return appPath('/personal');
+  return appPath('/aluno');
 }
 
 function RoleRoute({
   allowedRole,
+  requireActiveSubscription = false,
   children,
 }: {
   allowedRole: UserRole;
+  requireActiveSubscription?: boolean;
   children: ReactNode;
 }) {
   const { user, loading } = useAuth();
+  const [subAccess, setSubAccess] = useState<TrainerSubscriptionAccess | null>(null);
+
+  // Todo personal (exceto o dono/admin) carrega o status da assinatura; o bloqueio só vale
+  // nas rotas com requireActiveSubscription (a área "Minha Assinatura" fica sempre acessível).
+  const needsPaywallCheck = Boolean(user) && user?.role === 'personal' && !isOwnerExempt(user);
+
+  const checkSubscription = async () => {
+    if (!user || !needsPaywallCheck) return;
+    try {
+      const status = await dataService.getMySubscriptionStatus(user);
+      setSubAccess(status);
+    } catch {
+      setSubAccess({
+        isExempt: false,
+        hasAccess: false,
+        status: 'sem_assinatura',
+        planCode: 'personal_ilimitado',
+        monthlyAmountCents: 3990,
+      });
+    } finally {
+    }
+  };
+
+  useEffect(() => {
+    if (!needsPaywallCheck) {
+      setSubAccess(null);
+      return;
+    }
+    void checkSubscription();
+  }, [user?.id, user?.email, user?.role, needsPaywallCheck]);
+
   if (loading) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] text-sm text-[#4a5058]">
@@ -44,33 +86,69 @@ function RoleRoute({
     );
   }
   if (!user) {
-    return <Navigate to="/entrar" replace />;
+    return <Navigate to={appPath('/entrar')} replace />;
   }
   if (user.role !== allowedRole) {
     return <Navigate to={homePathForRole(user.role)} replace />;
   }
-  return <AppShell>{children}</AppShell>;
+
+  // Hard Paywall para Personal sem assinatura ativa (Dono / Admin têm bypass total)
+  if (needsPaywallCheck) {
+    // Loader só na 1ª consulta: rechecagens não desmontam a tela atual
+    if (!subAccess) {
+      return (
+        <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] text-sm text-[#4a5058]">
+          Verificando status da assinatura...
+        </div>
+      );
+    }
+    if (requireActiveSubscription && !subAccess.hasAccess) {
+      return <TrainerPaywallGate access={subAccess} onRecheck={checkSubscription} />;
+    }
+  }
+
+  return (
+    <SubscriptionAccessContext.Provider value={{ access: subAccess, refresh: checkSubscription }}>
+      <AppShell>{children}</AppShell>
+    </SubscriptionAccessContext.Provider>
+  );
 }
 
-function RootRedirect() {
+function AppRootRedirect() {
   const { user, loading } = useAuth();
   if (loading) return null;
-  if (!user) return <Navigate to="/entrar" replace />;
+  if (!user) return <Navigate to={appPath('/entrar')} replace />;
   return <Navigate to={homePathForRole(user.role)} replace />;
+}
+
+function LegacyInviteRedirect() {
+  const { token = '' } = useParams();
+  return <Navigate to={appPath(`/convite/${token}`)} replace />;
+}
+
+function LegacyPublicProfileRedirect() {
+  const { slug = '' } = useParams();
+  return <Navigate to={appPath(`/p/${slug}`)} replace />;
 }
 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<RootRedirect />} />
-      <Route path="/entrar" element={<AuthPage />} />
-      <Route path="/convite/:token" element={<StudentInvitePage />} />
-      <Route path="/personais" element={<FindTrainerDirectoryPage />} />
-      <Route path="/p/:slug" element={<PublicTrainerProfilePage />} />
+      {/* Raiz: Landing Page de vendas e fluxo de assinatura do Personal */}
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/assinar" element={<SubscribePage />} />
+
+      {/* App PWA sob /app */}
+      <Route path="/app" element={<AppRootRedirect />} />
+      <Route path="/app/entrar" element={<AuthPage />} />
+      <Route path="/app/cadastro" element={<StudentSignUpPage />} />
+      <Route path="/app/convite/:token" element={<StudentInvitePage />} />
+      <Route path="/app/personais" element={<FindTrainerDirectoryPage />} />
+      <Route path="/app/p/:slug" element={<PublicTrainerProfilePage />} />
 
       {/* Rota exclusiva do Dono / Admin (RBAC frontend + RLS backend) */}
       <Route
-        path="/admin"
+        path="/app/admin"
         element={
           <RoleRoute allowedRole="admin">
             <AdminDashboardPage />
@@ -78,83 +156,91 @@ export function AppRoutes() {
         }
       />
 
-      {/* Rotas exclusivas do Personal Trainer */}
+      {/* Rotas exclusivas do Personal Trainer (Hard Paywall + Bypass do Dono) */}
       <Route
-        path="/personal"
+        path="/app/personal"
         element={
-          <RoleRoute allowedRole="personal">
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
             <TrainerDashboardPage />
           </RoleRoute>
         }
       />
       <Route
-        path="/personal/alunos"
+        path="/app/personal/alunos"
         element={
-          <RoleRoute allowedRole="personal">
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
             <StudentsPage />
           </RoleRoute>
         }
       />
       <Route
-        path="/personal/treinos"
+        path="/app/personal/treinos"
         element={
-          <RoleRoute allowedRole="personal">
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
             <WorkoutsBuilderPage />
           </RoleRoute>
         }
       />
       <Route
-        path="/personal/exercicios"
+        path="/app/personal/exercicios"
         element={
-          <RoleRoute allowedRole="personal">
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
             <ExercisesLibraryPage />
           </RoleRoute>
         }
       />
       <Route
-        path="/personal/avaliacoes"
+        path="/app/personal/avaliacoes"
         element={
-          <RoleRoute allowedRole="personal">
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
             <AssessmentsPage />
           </RoleRoute>
         }
       />
       <Route
-        path="/personal/evolucao"
+        path="/app/personal/evolucao"
         element={
-          <RoleRoute allowedRole="personal">
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
             <EvolutionPage />
           </RoleRoute>
         }
       />
       <Route
-        path="/personal/pagamentos"
+        path="/app/personal/pagamentos"
         element={
-          <RoleRoute allowedRole="personal">
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
             <PaymentsPage />
           </RoleRoute>
         }
       />
       <Route
-        path="/personal/comunidade"
+        path="/app/personal/comunidade"
         element={
-          <RoleRoute allowedRole="personal">
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
             <CommunityPage />
           </RoleRoute>
         }
       />
       <Route
-        path="/personal/em-casa"
+        path="/app/personal/em-casa"
         element={
-          <RoleRoute allowedRole="personal">
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
             <HomeWorkoutsPage />
           </RoleRoute>
         }
       />
       <Route
-        path="/personal/perfil-publico"
+        path="/app/personal/assinatura"
         element={
           <RoleRoute allowedRole="personal">
+            <SubscriptionPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/app/personal/perfil-publico"
+        element={
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
             <PublicProfileSettingsPage />
           </RoleRoute>
         }
@@ -162,7 +248,7 @@ export function AppRoutes() {
 
       {/* Rotas exclusivas do Aluno */}
       <Route
-        path="/aluno"
+        path="/app/aluno"
         element={
           <RoleRoute allowedRole="aluno">
             <StudentWorkoutPage />
@@ -170,7 +256,7 @@ export function AppRoutes() {
         }
       />
       <Route
-        path="/aluno/avaliacoes"
+        path="/app/aluno/avaliacoes"
         element={
           <RoleRoute allowedRole="aluno">
             <AssessmentsPage />
@@ -178,7 +264,7 @@ export function AppRoutes() {
         }
       />
       <Route
-        path="/aluno/evolucao"
+        path="/app/aluno/evolucao"
         element={
           <RoleRoute allowedRole="aluno">
             <EvolutionPage />
@@ -186,7 +272,7 @@ export function AppRoutes() {
         }
       />
       <Route
-        path="/aluno/pagamentos"
+        path="/app/aluno/pagamentos"
         element={
           <RoleRoute allowedRole="aluno">
             <PaymentsPage />
@@ -194,7 +280,7 @@ export function AppRoutes() {
         }
       />
       <Route
-        path="/aluno/comunidade"
+        path="/app/aluno/comunidade"
         element={
           <RoleRoute allowedRole="aluno">
             <CommunityPage />
@@ -202,7 +288,7 @@ export function AppRoutes() {
         }
       />
       <Route
-        path="/aluno/em-casa"
+        path="/app/aluno/em-casa"
         element={
           <RoleRoute allowedRole="aluno">
             <HomeWorkoutsPage />
@@ -210,7 +296,7 @@ export function AppRoutes() {
         }
       />
       <Route
-        path="/aluno/privacidade"
+        path="/app/aluno/privacidade"
         element={
           <RoleRoute allowedRole="aluno">
             <StudentPrivacyPage />
@@ -218,7 +304,18 @@ export function AppRoutes() {
         }
       />
 
-      <Route path="*" element={<RootRedirect />} />
+      {/* Compatibilidade com links antigos antes da divisão / e /app */}
+      <Route path="/entrar" element={<Navigate to="/app/entrar" replace />} />
+      <Route path="/personais" element={<Navigate to="/app/personais" replace />} />
+      <Route path="/admin" element={<Navigate to="/app/admin" replace />} />
+      <Route path="/personal" element={<Navigate to="/app/personal" replace />} />
+      <Route path="/personal/*" element={<Navigate to="/app/personal" replace />} />
+      <Route path="/aluno" element={<Navigate to="/app/aluno" replace />} />
+      <Route path="/aluno/*" element={<Navigate to="/app/aluno" replace />} />
+      <Route path="/convite/:token" element={<LegacyInviteRedirect />} />
+      <Route path="/p/:slug" element={<LegacyPublicProfileRedirect />} />
+
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

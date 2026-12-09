@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { Copy, Mail, MessageCircle, QrCode, X } from 'lucide-react';
 import { Button } from './ui';
 import { useToast } from './ToastProvider';
+import { appAbsoluteUrl } from '../lib/appBase';
 
 interface InviteQrPanelProps {
   studentName: string;
@@ -15,12 +16,10 @@ interface InviteQrPanelProps {
 }
 
 export function buildStudentInviteUrl(inviteToken?: string): string {
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://focforma.focsmart.com.br';
   if (inviteToken) {
-    return `${origin}/convite/${inviteToken}`;
+    return appAbsoluteUrl(`/convite/${inviteToken}`);
   }
-  return `${origin}/entrar`;
+  return appAbsoluteUrl('/entrar');
 }
 
 export function InviteQrPanel({

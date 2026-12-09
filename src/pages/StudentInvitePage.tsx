@@ -13,6 +13,8 @@ import { useAuth } from '../context/AuthContext';
 import { dataService } from '../services/dataService';
 import type { StudentInviteInfo } from '../types/domain';
 import { BrandMark, Button, Field, StatusBadge, TextInput } from '../components/ui';
+import { CpfConsentFields } from '../components/CpfConsentFields';
+import { appPath } from '../lib/appBase';
 
 export function StudentInvitePage() {
   const { token = '' } = useParams();
@@ -29,6 +31,9 @@ export function StudentInvitePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [emailConfirmationSent, setEmailConfirmationSent] = useState(false);
+  const [cpf, setCpf] = useState('');
+  const [cpfConsent, setCpfConsent] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -42,7 +47,7 @@ export function StudentInvitePage() {
           const linked = await dataService.acceptStudentInviteExistingSession(token);
           if (linked) {
             await refreshSession();
-            navigate('/aluno', { replace: true });
+            navigate(appPath('/aluno'), { replace: true });
           }
         }
       })
@@ -75,17 +80,20 @@ export function StudentInvitePage() {
         const result = await acceptStudentInviteSignUp({
           inviteToken: token,
           password,
+          cpf,
+          cpfConsent,
+          captchaToken: captchaToken ?? undefined,
         });
         if (result.emailConfirmationRequired) {
           setEmailConfirmationSent(true);
         } else {
-          navigate('/aluno', { replace: true });
+          navigate(appPath('/aluno'), { replace: true });
         }
       } else {
         await signIn(invite.studentEmail, password);
         await dataService.acceptStudentInviteExistingSession(token);
         await refreshSession();
-        navigate('/aluno', { replace: true });
+        navigate(appPath('/aluno'), { replace: true });
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Falha ao aceitar o convite.';
@@ -118,10 +126,10 @@ export function StudentInvitePage() {
             'Peça ao seu personal trainer um novo link de convite ou procure um profissional no diretório FOC Forma.'}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link to="/personais">
+          <Link to={appPath('/personais')}>
             <Button variant="primary">Encontre seu personal</Button>
           </Link>
-          <Link to="/entrar">
+          <Link to={appPath('/entrar')}>
             <Button variant="secondary">Ir para login</Button>
           </Link>
         </div>
@@ -319,6 +327,17 @@ export function StudentInvitePage() {
                     autoComplete="new-password"
                   />
                 </Field>
+              )}
+
+              {authAction === 'create' && (
+                <CpfConsentFields
+                  idPrefix="invite"
+                  cpf={cpf}
+                  onCpfChange={setCpf}
+                  consent={cpfConsent}
+                  onConsentChange={setCpfConsent}
+                  onCaptchaToken={setCaptchaToken}
+                />
               )}
 
               {error && (

@@ -166,13 +166,13 @@ export function TrainerDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to="/personal/treinos">
+          <Link to="/app/personal/treinos">
             <Button variant="secondary">
               <Dumbbell className="h-4 w-4" aria-hidden="true" />
               Montar treino
             </Button>
           </Link>
-          <Link to="/personal/avaliacoes">
+          <Link to="/app/personal/avaliacoes">
             <Button variant="dark">
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
               Nova avaliação
@@ -189,7 +189,7 @@ export function TrainerDashboardPage() {
         >
           {pendingRequests.length > 0 && (
             <Link
-              to="/personal/alunos?aba=solicitacoes"
+              to="/app/personal/alunos?aba=solicitacoes"
               className="flex items-center justify-between gap-3 rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-4 transition-colors hover:border-[#0E7482]"
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -213,7 +213,7 @@ export function TrainerDashboardPage() {
 
           {pendingInvites.length > 0 && (
             <Link
-              to="/personal/alunos?aba=convites"
+              to="/app/personal/alunos?aba=convites"
               className="flex items-center justify-between gap-3 rounded-xl border border-[#f2d6a6] bg-[#fef4e4] p-4 transition-colors hover:border-[#9A5B00]"
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -280,13 +280,13 @@ export function TrainerDashboardPage() {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2 shrink-0">
-                  <Link to={`/personal/treinos?aluno=${st.id}`}>
+                  <Link to={`/app/personal/treinos?aluno=${st.id}`}>
                     <Button variant="primary" className="min-h-9 px-3 text-xs">
                       <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" />
                       Prescrever 1º treino
                     </Button>
                   </Link>
-                  <Link to={`/personal/avaliacoes?aluno=${st.id}`}>
+                  <Link to={`/app/personal/avaliacoes?aluno=${st.id}`}>
                     <Button variant="secondary" className="min-h-9 px-3 text-xs">
                       <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
                       1ª avaliação
@@ -334,7 +334,7 @@ export function TrainerDashboardPage() {
         </div>
 
         <Link
-          to="/personal/pagamentos"
+          to="/app/personal/pagamentos"
           className="rounded-xl border border-[#dce1de] bg-white p-4 transition-colors hover:border-[#0E7482]"
         >
           <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
@@ -523,7 +523,7 @@ export function TrainerDashboardPage() {
                   Avaliações a vencer
                 </h2>
                 <Link
-                  to="/personal/avaliacoes"
+                  to="/app/personal/avaliacoes"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7482] hover:underline"
                 >
                   Ver todas ({assessments.length})
@@ -561,7 +561,7 @@ export function TrainerDashboardPage() {
                                 : `Em ${days} dias`}
                           </StatusBadge>
                           <Link
-                            to={`/personal/avaliacoes?aluno=${student.id}`}
+                            to={`/app/personal/avaliacoes?aluno=${student.id}`}
                             className="text-xs font-semibold text-[#0E7482] hover:underline"
                           >
                             Avaliar
@@ -592,7 +592,7 @@ export function TrainerDashboardPage() {
               <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-[#eef1f0]">
                 <h2 className="font-display text-lg font-bold text-[#16181C]">Meus alunos</h2>
                 <Link
-                  to="/personal/alunos"
+                  to="/app/personal/alunos"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7482] hover:underline"
                 >
                   Gerenciar cadastro

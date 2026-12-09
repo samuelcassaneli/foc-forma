@@ -4,8 +4,10 @@ import { Compass, Copy, ExternalLink, Globe, Save } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ToastProvider';
 import { dataService } from '../../services/dataService';
+import { appAbsoluteUrl } from '../../lib/appBase';
 import type { ServiceMode } from '../../types/domain';
 import { Button, Field, StatusBadge, TextInput } from '../../components/ui';
+import { TrainerLocationField } from '../../components/TrainerLocationField';
 
 export function PublicProfileSettingsPage() {
   const { user, refreshSession } = useAuth();
@@ -23,6 +25,9 @@ export function PublicProfileSettingsPage() {
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [publicSlug, setPublicSlug] = useState(defaultSlug);
   const [city, setCity] = useState(user?.city ?? '');
+  const [neighborhood, setNeighborhood] = useState(user?.neighborhood ?? '');
+  const [latitude, setLatitude] = useState<number | null>(user?.latitude ?? null);
+  const [longitude, setLongitude] = useState<number | null>(user?.longitude ?? null);
   const [instagram, setInstagram] = useState(user?.instagram ?? '');
   const [serviceMode, setServiceMode] = useState<ServiceMode>(user?.serviceMode ?? 'hibrido');
   const [monthlyPriceReais, setMonthlyPriceReais] = useState(
@@ -39,9 +44,7 @@ export function PublicProfileSettingsPage() {
   const [discoverable, setDiscoverable] = useState(Boolean(user?.discoverableInDirectory));
   const [saving, setSaving] = useState(false);
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://focforma.focsmart.com.br';
-  const publicUrl = `${origin}/p/${publicSlug || defaultSlug}`;
+  const publicUrl = appAbsoluteUrl(`/p/${publicSlug || defaultSlug}`);
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
@@ -64,6 +67,9 @@ export function PublicProfileSettingsPage() {
         bio,
         specialties,
         city,
+        neighborhood,
+        latitude,
+        longitude,
         instagram,
         publicProfileEnabled: enabled,
         discoverableInDirectory: enabled && discoverable,
@@ -150,14 +156,14 @@ export function PublicProfileSettingsPage() {
             Abrir página
           </a>
           <Link
-            to="/personais"
+            to="/app/personais"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#c3cbc6] bg-white px-3.5 text-xs font-medium text-[#16181C] hover:bg-[#eef1f0]"
           >
             <Compass className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
             Ver diretório
           </Link>
           <Link
-            to="/personal?onboarding=1"
+            to="/app/personal?onboarding=1"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#c3cbc6] bg-white px-3.5 text-xs font-medium text-[#16181C] hover:bg-[#eef1f0]"
           >
             Reabrir onboarding / instalar app
@@ -291,6 +297,18 @@ export function PublicProfileSettingsPage() {
             />
           </Field>
         </div>
+
+        <TrainerLocationField
+          idPrefix="pp"
+          neighborhood={neighborhood}
+          onNeighborhoodChange={setNeighborhood}
+          latitude={latitude}
+          longitude={longitude}
+          onCoordinatesChange={(lat, lng) => {
+            setLatitude(lat);
+            setLongitude(lng);
+          }}
+        />
 
         <Field label="Especialidades (separadas por vírgula)" htmlFor="pp-spec">
           <TextInput

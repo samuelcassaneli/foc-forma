@@ -1,9 +1,30 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Compass, Globe, MapPin, Search, Star } from 'lucide-react';
+import {
+  ArrowRight,
+  Compass,
+  Globe,
+  LocateFixed,
+  LocateOff,
+  MapPin,
+  Navigation,
+  Search,
+  ShieldCheck,
+  Star,
+} from 'lucide-react';
 import { dataService } from '../services/dataService';
 import type { PublicTrainerProfile, ServiceMode } from '../types/domain';
 import { BrandMark, Button, StatusBadge, TextInput } from '../components/ui';
+import { formatAreaLabel, formatDistancePtBr, sortByDistance } from '../domain/geo';
+import { useGeolocation } from '../lib/useGeolocation';
+
+const RADIUS_OPTIONS: Array<{ value: number | null; label: string }> = [
+  { value: 5, label: '5 km' },
+  { value: 10, label: '10 km' },
+  { value: 25, label: '25 km' },
+  { value: 50, label: '50 km' },
+  { value: null, label: 'Qualquer distância' },
+];
 
 function formatPriceMonthly(cents?: number | null): string {
   if (cents === null || cents === undefined || cents <= 0) return 'Sob consulta';
@@ -29,6 +50,10 @@ export function FindTrainerDirectoryPage() {
     'todos' | 'ate_200' | '200_400' | 'acima_400' | 'sob_consulta'
   >('todos');
   const [specialtyFilter, setSpecialtyFilter] = useState<string>('todas');
+  // Busca por perto: a posição do aluno fica só em memória (não é salva nem enviada ao servidor).
+  const geo = useGeolocation({ timeoutMs: 10000, enableHighAccuracy: true });
+  const [radiusKm, setRadiusKm] = useState<number | null>(25);
+  const nearbyActive = geo.status === 'active' && geo.position !== null;
 
   useEffect(() => {
     dataService
@@ -68,20 +93,32 @@ export function FindTrainerDirectoryPage() {
       return (
         t.fullName.toLowerCase().includes(q) ||
         (t.city || '').toLowerCase().includes(q) ||
+        (t.neighborhood || '').toLowerCase().includes(q) ||
         (t.bio || '').toLowerCase().includes(q) ||
         t.specialties.some((s) => s.toLowerCase().includes(q))
       );
     });
   }, [trainers, query, modeFilter, priceFilter, specialtyFilter]);
 
+  const results = useMemo(() => {
+    if (!nearbyActive || !geo.position) {
+      return filtered.map((t) => ({ ...t, distanceKm: null as number | null }));
+    }
+    // Personais sem coordenadas permanecem ao fim (com a cidade) apenas sem limite de raio.
+    return sortByDistance(filtered, geo.position, {
+      radiusKm,
+      keepWithoutCoords: radiusKm === null,
+    });
+  }, [filtered, nearbyActive, geo.position, radiusKm]);
+
   return (
     <div className="min-h-dvh bg-[#f7f8f7] text-[#16181C]">
       <header className="bg-[#16181C] text-[#f7f8f7] border-b border-[#272b33]">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-8">
-          <Link to="/entrar" aria-label="Voltar para o login">
+          <Link to="/" aria-label="Voltar para a página inicial">
             <BrandMark />
           </Link>
-          <Link to="/entrar" className="text-xs font-semibold text-[#35C8D8] hover:underline">
+          <Link to="/app/entrar" className="text-xs font-semibold text-[#35C8D8] hover:underline">
             Já tenho convite · Entrar
           </Link>
         </div>
@@ -191,6 +228,86 @@ export function FindTrainerDirectoryPage() {
               ))}
             </div>
           )}
+
+          {/* Busca por perto (Geolocation API com permissão) */}
+          <div className="rounded-lg border border-[#b7e6ec] bg-[#f2fafb] p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-2">
+                <Navigation className="mt-0.5 h-4 w-4 shrink-0 text-[#0E7482]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#16181C]">Busca por perto</p>
+                  <p className="text-xs text-[#4a5058]">
+                    {nearbyActive
+                      ? 'Ordenando personais pela distância até você.'
+                      : 'Use sua localização para ver os personais mais próximos primeiro.'}
+                  </p>
+                </div>
+              </div>
+              {nearbyActive ? (
+                <Button type="button" variant="secondary" onClick={geo.clear}>
+                  <LocateOff className="h-4 w-4" aria-hidden="true" />
+                  Desativar localização
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="dark"
+                  onClick={() => void geo.request()}
+                  disabled={geo.status === 'requesting'}
+                >
+                  <LocateFixed className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+                  {geo.status === 'requesting' ? 'Obtendo localização...' : 'Usar minha localização'}
+                </Button>
+              )}
+            </div>
+
+            {nearbyActive && (
+              <div
+                role="radiogroup"
+                aria-label="Raio de busca"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                <span className="mr-1 text-xs font-medium text-[#4a5058]">Raio:</span>
+                {RADIUS_OPTIONS.map((opt) => {
+                  const active = radiusKm === opt.value;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setRadiusKm(opt.value)}
+                      className={`min-h-11 rounded-lg px-3 text-xs font-semibold transition-colors ${
+                        active
+                          ? 'bg-[#0E7482] text-white'
+                          : 'bg-white text-[#4a5058] border border-[#dce1de] hover:text-[#16181C]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {geo.message && geo.status !== 'active' && (
+              <p
+                role={geo.status === 'requesting' ? 'status' : 'alert'}
+                aria-live="polite"
+                className={`text-xs font-medium ${
+                  geo.status === 'requesting' ? 'text-[#0E7482]' : 'text-[#B92B27]'
+                }`}
+              >
+                {geo.message}
+              </p>
+            )}
+
+            <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[#4a5058]">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0E7482]" aria-hidden="true" />
+              Sua localização fica só neste aparelho durante a busca: não é salva nem enviada ao
+              servidor. Dos personais, mostramos apenas bairro/cidade e distância aproximada.
+            </p>
+          </div>
         </section>
 
         {/* Lista de personais */}
@@ -200,7 +317,7 @@ export function FindTrainerDirectoryPage() {
               <div key={i} className="h-56 animate-pulse rounded-xl bg-[#e7ecea]" />
             ))}
           </div>
-        ) : filtered.length === 0 ? (
+        ) : results.length === 0 ? (
           <div className="rounded-xl border border-[#dce1de] bg-white p-10 text-center space-y-3">
             <Globe className="mx-auto h-8 w-8 text-[#0E7482]" aria-hidden="true" />
             <h2 className="font-display text-lg font-bold text-[#16181C]">
@@ -209,7 +326,9 @@ export function FindTrainerDirectoryPage() {
             <p className="mx-auto max-w-md text-sm text-[#4a5058]">
               {trainers.length === 0
                 ? 'Os personais que ativarem a visibilidade na busca aparecerão aqui. Se você já tem um personal, peça o link ou QR Code de convite diretamente a ele.'
-                : 'Tente limpar a busca ou escolher outra especialidade/modalidade.'}
+                : nearbyActive && radiusKm !== null
+                  ? `Nenhum personal com localização informada em até ${radiusKm} km. Aumente o raio ou escolha "Qualquer distância".`
+                  : 'Tente limpar a busca ou escolher outra especialidade/modalidade.'}
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
               {trainers.length > 0 && (
@@ -221,19 +340,20 @@ export function FindTrainerDirectoryPage() {
                     setModeFilter('todos');
                     setPriceFilter('todos');
                     setSpecialtyFilter('todas');
+                    setRadiusKm(null);
                   }}
                 >
                   Limpar filtros
                 </Button>
               )}
-              <Link to="/entrar">
+              <Link to="/app/entrar">
                 <Button variant="dark">Voltar ao login</Button>
               </Link>
             </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((trainer) => (
+            {results.map((trainer) => (
               <article
                 key={trainer.id}
                 className="flex flex-col justify-between rounded-xl border border-[#dce1de] bg-white p-5 transition-colors hover:border-[#0E7482]"
@@ -269,11 +389,26 @@ export function FindTrainerDirectoryPage() {
                     </div>
                   </div>
 
-                  {trainer.city && (
+                  {(trainer.distanceKm !== null ||
+                    formatAreaLabel(trainer.neighborhood, trainer.city)) && (
                     <p className="flex items-center gap-1.5 text-xs text-[#4a5058]">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0E7482]" aria-hidden="true" />
-                      <span className="truncate">{trainer.city}</span>
+                      {trainer.distanceKm !== null && (
+                        <span className="shrink-0 font-semibold text-[#0E7482] tabular-nums">
+                          {formatDistancePtBr(trainer.distanceKm)}
+                        </span>
+                      )}
+                      {trainer.distanceKm !== null &&
+                        formatAreaLabel(trainer.neighborhood, trainer.city) && (
+                          <span aria-hidden="true">·</span>
+                        )}
+                      <span className="truncate">
+                        {formatAreaLabel(trainer.neighborhood, trainer.city)}
+                      </span>
                     </p>
+                  )}
+                  {nearbyActive && trainer.distanceKm === null && (
+                    <p className="text-[11px] text-[#646c75]">Distância não informada pelo personal</p>
                   )}
 
                   {trainer.bio && (
@@ -298,7 +433,7 @@ export function FindTrainerDirectoryPage() {
 
                 <div className="mt-5 pt-4 border-t border-[#eef1f0]">
                   <Link
-                    to={`/p/${trainer.publicSlug}`}
+                    to={`/app/p/${trainer.publicSlug}`}
                     className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#16181C] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#262a31]"
                   >
                     Ver perfil e solicitar treino

@@ -1,51 +1,45 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Compass, Lock, MailCheck, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Compass,
+  CreditCard,
+  Lock,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { appPath } from '../lib/appBase';
 import { BrandMark, Button, Field, TextInput } from '../components/ui';
 
-type AuthMode = 'login' | 'cadastro_personal';
-
+/**
+ * Tela de Login do FOC Forma (/app/entrar).
+ * - Alunos: convite do personal (/app/convite/:token) ou conta grátis com CPF (/app/cadastro).
+ * - Personais: somente pela assinatura na landing page (/ -> /assinar), sem cadastro livre.
+ */
 export function AuthPage() {
-  const { signIn, signUpPersonal, isSupabaseReady } = useAuth();
+  const { signIn, isSupabaseReady } = useAuth();
   const navigate = useNavigate();
 
-  const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [cref, setCref] = useState('');
-  const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    setInfoMessage(null);
     setSubmitting(true);
     try {
-      if (mode === 'login') {
-        const profile = await signIn(email, password);
-        const dest =
-          profile.role === 'admin'
-            ? '/admin'
-            : profile.role === 'personal'
-              ? '/personal'
-              : '/aluno';
-        navigate(dest, { replace: true });
-      } else {
-        const result = await signUpPersonal({ fullName, email, password, cref, phone });
-        if (result.emailConfirmationRequired) {
-          setInfoMessage(
-            'Conta de personal criada! Verifique sua caixa de entrada (ou spam), confirme o link de ativação e depois faça login.'
-          );
-          setMode('login');
-        } else if (result.user) {
-          navigate('/personal', { replace: true });
-        }
-      }
+      const profile = await signIn(email, password);
+      const dest =
+        profile.role === 'admin'
+          ? appPath('/admin')
+          : profile.role === 'personal'
+            ? appPath('/personal')
+            : appPath('/aluno');
+      navigate(dest, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha na autenticação.');
     } finally {
@@ -58,20 +52,31 @@ export function AuthPage() {
       {/* Painel Institucional Escuro FOC Smart */}
       <section className="bg-[#16181C] px-6 py-10 text-[#f7f8f7] lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
         <div>
-          <BrandMark />
+          <div className="flex items-center justify-between gap-4">
+            <Link to="/" aria-label="Voltar para a página inicial">
+              <BrandMark />
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1 text-xs text-[#c9cfd8] hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Página inicial
+            </Link>
+          </div>
+
           <h1 className="mt-10 font-display text-3xl font-bold leading-tight text-[#f7f8f7] lg:text-4xl">
             Prescrição de treino e avaliação física em um só fluxo.
           </h1>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-[#b8c0cc]">
-            O personal organiza alunos, monta fichas com animações de execução e gera relatórios de
-            avaliação física em PDF. O aluno entra por convite do seu personal, dá check-in na
-            academia mesmo offline e acompanha sua evolução.
+            Acesso restrito a personal trainers assinantes e alunos convidados. Treinos com
+            animações de execução, check-in offline na academia e avaliações físicas em PDF.
           </p>
 
           <ul className="mt-8 space-y-3.5 text-sm text-[#d6dce5]">
             <li className="flex items-start gap-3">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
-              <span>Controle de acesso separado por perfil (Personal e Aluno) com isolamento RLS.</span>
+              <span>Controle de acesso separado por perfil (Personal, Aluno e Admin) com RLS.</span>
             </li>
             <li className="flex items-start gap-3">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
@@ -99,17 +104,13 @@ export function AuthPage() {
         </div>
       </section>
 
-      {/* Painel de Autenticação */}
+      {/* Painel de Login Exclusivo (sem cadastro aberto) */}
       <section className="flex items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7 lg:px-14">
         <div className="w-full max-w-md space-y-6">
           <div>
-            <h2 className="font-display text-2xl font-bold text-[#16181C]">
-              {mode === 'login' ? 'Entrar no FOC Forma' : 'Criar conta de Personal Trainer'}
-            </h2>
+            <h2 className="font-display text-2xl font-bold text-[#16181C]">Entrar no FOC Forma</h2>
             <p className="mt-1 text-sm text-[#4a5058]">
-              {mode === 'login'
-                ? 'Personal trainers e alunos convidados acessam com e-mail e senha.'
-                : 'Cadastre seu perfil profissional para convidar alunos, prescrever treinos e gerar avaliações.'}
+              Use o e-mail e a senha da sua conta de personal assinante ou de aluno.
             </p>
           </div>
 
@@ -122,73 +123,7 @@ export function AuthPage() {
             </div>
           )}
 
-          <div
-            role="tablist"
-            aria-label="Tipo de acesso"
-            className="grid grid-cols-2 rounded-lg border border-[#dce1de] bg-[#eef1f0] p-1"
-          >
-            {(
-              [
-                ['login', 'Entrar'],
-                ['cadastro_personal', 'Sou Personal Trainer'],
-              ] as Array<[AuthMode, string]>
-            ).map(([tabMode, label]) => (
-              <button
-                key={tabMode}
-                type="button"
-                role="tab"
-                aria-selected={mode === tabMode}
-                onClick={() => {
-                  setMode(tabMode);
-                  setError(null);
-                  setInfoMessage(null);
-                }}
-                className={`min-h-10 rounded-md px-2 text-xs sm:text-sm font-medium transition-colors ${
-                  mode === tabMode
-                    ? 'bg-white text-[#16181C] shadow-xs'
-                    : 'text-[#4a5058] hover:text-[#16181C]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'cadastro_personal' && (
-              <>
-                <Field label="Nome completo" htmlFor="signup-name">
-                  <TextInput
-                    id="signup-name"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Seu nome completo"
-                    autoComplete="name"
-                  />
-                </Field>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field label="Registro CREF" htmlFor="signup-cref">
-                    <TextInput
-                      id="signup-cref"
-                      value={cref}
-                      onChange={(e) => setCref(e.target.value)}
-                      placeholder="000000-G/UF"
-                    />
-                  </Field>
-                  <Field label="Telefone / WhatsApp" htmlFor="signup-phone">
-                    <TextInput
-                      id="signup-phone"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="(11) 99999-9999"
-                      autoComplete="tel"
-                    />
-                  </Field>
-                </div>
-              </>
-            )}
-
             <Field label="E-mail" htmlFor="auth-email">
               <TextInput
                 id="auth-email"
@@ -201,15 +136,7 @@ export function AuthPage() {
               />
             </Field>
 
-            <Field
-              label={mode === 'login' ? 'Senha' : 'Crie sua senha'}
-              htmlFor="auth-password"
-              helper={
-                mode === 'cadastro_personal'
-                  ? 'Mínimo de 6 caracteres. Você receberá um e-mail de confirmação para liberar o acesso.'
-                  : undefined
-              }
-            >
+            <Field label="Senha" htmlFor="auth-password">
               <TextInput
                 id="auth-password"
                 type="password"
@@ -218,19 +145,9 @@ export function AuthPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Digite sua senha"
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                autoComplete="current-password"
               />
             </Field>
-
-            {infoMessage && (
-              <div
-                role="status"
-                className="flex items-start gap-2.5 rounded-lg border border-[#bde4d0] bg-[#e7f5ee] px-3.5 py-3 text-sm text-[#157F4C]"
-              >
-                <MailCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{infoMessage}</span>
-              </div>
-            )}
 
             {error && (
               <div
@@ -241,35 +158,55 @@ export function AuthPage() {
               </div>
             )}
 
-            <Button type="submit" variant="dark" disabled={submitting} className="w-full">
+            <Button type="submit" variant="dark" disabled={submitting} className="w-full min-h-12">
               <Lock className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {submitting
-                  ? 'Processando...'
-                  : mode === 'login'
-                    ? 'Acessar plataforma'
-                    : 'Criar conta de Personal'}
-              </span>
+              <span>{submitting ? 'Entrando...' : 'Acessar plataforma'}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </form>
 
-          {/* Orientação clara para alunos: entrada exclusiva por convite ou diretório de personais */}
-          <div className="rounded-xl border border-[#dce1de] bg-white p-4 space-y-2.5">
-            <p className="text-xs font-semibold text-[#16181C]">É aluno e quer começar a treinar?</p>
-            <p className="text-xs leading-relaxed text-[#4a5058]">
-              O acesso de aluno no FOC Forma é exclusivo por <strong>convite do seu personal</strong>.
-              Se você já recebeu um link ou QR Code, abra-o para criar sua senha. Ainda não tem
-              personal?
-            </p>
-            <Link
-              to="/personais"
-              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#b7e6ec] bg-[#f2fafb] px-3.5 text-xs font-semibold text-[#0E7482] transition-colors hover:bg-[#e6f7f9]"
-            >
-              <Compass className="h-4 w-4" aria-hidden="true" />
-              Encontre seu personal trainer
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+          {/* Entradas controladas: Personal via Assinatura | Aluno via Convite ou Diretório */}
+          <div className="space-y-3 pt-2">
+            <div className="rounded-xl border border-[#dce1de] bg-white p-4 space-y-2.5">
+              <p className="text-xs font-semibold text-[#16181C]">
+                É personal trainer e ainda não é assinante?
+              </p>
+              <p className="text-xs leading-relaxed text-[#4a5058]">
+                Conheça os benefícios do plano com alunos ilimitados e ative sua assinatura.
+              </p>
+              <Link
+                to="/assinar"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#16181C] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#262a31]"
+              >
+                <CreditCard className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+                Ver plano e assinar
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="rounded-xl border border-[#dce1de] bg-white p-4 space-y-2.5">
+              <p className="text-xs font-semibold text-[#16181C]">É aluno e ainda não tem conta?</p>
+              <p className="text-xs leading-relaxed text-[#4a5058]">
+                Recebeu convite? Use o link do seu personal. Sem treinador ainda? Crie sua conta
+                grátis e encontre um profissional perto de você.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  to={appPath('/cadastro')}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#16181C] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#262a31]"
+                >
+                  Criar conta grátis de aluno
+                </Link>
+                <Link
+                  to={appPath('/personais')}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#b7e6ec] bg-[#f2fafb] px-3.5 text-xs font-semibold text-[#0E7482] transition-colors hover:bg-[#e6f7f9]"
+                >
+                  <Compass className="h-4 w-4" aria-hidden="true" />
+                  Encontre seu personal trainer
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>

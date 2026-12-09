@@ -1,6 +1,11 @@
 import { BASE_EXERCISES_CATALOG } from '../data/exercisesCatalog';
 import { calculateAge, calculateBodyComposition } from '../domain/assessment';
 import { isSupabaseConfigured, requireSupabaseClient } from '../lib/supabase';
+import { appAbsoluteUrl } from '../lib/appBase';
+import { isOwnerExempt } from '../lib/ownerBypass';
+import { BILLING_CONFIG } from '../lib/billingConfig';
+import { cleanCpf, isValidCpf } from '../domain/cpf';
+import { isTurnstileEnabled } from '../lib/turnstile';
 import type {
   ActivityEventType,
   ActivityLog,
@@ -25,6 +30,9 @@ import type {
   StudentPayment,
   TrainerReview,
   TrainerSubscription,
+  TrainerInvoice,
+  TrainerInvoiceStatus,
+  TrainerSubscriptionAccess,
   TrainerSubscriptionStatus,
   TrainingRequest,
   UserProfile,
@@ -43,6 +51,23 @@ function generateInviteToken(): string {
     for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
   }
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function mapTrainerInvoiceRow(row: Record<string, any>): TrainerInvoice {
+  return {
+    id: row.id,
+    trainerId: row.trainer_id,
+    amountCents: Number(row.amount_cents ?? 0),
+    status: row.status as TrainerInvoiceStatus,
+    paymentMethod: row.payment_method ?? undefined,
+    cardBrand: row.card_brand ?? undefined,
+    cardLast4: row.card_last4 ?? undefined,
+    failureReason: row.failure_reason ?? undefined,
+    paidAt: row.paid_at ?? undefined,
+    billingPeriodStart: row.billing_period_start ?? undefined,
+    billingPeriodEnd: row.billing_period_end ?? undefined,
+    createdAt: row.created_at,
+  };
 }
 
 function mapStudentRow(row: Record<string, any>): Student {
@@ -81,6 +106,12 @@ function mapStudentRow(row: Record<string, any>): Student {
   };
 }
 
+/** Privacidade: coordenadas do personal são arredondadas (~1 km) — o local exato nunca é guardado. */
+function roundCoord(value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null;
+  return Math.round(value * 100) / 100;
+}
+
 function mapPublicTrainerRow(row: Record<string, any>): PublicTrainerProfile {
   return {
     id: row.id,
@@ -89,6 +120,9 @@ function mapPublicTrainerRow(row: Record<string, any>): PublicTrainerProfile {
     bio: row.bio ?? undefined,
     specialties: row.specialties ?? [],
     city: row.city ?? undefined,
+    neighborhood: row.neighborhood ?? undefined,
+    latitude: row.latitude !== null && row.latitude !== undefined ? Number(row.latitude) : null,
+    longitude: row.longitude !== null && row.longitude !== undefined ? Number(row.longitude) : null,
     instagram: row.instagram ?? undefined,
     phone: row.phone ?? undefined,
     publicSlug: row.public_slug,
@@ -174,7 +208,8 @@ export const dataService = {
       id: profile.id,
       role: profile.role as UserRole,
       fullName: profile.full_name,
-      email: profile.email,
+      // E-mail do Auth (confirmado), não o de profiles — base do bypass do dono no frontend
+      email: (data.user.email ?? profile.email ?? '').toLowerCase(),
       phone: profile.phone ?? undefined,
       cref: profile.cref ?? undefined,
       createdAt: profile.created_at ?? undefined,
@@ -183,6 +218,9 @@ export const dataService = {
       bio: profile.bio ?? undefined,
       specialties: profile.specialties ?? undefined,
       city: profile.city ?? undefined,
+      neighborhood: profile.neighborhood ?? undefined,
+      latitude: profile.latitude ?? null,
+      longitude: profile.longitude ?? null,
       instagram: profile.instagram ?? undefined,
       publicProfileEnabled: Boolean(profile.public_profile_enabled),
       discoverableInDirectory: Boolean(profile.discoverable_in_directory),
@@ -224,17 +262,18 @@ export const dataService = {
     password: string;
     cref?: string;
     phone?: string;
+    captchaToken?: string;
   }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
     const cleanEmail = input.email.trim().toLowerCase();
     const supabase = requireSupabaseClient();
-    const redirectUrl =
-      typeof window !== 'undefined' ? `${window.location.origin}/entrar` : undefined;
+    const redirectUrl = typeof window !== 'undefined' ? appAbsoluteUrl('/entrar') : undefined;
 
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
       password: input.password,
       options: {
         emailRedirectTo: redirectUrl,
+        captchaToken: input.captchaToken,
         data: {
           role: 'personal',
           full_name: input.fullName.trim(),
@@ -314,9 +353,141 @@ export const dataService = {
     };
   },
 
+  /** Traduz erros do trigger anti-duplicidade/CPF do banco para mensagens claras em pt-BR. */
+  mapSignupError(message: string | undefined, fallback: string): Error {
+    const msg = message || '';
+    const lower = msg.toLowerCase();
+    if (msg.includes('CPF_DUPLICADO')) {
+      return new Error(
+        'Este CPF já possui uma conta no FOC Forma. Cada CPF pode ter apenas uma conta — use "Esqueci minha senha" na tela de login para recuperar o acesso.'
+      );
+    }
+    if (msg.includes('CPF_INVALIDO')) {
+      return new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+    }
+    if (msg.includes('CPF_CONSENTIMENTO')) {
+      return new Error(
+        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.'
+      );
+    }
+    if (lower.includes('captcha')) {
+      return new Error('Verificação anti-robô não concluída. Resolva o desafio e tente de novo.');
+    }
+    if (lower.includes('rate limit') || lower.includes('too many')) {
+      return new Error(
+        'Muitas tentativas de cadastro deste local. Aguarde alguns minutos e tente novamente.'
+      );
+    }
+    if (lower.includes('already registered')) {
+      return new Error(
+        'Este e-mail já possui conta. Entre com sua senha ou use "Esqueci minha senha" para recuperar o acesso.'
+      );
+    }
+    return new Error(msg || fallback);
+  },
+
+  /** Checa (sem expor dados de terceiros) se o CPF é válido e ainda não foi usado. */
+  async checkCpfAvailable(cpf: string): Promise<{ valid: boolean; available: boolean }> {
+    const clean = cleanCpf(cpf);
+    if (!isValidCpf(clean)) return { valid: false, available: false };
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('check_cpf_available', { p_cpf: clean });
+    if (error) {
+      // Falha segura: a trava definitiva é o trigger/UNIQUE no banco no momento do cadastro.
+      return { valid: true, available: true };
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    return { valid: Boolean(row?.valid ?? true), available: Boolean(row?.available ?? true) };
+  },
+
+  /**
+   * Cadastro GRATUITO do aluno: nome, e-mail, senha e CPF obrigatório (validado no frontend e no banco),
+   * consentimento LGPD explícito, CAPTCHA (Turnstile) e confirmação de e-mail obrigatória.
+   */
+  async signUpStudentFree(input: {
+    fullName: string;
+    email: string;
+    password: string;
+    cpf: string;
+    cpfConsent: boolean;
+    captchaToken?: string;
+  }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
+    const cpf = cleanCpf(input.cpf);
+    if (!isValidCpf(cpf)) {
+      throw new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+    }
+    if (!input.cpfConsent) {
+      throw new Error(
+        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.'
+      );
+    }
+    if (isTurnstileEnabled() && !input.captchaToken) {
+      throw new Error('Conclua a verificação anti-robô antes de criar a conta.');
+    }
+
+    const availability = await this.checkCpfAvailable(cpf);
+    if (!availability.available) {
+      throw this.mapSignupError(
+        'CPF_DUPLICADO',
+        'Este CPF já possui uma conta.'
+      );
+    }
+
+    const cleanEmail = input.email.trim().toLowerCase();
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password: input.password,
+      options: {
+        emailRedirectTo: appAbsoluteUrl('/entrar'),
+        captchaToken: input.captchaToken,
+        data: {
+          role: 'aluno',
+          full_name: input.fullName.trim(),
+          cpf,
+          cpf_consent: true,
+        },
+      },
+    });
+    if (error || !data.user) {
+      throw this.mapSignupError(error?.message, 'Não foi possível criar sua conta de aluno.');
+    }
+    void this.logActivity('cadastro', 'Cadastro gratuito de aluno iniciado', {});
+
+    // Confirmação de e-mail obrigatória: sem sessão até o aluno clicar no link.
+    if (!data.session) {
+      return { user: null, emailConfirmationRequired: true };
+    }
+    const profile = await this.getSessionUser();
+    return { user: profile, emailConfirmationRequired: false };
+  },
+
+  async sendPasswordReset(email: string): Promise<void> {
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: appAbsoluteUrl('/redefinir-senha'),
+    });
+    if (error && !error.message.toLowerCase().includes('rate limit')) {
+      // Não revela se o e-mail existe; apenas erros operacionais relevantes
+      throw new Error(error.message);
+    }
+    if (error) {
+      throw new Error('Muitas solicitações de recuperação. Aguarde alguns minutos e tente novamente.');
+    }
+  },
+
+  async updateMyPassword(newPassword: string): Promise<void> {
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(error.message);
+  },
+
   async acceptStudentInviteSignUp(input: {
     inviteToken: string;
     password: string;
+    cpf: string;
+    cpfConsent: boolean;
+    captchaToken?: string;
   }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
     const invite = await this.getStudentInvite(input.inviteToken);
     if (!invite) {
@@ -325,37 +496,45 @@ export const dataService = {
       );
     }
 
+    const cpf = cleanCpf(input.cpf);
+    if (!isValidCpf(cpf)) {
+      throw new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+    }
+    if (!input.cpfConsent) {
+      throw new Error(
+        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.'
+      );
+    }
+    if (isTurnstileEnabled() && !input.captchaToken) {
+      throw new Error('Conclua a verificação anti-robô antes de criar o acesso.');
+    }
+    const availability = await this.checkCpfAvailable(cpf);
+    if (!availability.available) {
+      throw this.mapSignupError('CPF_DUPLICADO', 'Este CPF já possui uma conta.');
+    }
+
     const cleanEmail = invite.studentEmail.trim().toLowerCase();
     const supabase = requireSupabaseClient();
     const redirectUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/convite/${input.inviteToken}`
-        : undefined;
+      typeof window !== 'undefined' ? appAbsoluteUrl(`/convite/${input.inviteToken}`) : undefined;
 
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
       password: input.password,
       options: {
         emailRedirectTo: redirectUrl,
+        captchaToken: input.captchaToken,
         data: {
           role: 'aluno',
           full_name: invite.studentName,
           invite_token: input.inviteToken,
+          cpf,
+          cpf_consent: true,
         },
       },
     });
     if (error || !data.user) {
-      if (error?.message?.toLowerCase().includes('already registered')) {
-        throw new Error(
-          'Este e-mail já possui conta. Faça login abaixo com sua senha para vincular o convite.'
-        );
-      }
-      if (error?.message?.toLowerCase().includes('rate limit')) {
-        throw new Error(
-          'Limite temporário de envio de e-mails atingido. Aguarde alguns minutos e tente novamente.'
-        );
-      }
-      throw new Error(error?.message || 'Não foi possível criar seu acesso pelo convite.');
+      throw this.mapSignupError(error?.message, 'Não foi possível criar seu acesso pelo convite.');
     }
 
     if (!data.session) {
@@ -376,39 +555,29 @@ export const dataService = {
     return typeof data === 'string' ? data : null;
   },
 
+  /**
+   * Envia o e-mail de convite pela Edge Function `send-invite-email` (somente personal autenticado).
+   * Não usamos mais OTP/magic link do Auth, pois ele criaria contas de aluno sem CPF.
+   */
   async sendStudentActivationEmail(
     email: string,
     fullName: string,
     inviteToken?: string
   ): Promise<void> {
-    const cleanEmail = email.trim().toLowerCase();
     const supabase = requireSupabaseClient();
-    const redirectUrl =
-      typeof window !== 'undefined'
-        ? inviteToken
-          ? `${window.location.origin}/convite/${inviteToken}`
-          : `${window.location.origin}/aluno`
-        : undefined;
-
-    const { error } = await supabase.auth.signInWithOtp({
-      email: cleanEmail,
-      options: {
-        emailRedirectTo: redirectUrl,
-        shouldCreateUser: true,
-        data: {
-          role: 'aluno',
-          full_name: fullName.trim(),
-          invite_token: inviteToken ?? null,
-        },
+    const { data, error } = await supabase.functions.invoke('send-invite-email', {
+      body: {
+        email: email.trim().toLowerCase(),
+        fullName: fullName.trim(),
+        inviteUrl: inviteToken ? appAbsoluteUrl(`/convite/${inviteToken}`) : appAbsoluteUrl('/entrar'),
       },
     });
-    if (error) {
-      if (error.message.toLowerCase().includes('rate limit')) {
-        throw new Error(
-          'Limite de envio de e-mails do Supabase Free atingido (2 e-mails/hora sem SMTP próprio). Use o link ou QR Code do convite para enviar direto pelo WhatsApp.'
-        );
-      }
-      throw new Error(error.message);
+    if (error || data?.sent === false) {
+      throw new Error(
+        data?.reason === 'email_not_configured'
+          ? 'Envio de e-mail ainda não configurado no servidor. Use o link ou o QR Code do convite para enviar pelo WhatsApp.'
+          : 'Não foi possível enviar o e-mail agora. Use o link ou o QR Code do convite para enviar pelo WhatsApp.'
+      );
     }
   },
 
@@ -1845,6 +2014,9 @@ export const dataService = {
       bio: string;
       specialties: string[];
       city: string;
+      neighborhood?: string;
+      latitude?: number | null;
+      longitude?: number | null;
       instagram: string;
       publicProfileEnabled: boolean;
       discoverableInDirectory: boolean;
@@ -1888,10 +2060,18 @@ export const dataService = {
           patch.monthlyPriceCents !== undefined && patch.monthlyPriceCents !== null
             ? Math.max(0, Math.round(patch.monthlyPriceCents))
             : null,
+        neighborhood: patch.neighborhood?.trim() || null,
+        latitude: roundCoord(patch.latitude),
+        longitude: roundCoord(patch.longitude),
       })
       .eq('id', actor.id);
 
-    if (error && /column .*discoverable_in_directory|service_mode|monthly_price_cents/i.test(error.message)) {
+    if (
+      error &&
+      /column .*(discoverable_in_directory|service_mode|monthly_price_cents|neighborhood|latitude|longitude)/i.test(
+        error.message
+      )
+    ) {
       const retry = await supabase.from('profiles').update(baseUpdate).eq('id', actor.id);
       error = retry.error;
     }
@@ -1899,7 +2079,7 @@ export const dataService = {
     if (error) {
       if (/column .* does not exist/i.test(error.message)) {
         throw new Error(
-          'Execute supabase/migrations/004_priority_medium_features.sql e 005_invites_discovery_onboarding.sql no SQL Editor.'
+          'Execute as migrações 004, 005 e 007 (supabase/migrations) no SQL Editor.'
         );
       }
       throw new Error(error.message);
@@ -2112,6 +2292,9 @@ export const dataService = {
       pixKey?: string;
       serviceMode: ServiceMode;
       city: string;
+      neighborhood?: string;
+      latitude?: number | null;
+      longitude?: number | null;
       serviceLocation?: string;
       publicSlug: string;
       publicProfileEnabled: boolean;
@@ -2168,6 +2351,9 @@ export const dataService = {
       pix_key: input.pixKey?.trim() || null,
       plans_summary: input.plansSummary?.trim() || null,
       service_location: input.serviceLocation?.trim() || null,
+      neighborhood: input.neighborhood?.trim() || null,
+      latitude: roundCoord(input.latitude),
+      longitude: roundCoord(input.longitude),
       trainer_onboarding_completed: true,
     };
 
@@ -2244,7 +2430,7 @@ export const dataService = {
     const supabase = requireSupabaseClient();
     const missingTables: string[] = [];
 
-    const [profRes, stRes, payRes, subRes, logRes] = await Promise.all([
+    const [profRes, stRes, payRes, subRes, logRes, invRes] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
       supabase.from('students').select('*').order('created_at', { ascending: false }),
       supabase.from('student_payments').select('*').order('due_date', { ascending: false }),
@@ -2254,6 +2440,11 @@ export const dataService = {
         .select('*')
         .order('created_at', { ascending: false })
         .limit(250),
+      supabase
+        .from('trainer_invoices')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(500),
     ]);
 
     if (profRes.error) throw new Error(profRes.error.message);
@@ -2262,6 +2453,7 @@ export const dataService = {
     if (payRes.error) missingTables.push('student_payments (migração 003)');
     if (subRes.error) missingTables.push('trainer_subscriptions (migração 006)');
     if (logRes.error) missingTables.push('activity_logs (migração 006)');
+    if (invRes.error) missingTables.push('trainer_invoices (migração 007)');
 
     const profiles: UserProfile[] = (profRes.data ?? []).map((row) => ({
       id: row.id,
@@ -2326,11 +2518,17 @@ export const dataService = {
           planCode: row.plan_code,
           status: row.status as TrainerSubscriptionStatus,
           monthlyAmountCents: Number(row.monthly_amount_cents ?? 0),
+          trialEndsAt: row.trial_ends_at ?? undefined,
           currentPeriodStart: row.current_period_start ?? undefined,
           currentPeriodEnd: row.current_period_end ?? undefined,
+          gracePeriodEndsAt: row.grace_period_ends_at ?? undefined,
           provider: row.provider ?? undefined,
           createdAt: row.created_at,
         }));
+
+    const invoices: TrainerInvoice[] = invRes.error
+      ? []
+      : (invRes.data ?? []).map((row) => mapTrainerInvoiceRow(row));
 
     const logs: ActivityLog[] = logRes.error
       ? []
@@ -2351,8 +2549,152 @@ export const dataService = {
       students,
       payments,
       subscriptions,
+      invoices,
       logs,
       missingTables,
     };
+  },
+
+  // --------------------------------------------------------------------------
+  // ASSINATURA DO PERSONAL + HARD PAYWALL + BYPASS DO DONO + MERCADO PAGO
+  // --------------------------------------------------------------------------
+  async getMySubscriptionStatus(actor: UserProfile): Promise<TrainerSubscriptionAccess> {
+    // Bypass do dono no frontend (espelhado no backend por public.is_owner_exempt())
+    if (isOwnerExempt(actor)) {
+      return {
+        isExempt: true,
+        hasAccess: true,
+        status: 'cortesia',
+        planCode: 'owner_exempt',
+        monthlyAmountCents: 0,
+        provider: 'manual',
+      };
+    }
+
+    if (actor.role !== 'personal') {
+      return {
+        isExempt: true,
+        hasAccess: true,
+        status: 'cortesia',
+        planCode: 'student_included',
+        monthlyAmountCents: 0,
+      };
+    }
+
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('get_my_subscription_status');
+    if (!error && data) {
+      const row = Array.isArray(data) ? data[0] : data;
+      if (row) {
+        return {
+          isExempt: Boolean(row.is_exempt),
+          hasAccess: Boolean(row.has_access),
+          status: (row.status as TrainerSubscriptionStatus) || 'sem_assinatura',
+          planCode: row.plan_code || BILLING_CONFIG.planCode,
+          monthlyAmountCents: Number(row.monthly_amount_cents ?? BILLING_CONFIG.monthlyPriceCents),
+          trialEndsAt: row.trial_ends_at ?? undefined,
+          currentPeriodEnd: row.current_period_end ?? undefined,
+          nextBillingDate: row.next_billing_date ?? undefined,
+          gracePeriodEndsAt: row.grace_period_ends_at ?? undefined,
+          lastPaymentFailureReason: row.last_payment_failure_reason ?? undefined,
+          retryAttempts: Number(row.retry_attempts ?? 0),
+          provider: row.provider ?? BILLING_CONFIG.provider,
+          managePaymentUrl: row.manage_payment_url ?? undefined,
+          cardBrand: row.card_brand ?? undefined,
+          cardLast4: row.card_last4 ?? undefined,
+          cardExpMonth: row.card_exp_month ?? undefined,
+          cardExpYear: row.card_exp_year ?? undefined,
+        };
+      }
+    }
+
+    // Fallback (fail-closed): sem a RPC da migração 007, só libera assinatura ativa/cortesia vigente
+    const { data: sub } = await supabase
+      .from('trainer_subscriptions')
+      .select('*')
+      .eq('trainer_id', actor.id)
+      .maybeSingle();
+
+    if (sub && (sub.status === 'ativo' || sub.status === 'cortesia')) {
+      const periodEnd = sub.current_period_end ? new Date(sub.current_period_end).getTime() : null;
+      const valid = periodEnd === null || periodEnd > Date.now();
+      return {
+        isExempt: sub.status === 'cortesia',
+        hasAccess: valid,
+        status: sub.status as TrainerSubscriptionStatus,
+        planCode: sub.plan_code || BILLING_CONFIG.planCode,
+        monthlyAmountCents: Number(sub.monthly_amount_cents ?? BILLING_CONFIG.monthlyPriceCents),
+        currentPeriodEnd: sub.current_period_end ?? undefined,
+        provider: sub.provider ?? BILLING_CONFIG.provider,
+      };
+    }
+
+    return {
+      isExempt: false,
+      hasAccess: false,
+      status: (sub?.status as TrainerSubscriptionStatus) || 'sem_assinatura',
+      planCode: BILLING_CONFIG.planCode,
+      monthlyAmountCents: BILLING_CONFIG.monthlyPriceCents,
+      provider: BILLING_CONFIG.provider,
+    };
+  },
+
+  /**
+   * Abre o checkout do Mercado Pago (assinatura recorrente R$ 39,90/mês + 7 dias grátis).
+   * A Edge Function `create-mp-subscription` guarda o Access Token no servidor e devolve o
+   * `init_point`. O app nunca vê nem armazena dados de cartão (PCI via Mercado Pago).
+   */
+  async startTrainerCheckout(): Promise<{
+    checkoutUrl: string | null;
+    alreadyActive?: boolean;
+    pendingSetup?: boolean;
+    message?: string;
+  }> {
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.functions.invoke(BILLING_CONFIG.checkoutFunction, {
+      body: { action: 'subscribe' },
+    });
+    if (!error && data?.alreadyActive) {
+      return { checkoutUrl: null, alreadyActive: true };
+    }
+    if (!error && data?.url) {
+      void this.logActivity('pagamento', 'Checkout Mercado Pago aberto', {});
+      return { checkoutUrl: String(data.url) };
+    }
+    return {
+      checkoutUrl: null,
+      pendingSetup: true,
+      message:
+        'O pagamento pelo Mercado Pago está sendo ativado. Tente novamente em alguns minutos ou fale com o suporte FOC Forma.',
+    };
+  },
+
+  /** Link seguro do Mercado Pago para trocar o cartão / gerenciar a assinatura. */
+  async getManagePaymentUrl(access?: TrainerSubscriptionAccess | null): Promise<string> {
+    if (access?.managePaymentUrl) return access.managePaymentUrl;
+    try {
+      const supabase = requireSupabaseClient();
+      const { data, error } = await supabase.functions.invoke(BILLING_CONFIG.checkoutFunction, {
+        body: { action: 'manage' },
+      });
+      if (!error && data?.url) return String(data.url);
+    } catch {
+      // usa o link padrão abaixo
+    }
+    return BILLING_CONFIG.managePaymentFallbackUrl;
+  },
+
+  /** Histórico de cobranças da assinatura do próprio personal (RLS: só as dele). */
+  async listMyInvoices(actor: UserProfile): Promise<TrainerInvoice[]> {
+    if (actor.role !== 'personal' && actor.role !== 'admin') return [];
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('trainer_invoices')
+      .select('*')
+      .eq('trainer_id', actor.id)
+      .order('created_at', { ascending: false })
+      .limit(36);
+    if (error) return [];
+    return (data ?? []).map((row) => mapTrainerInvoiceRow(row));
   },
 };

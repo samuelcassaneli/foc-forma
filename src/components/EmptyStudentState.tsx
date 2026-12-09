@@ -19,7 +19,7 @@ export function EmptyStudentState({
       <h2 className="mt-4 font-display text-lg font-bold text-[#16181C]">{title}</h2>
       <p className="mx-auto mt-1.5 max-w-md text-sm text-[#4a5058]">{description}</p>
       <div className="mt-5 flex justify-center">
-        <Link to="/personal/alunos?novo=1">
+        <Link to="/app/personal/alunos?novo=1">
           <Button type="button" variant="dark">
             <UserPlus className="h-4 w-4" aria-hidden="true" />
             <span>{actionLabel}</span>

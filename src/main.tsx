@@ -8,6 +8,16 @@ import { dataService } from './services/dataService';
 initPwaInstallListener();
 
 if (typeof window !== 'undefined') {
+  // Evita tela branca se um chunk antigo expirar durante atualização de deploy/Service Worker
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    const key = 'foc_preload_reloaded';
+    if (!window.sessionStorage.getItem(key)) {
+      window.sessionStorage.setItem(key, '1');
+      window.location.reload();
+    }
+  });
+
   window.addEventListener('error', (event) => {
     void dataService.logActivity('erro', event.message || 'Erro inesperado no cliente', {
       source: event.filename,

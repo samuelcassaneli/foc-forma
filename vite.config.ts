@@ -3,7 +3,11 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// Arquitetura oficial: raiz '/' = Landing Page; '/app' = Aplicativo PWA.
+// Assets estáticos ficam em '/' para atender tanto a Landing quanto o PWA sob '/app',
+// enquanto o manifest PWA fixa id/scope/start_url em '/app'.
 export default defineConfig({
+  base: '/',
   plugins: [
     react(),
     tailwindcss(),
@@ -17,7 +21,7 @@ export default defineConfig({
         'icons/apple-touch-icon.png',
       ],
       manifest: {
-        id: '/',
+        id: '/app',
         name: 'FOC Forma — Treinos e Avaliação Física',
         short_name: 'FOC Forma',
         description:
@@ -27,8 +31,8 @@ export default defineConfig({
         background_color: '#f7f8f7',
         display: 'standalone',
         orientation: 'portrait-primary',
-        scope: '/',
-        start_url: '/',
+        scope: '/app',
+        start_url: '/app',
         icons: [
           {
             src: '/icons/icon-192.png',

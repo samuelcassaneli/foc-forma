@@ -52,6 +52,16 @@ function formatDateTimePtBr(iso?: string): string {
   });
 }
 
+const invoiceStatusMap: Record<
+  string,
+  { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }
+> = {
+  aprovado: { label: 'Pago', tone: 'success' },
+  pendente: { label: 'Pendente', tone: 'warning' },
+  falhou: { label: 'Recusado', tone: 'danger' },
+  estornado: { label: 'Estornado', tone: 'neutral' },
+};
+
 function getEventTone(
   type: ActivityEventType
 ): 'brand' | 'success' | 'warning' | 'danger' | 'neutral' {
@@ -110,6 +120,33 @@ export function AdminDashboardPage() {
       subscriptions: payload.subscriptions,
     });
   }, [payload]);
+
+  const subscriptionCounters = useMemo(() => {
+    const subs = payload?.subscriptions ?? [];
+    const n = (st: string) => subs.filter((x) => x.status === st).length;
+    return [
+      { label: 'Ativas', count: n('ativo') },
+      { label: 'Teste grátis', count: n('trial') },
+      { label: 'Em carência', count: n('em_carencia') },
+      { label: 'Inadimplentes', count: n('inadimplente') },
+      { label: 'Canceladas', count: n('cancelado') },
+    ];
+  }, [payload]);
+
+  const recentInvoices = useMemo(
+    () =>
+      [...(payload?.invoices ?? [])]
+        .sort((a, b) =>
+          (b.paidAt || b.createdAt).localeCompare(a.paidAt || a.createdAt)
+        )
+        .slice(0, 50),
+    [payload]
+  );
+
+  const trainerLabel = (id: string): string => {
+    const p = payload?.profiles.find((x) => x.id === id);
+    return p?.fullName || p?.email || id;
+  };
 
   const filteredUsers = useMemo(() => {
     if (!snapshot) return [];
@@ -391,30 +428,56 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Card preparado para Paywall B2B futuro */}
-          <section className="rounded-xl border border-[#2c313b] bg-[#16181C] p-5 text-[#f7f8f7] flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1 max-w-2xl">
-              <div className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
-                <h2 className="font-display text-base font-bold">
-                  Receita B2B de Assinaturas de Personais (Paywall Futuro — Preparado)
-                </h2>
-              </div>
-              <p className="text-xs leading-relaxed text-[#c9cfd8]">
-                Modelo FOC Forma: cobrança mensal do <strong>Personal Trainer</strong> com{' '}
-                <strong>alunos ilimitados</strong>. A tabela{' '}
-                <code className="text-[#35C8D8]">trainer_subscriptions</code> já está pronta para
-                receber o gateway de pagamento e alimentar o MRR B2B automaticamente quando o
-                paywall for ativado na fase posterior.
-              </p>
+          {/* Assinaturas dos personais (Mercado Pago) */}
+          <section className="rounded-xl border border-[#2c313b] bg-[#16181C] p-5 text-[#f7f8f7] space-y-4">
+            <div className="flex items-center gap-2">
+              <CreditCard className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+              <h2 className="font-display text-base font-bold">Receita B2B de Assinaturas de Personais</h2>
             </div>
-            <div className="rounded-lg border border-[#2c313b] bg-[#20242b] px-4 py-2.5 text-right">
-              <p className="text-[11px] text-[#9ea6b2]">Base elegível p/ assinatura</p>
-              <p className="font-display text-lg font-bold text-[#35C8D8] tabular-nums">
-                {snapshot.totalPersonals}{' '}
-                {snapshot.totalPersonals === 1 ? 'personal' : 'personais'}
-              </p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {subscriptionCounters.map((c) => (
+                <div key={c.label} className="rounded-lg border border-[#2c313b] bg-[#20242b] px-4 py-2.5">
+                  <p className="text-[11px] text-[#9ea6b2]">{c.label}</p>
+                  <p className="font-display text-lg font-bold text-[#35C8D8] tabular-nums">{c.count}</p>
+                </div>
+              ))}
             </div>
+          </section>
+
+          {/* Cobranças das assinaturas */}
+          <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-3">
+            <h2 className="font-display text-base font-bold text-[#16181C]">
+              Cobranças das assinaturas (Mercado Pago)
+            </h2>
+            {recentInvoices.length === 0 ? (
+              <p className="text-sm text-[#5d6672]">Nenhuma cobrança registrada ainda.</p>
+            ) : (
+              <ul className="divide-y divide-[#eef0ee]">
+                {recentInvoices.map((inv) => {
+                  const st = invoiceStatusMap[inv.status] ?? invoiceStatusMap.pendente;
+                  return (
+                    <li key={inv.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                      <div className="min-w-0 flex-1 basis-48">
+                        <p className="truncate text-sm font-semibold text-[#16181C]">
+                          {trainerLabel(inv.trainerId)}
+                        </p>
+                        <p className="text-xs text-[#5d6672] break-words">
+                          {formatDatePtBr(inv.paidAt || inv.createdAt)}
+                          {inv.cardLast4 ? ` · cartão final ${inv.cardLast4}` : ''}
+                          {inv.failureReason ? ` · ${inv.failureReason}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-display text-sm font-bold tabular-nums text-[#16181C]">
+                          {formatBrl(inv.amountCents)}
+                        </span>
+                        <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
 
           {/* Gráficos lado a lado: Receita por mês + Novos usuários por mês */}

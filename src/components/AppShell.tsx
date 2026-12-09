@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
+  BadgeCheck,
   ClipboardCheck,
   CreditCard,
   Dumbbell,
@@ -17,6 +18,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { BillingAlertsBanner } from './BillingAlertsBanner';
 import { useAuth } from '../context/AuthContext';
 import { BrandMark } from './ui';
 
@@ -28,46 +30,47 @@ interface NavItem {
 }
 
 const TRAINER_NAV: NavItem[] = [
-  { to: '/personal', label: 'Painel', shortLabel: 'Painel', icon: LayoutDashboard },
-  { to: '/personal/alunos', label: 'Alunos', shortLabel: 'Alunos', icon: Users },
-  { to: '/personal/treinos', label: 'Treinos', shortLabel: 'Treinos', icon: Dumbbell },
-  { to: '/personal/exercicios', label: 'Exercícios', shortLabel: 'Exercícios', icon: Library },
-  { to: '/personal/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
-  { to: '/personal/evolucao', label: 'Evolução', shortLabel: 'Evolução', icon: TrendingUp },
-  { to: '/personal/comunidade', label: 'Comunidade', shortLabel: 'Turma', icon: MessageSquareHeart },
-  { to: '/personal/em-casa', label: 'Treino em Casa', shortLabel: 'Em Casa', icon: Radio },
-  { to: '/personal/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
-  { to: '/personal/perfil-publico', label: 'Perfil Público', shortLabel: 'Perfil', icon: Globe },
+  { to: '/app/personal', label: 'Painel', shortLabel: 'Painel', icon: LayoutDashboard },
+  { to: '/app/personal/alunos', label: 'Alunos', shortLabel: 'Alunos', icon: Users },
+  { to: '/app/personal/treinos', label: 'Treinos', shortLabel: 'Treinos', icon: Dumbbell },
+  { to: '/app/personal/exercicios', label: 'Exercícios', shortLabel: 'Exercícios', icon: Library },
+  { to: '/app/personal/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
+  { to: '/app/personal/evolucao', label: 'Evolução', shortLabel: 'Evolução', icon: TrendingUp },
+  { to: '/app/personal/comunidade', label: 'Comunidade', shortLabel: 'Turma', icon: MessageSquareHeart },
+  { to: '/app/personal/em-casa', label: 'Treino em Casa', shortLabel: 'Em Casa', icon: Radio },
+  { to: '/app/personal/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
+  { to: '/app/personal/perfil-publico', label: 'Perfil Público', shortLabel: 'Perfil', icon: Globe },
+  { to: '/app/personal/assinatura', label: 'Minha Assinatura', shortLabel: 'Assinatura', icon: BadgeCheck },
 ];
 
 const TRAINER_MOBILE_PRIMARY = [
-  '/personal',
-  '/personal/alunos',
-  '/personal/treinos',
-  '/personal/avaliacoes',
-  '/personal/pagamentos',
+  '/app/personal',
+  '/app/personal/alunos',
+  '/app/personal/treinos',
+  '/app/personal/avaliacoes',
+  '/app/personal/pagamentos',
 ];
 
 const STUDENT_NAV: NavItem[] = [
-  { to: '/aluno', label: 'Meu Treino', shortLabel: 'Treino', icon: Dumbbell },
-  { to: '/aluno/evolucao', label: 'Evolução e Medalhas', shortLabel: 'Evolução', icon: TrendingUp },
-  { to: '/aluno/em-casa', label: 'Treino em Casa', shortLabel: 'Em Casa', icon: Radio },
-  { to: '/aluno/comunidade', label: 'Comunidade', shortLabel: 'Turma', icon: MessageSquareHeart },
-  { to: '/aluno/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
-  { to: '/aluno/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
-  { to: '/aluno/privacidade', label: 'Privacidade LGPD', shortLabel: 'LGPD', icon: ShieldCheck },
+  { to: '/app/aluno', label: 'Meu Treino', shortLabel: 'Treino', icon: Dumbbell },
+  { to: '/app/aluno/evolucao', label: 'Evolução e Medalhas', shortLabel: 'Evolução', icon: TrendingUp },
+  { to: '/app/aluno/em-casa', label: 'Treino em Casa', shortLabel: 'Em Casa', icon: Radio },
+  { to: '/app/aluno/comunidade', label: 'Comunidade', shortLabel: 'Turma', icon: MessageSquareHeart },
+  { to: '/app/aluno/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
+  { to: '/app/aluno/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
+  { to: '/app/aluno/privacidade', label: 'Privacidade LGPD', shortLabel: 'LGPD', icon: ShieldCheck },
 ];
 
 const STUDENT_MOBILE_PRIMARY = [
-  '/aluno',
-  '/aluno/evolucao',
-  '/aluno/em-casa',
-  '/aluno/comunidade',
-  '/aluno/pagamentos',
+  '/app/aluno',
+  '/app/aluno/evolucao',
+  '/app/aluno/em-casa',
+  '/app/aluno/comunidade',
+  '/app/aluno/pagamentos',
 ];
 
 const ADMIN_NAV: NavItem[] = [
-  { to: '/admin', label: 'Painel Admin', shortLabel: 'Admin', icon: ShieldCheck },
+  { to: '/app/admin', label: 'Painel Admin', shortLabel: 'Admin', icon: ShieldCheck },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -81,13 +84,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isTrainer = user.role === 'personal';
   const navItems = isAdmin ? ADMIN_NAV : isTrainer ? TRAINER_NAV : STUDENT_NAV;
   const primarySet = new Set(
-    isAdmin ? ['/admin'] : isTrainer ? TRAINER_MOBILE_PRIMARY : STUDENT_MOBILE_PRIMARY
+    isAdmin ? ['/app/admin'] : isTrainer ? TRAINER_MOBILE_PRIMARY : STUDENT_MOBILE_PRIMARY
   );
   const mobileNavItems = navItems.filter((item) => primarySet.has(item.to)).slice(0, 5);
 
   const handleLogout = async () => {
     await signOut();
-    navigate('/entrar', { replace: true });
+    navigate('/app/entrar', { replace: true });
   };
 
   return (
@@ -123,7 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === '/personal' || item.to === '/aluno' || item.to === '/admin'}
+                end={item.to === '/app/personal' || item.to === '/app/aluno' || item.to === '/app/admin'}
                 className={({ isActive }) =>
                   `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                     isActive
@@ -197,7 +200,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    end={item.to === '/personal' || item.to === '/aluno' || item.to === '/admin'}
+                    end={item.to === '/app/personal' || item.to === '/app/aluno' || item.to === '/app/admin'}
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
                       `flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
@@ -227,7 +230,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
-          <div className="mx-auto max-w-6xl">{children}</div>
+          <div className="mx-auto max-w-6xl">
+            {isTrainer && <BillingAlertsBanner />}
+            {children}
+          </div>
         </main>
       </div>
 
@@ -243,7 +249,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === '/personal' || item.to === '/aluno' || item.to === '/admin'}
+                end={item.to === '/app/personal' || item.to === '/app/aluno' || item.to === '/app/admin'}
                 className={({ isActive }) =>
                   `flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium transition-colors ${
                     isActive ? 'text-[#0E7482]' : 'text-[#4a5058]'

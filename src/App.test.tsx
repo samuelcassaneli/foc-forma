@@ -24,10 +24,17 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     vi.restoreAllMocks();
     vi.spyOn(dataService, 'getSessionUser').mockResolvedValue(null);
     vi.spyOn(dataService, 'isSupabaseReady').mockReturnValue(true);
+    vi.spyOn(dataService, 'getMySubscriptionStatus').mockResolvedValue({
+      isExempt: false,
+      hasAccess: true,
+      status: 'ativo',
+      planCode: 'personal_ilimitado',
+      monthlyAmountCents: 3990,
+    });
   });
 
   it('exibe login limpo SEM aba aberta Ativar Aluno, SEM modo demo e COM link para Encontre seu personal', async () => {
-    renderAt('/personal');
+    renderAt('/app/personal');
 
     expect(await screen.findByText(/Entrar no FOC Forma/i)).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Ativar Aluno/i })).not.toBeInTheDocument();
@@ -39,7 +46,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     expect(screen.getByLabelText(/Senha/i)).toHaveValue('');
     expect(screen.getByRole('link', { name: /Encontre seu personal trainer/i })).toHaveAttribute(
       'href',
-      '/personais'
+      '/app/personais'
     );
   });
 
@@ -59,7 +66,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
     vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
 
-    renderAt('/entrar');
+    renderAt('/app/entrar');
     fireEvent.change(await screen.findByLabelText(/E-mail/i), {
       target: { value: 'personal@real.com' },
     });
@@ -89,7 +96,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
     vi.spyOn(dataService, 'completeTrainerOnboarding').mockResolvedValue();
 
-    renderAt('/personal');
+    renderAt('/app/personal');
 
     expect(
       await screen.findByText(/Bem-vindo\(a\) ao FOC Forma, Novo Personal/i)
@@ -129,7 +136,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       emailConfirmationRequired: true,
     });
 
-    renderAt('/convite/tok-abc123');
+    renderAt('/app/convite/tok-abc123');
 
     expect(
       await screen.findByText(/Samuel Personal convidou você para treinar no FOC Forma/i)
@@ -144,11 +151,94 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     fireEvent.change(screen.getByLabelText(/Confirme sua senha/i), {
       target: { value: 'senha123' },
     });
+    fireEvent.change(screen.getByLabelText(/^CPF$/i), { target: { value: '529.982.247-25' } });
+    fireEvent.click(screen.getByLabelText(/Autorizo o FOC Forma a tratar meu CPF/i));
     fireEvent.click(screen.getByRole('button', { name: /Aceitar convite e criar acesso/i }));
 
     expect(
       await screen.findByText(/Confirme seu e-mail para liberar o onboarding/i)
     ).toBeInTheDocument();
+    expect(dataService.acceptStudentInviteSignUp).toHaveBeenCalledWith(
+      expect.objectContaining({ cpf: '52998224725', cpfConsent: true })
+    );
+  });
+
+  it('bloqueia o painel do personal sem assinatura ativa e mostra o paywall com teste grátis', async () => {
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'trainer-unpaid',
+      role: 'personal',
+      fullName: 'Personal Sem Assinatura',
+      email: 'semassinatura@personal.com',
+      trainerOnboardingCompleted: true,
+    });
+    vi.spyOn(dataService, 'getMySubscriptionStatus').mockResolvedValue({
+      isExempt: false,
+      hasAccess: false,
+      status: 'sem_assinatura',
+      planCode: 'personal_ilimitado',
+      monthlyAmountCents: 3990,
+    });
+
+    renderAt('/app/personal/alunos');
+
+    expect(
+      await screen.findByText(/Ative sua assinatura para liberar o painel do personal/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Começar 7 dias grátis/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Painel do Personal$/i })).not.toBeInTheDocument();
+  });
+
+  it('isenta o dono (samuel@focsmart.com.br) do paywall sem consultar a assinatura', async () => {
+    const statusSpy = vi.spyOn(dataService, 'getMySubscriptionStatus');
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'owner-1',
+      role: 'personal',
+      fullName: 'Samuel Cassaneli',
+      email: 'samuel@focsmart.com.br',
+      trainerOnboardingCompleted: true,
+    });
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listAssessments').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
+
+    renderAt('/app/personal');
+
+    expect(await screen.findByRole('heading', { name: /Painel do Personal/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Ative sua assinatura/i)).not.toBeInTheDocument();
+    expect(statusSpy).not.toHaveBeenCalled();
+  });
+
+  it('cadastro grátis do aluno exige CPF válido e consentimento antes de criar a conta', async () => {
+    const signUpSpy = vi.spyOn(dataService, 'signUpStudentFree').mockResolvedValue({
+      user: null,
+      emailConfirmationRequired: true,
+    });
+
+    renderAt('/app/cadastro');
+
+    fireEvent.change(await screen.findByLabelText(/Nome completo/i), {
+      target: { value: 'Ana Aluna' },
+    });
+    fireEvent.change(screen.getByLabelText(/^E-mail$/i), { target: { value: 'ana@exemplo.com' } });
+    fireEvent.change(screen.getByLabelText(/Crie sua senha/i), { target: { value: 'senha1234' } });
+    fireEvent.change(screen.getByLabelText(/Confirme sua senha/i), {
+      target: { value: 'senha1234' },
+    });
+    fireEvent.change(screen.getByLabelText(/^CPF$/i), { target: { value: '111.111.111-11' } });
+    expect(screen.getByText(/CPF inválido/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^CPF$/i), { target: { value: '529.982.247-25' } });
+    fireEvent.click(screen.getByLabelText(/Autorizo o FOC Forma a tratar meu CPF/i));
+    fireEvent.click(screen.getByRole('button', { name: /Criar conta grátis/i }));
+
+    expect(await screen.findByText(/Confirme seu e-mail para ativar a conta/i)).toBeInTheDocument();
+    expect(signUpSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ cpf: '52998224725', cpfConsent: true, email: 'ana@exemplo.com' })
+    );
   });
 
   it('exibe diretório público Encontre seu personal em /personais e perfil /p/:slug com Quero treinar com ele', async () => {
@@ -181,7 +271,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       },
     ]);
 
-    renderAt('/personais');
+    renderAt('/app/personais');
 
     expect(
       await screen.findByRole('heading', { name: /Encontre seu personal trainer/i })
@@ -190,7 +280,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     expect(screen.getByText(/R\$\s*250\/mês/i)).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: /Ver perfil e solicitar treino/i })
-    ).toHaveAttribute('href', '/p/samuel-personal');
+    ).toHaveAttribute('href', '/app/p/samuel-personal');
   });
 
   it('exibe perfil público em /p/:slug com avaliações e formulário Quero treinar com ele', async () => {
@@ -213,7 +303,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     vi.spyOn(dataService, 'listPublicTrainerReviews').mockResolvedValue([]);
     vi.spyOn(dataService, 'submitTrainingRequest').mockResolvedValue('req-1');
 
-    renderAt('/p/samuel-personal');
+    renderAt('/app/p/samuel-personal');
 
     expect(await screen.findByRole('heading', { name: /Samuel Personal/i })).toBeInTheDocument();
     expect(screen.getByText(/Sob consulta/i)).toBeInTheDocument();
@@ -264,7 +354,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       specialties: ['Hipertrofia'],
     });
 
-    renderAt('/entrar');
+    renderAt('/app/entrar');
     fireEvent.change(await screen.findByLabelText(/E-mail/i), {
       target: { value: 'aluno@real.com' },
     });
@@ -293,14 +383,14 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
     vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
 
-    renderAt('/aluno');
+    renderAt('/app/aluno');
 
     expect(
       await screen.findByText(/Você ainda não está vinculado a um personal trainer/i)
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Encontre seu personal trainer/i })).toHaveAttribute(
       'href',
-      '/personais'
+      '/app/personais'
     );
   });
 
@@ -313,11 +403,11 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     });
     vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
 
-    renderAt('/personal/avaliacoes');
+    renderAt('/app/personal/avaliacoes');
     expect(await screen.findByText(/Nenhum aluno vinculado para avaliar/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Cadastrar primeiro aluno/i })).toHaveAttribute(
       'href',
-      '/personal/alunos?novo=1'
+      '/app/personal/alunos?novo=1'
     );
   });
 
@@ -329,7 +419,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
 
   it('bloqueia acesso a /admin para usuários não autenticados e para personal trainer', async () => {
     // 1. Não autenticado -> /entrar
-    const { unmount } = renderAt('/admin');
+    const { unmount } = renderAt('/app/admin');
     expect(await screen.findByText(/Entrar no FOC Forma/i)).toBeInTheDocument();
     unmount();
 
@@ -349,7 +439,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
     vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
 
-    renderAt('/admin');
+    renderAt('/app/admin');
     expect(await screen.findByRole('heading', { name: /Painel do Personal/i })).toBeInTheDocument();
     expect(screen.queryByText(/Painel do Dono/i)).not.toBeInTheDocument();
   });
@@ -427,10 +517,11 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
           createdAt: '2026-12-05T10:05:00Z',
         },
       ],
+      invoices: [],
       missingTables: [],
     });
 
-    renderAt('/admin');
+    renderAt('/app/admin');
 
     expect(await screen.findByRole('heading', { name: /Painel do Dono/i })).toBeInTheDocument();
     expect(screen.getByText(/Receita B2B de Assinaturas de Personais/i)).toBeInTheDocument();

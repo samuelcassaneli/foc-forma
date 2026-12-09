@@ -2,23 +2,23 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { dataService } from '../services/dataService';
 import type { UserProfile } from '../types/domain';
 
+type SignUpResult = { user: UserProfile | null; emailConfirmationRequired: boolean };
+
 interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
   isSupabaseReady: boolean;
   isOnline: boolean;
   signIn: (email: string, password: string) => Promise<UserProfile>;
-  signUpPersonal: (input: {
-    fullName: string;
-    email: string;
-    password: string;
-    cref?: string;
-    phone?: string;
-  }) => Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }>;
-  acceptStudentInviteSignUp: (input: {
-    inviteToken: string;
-    password: string;
-  }) => Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }>;
+  signUpPersonal: (
+    input: Parameters<typeof dataService.signUpPersonal>[0]
+  ) => Promise<SignUpResult>;
+  signUpStudentFree: (
+    input: Parameters<typeof dataService.signUpStudentFree>[0]
+  ) => Promise<SignUpResult>;
+  acceptStudentInviteSignUp: (
+    input: Parameters<typeof dataService.acceptStudentInviteSignUp>[0]
+  ) => Promise<SignUpResult>;
   refreshSession: () => Promise<UserProfile | null>;
   signOut: () => Promise<void>;
 }
@@ -61,13 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUpPersonal = useCallback(
-    async (input: {
-      fullName: string;
-      email: string;
-      password: string;
-      cref?: string;
-      phone?: string;
-    }) => {
+    async (input: Parameters<typeof dataService.signUpPersonal>[0]) => {
       const result = await dataService.signUpPersonal(input);
       if (result.user) {
         setUser(result.user);
@@ -77,8 +71,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const signUpStudentFree = useCallback(
+    async (input: Parameters<typeof dataService.signUpStudentFree>[0]) => {
+      const result = await dataService.signUpStudentFree(input);
+      if (result.user) {
+        setUser(result.user);
+      }
+      return result;
+    },
+    []
+  );
+
   const acceptStudentInviteSignUp = useCallback(
-    async (input: { inviteToken: string; password: string }) => {
+    async (input: Parameters<typeof dataService.acceptStudentInviteSignUp>[0]) => {
       const result = await dataService.acceptStudentInviteSignUp(input);
       if (result.user) {
         setUser(result.user);
@@ -108,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isOnline,
         signIn,
         signUpPersonal,
+        signUpStudentFree,
         acceptStudentInviteSignUp,
         refreshSession,
         signOut,

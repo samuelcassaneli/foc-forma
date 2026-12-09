@@ -1,0 +1,7 @@
+project_id = "sfeqenjhqnktidqnacvg"
+
+[functions.mercadopago-webhook]
+verify_jwt = false
+
+[functions.billing-reminders]
+verify_jwt = false

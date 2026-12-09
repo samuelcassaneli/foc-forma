@@ -251,7 +251,7 @@ export function StudentWorkoutPage() {
           abra o link de convite enviado pelo seu treinador.
         </p>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
-          <Link to="/personais">
+          <Link to="/app/personais">
             <Button variant="primary">
               <Compass className="h-4 w-4" aria-hidden="true" />
               Encontre seu personal trainer

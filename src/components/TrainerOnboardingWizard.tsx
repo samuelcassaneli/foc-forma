@@ -15,6 +15,7 @@ import { isPwaStandalone } from '../hooks/usePwaInstall';
 import type { ServiceMode, UserProfile } from '../types/domain';
 import { Button, Field, TextInput } from './ui';
 import { PwaInstallStep } from './PwaInstallStep';
+import { TrainerLocationField } from './TrainerLocationField';
 import { useToast } from './ToastProvider';
 
 const SUGGESTED_SPECIALTIES = [
@@ -72,6 +73,9 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
   const [serviceMode, setServiceMode] = useState<ServiceMode>(user.serviceMode ?? 'hibrido');
   const [city, setCity] = useState(user.city || '');
   const [serviceLocation, setServiceLocation] = useState(user.serviceLocation || '');
+  const [neighborhood, setNeighborhood] = useState(user.neighborhood || '');
+  const [latitude, setLatitude] = useState<number | null>(user.latitude ?? null);
+  const [longitude, setLongitude] = useState<number | null>(user.longitude ?? null);
   const [publicSlug, setPublicSlug] = useState(defaultSlug);
   const [publicProfileEnabled, setPublicProfileEnabled] = useState(
     user.publicProfileEnabled ?? true
@@ -111,6 +115,8 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
       const parsedPrice = monthlyPriceReais.trim()
         ? Math.round(Number(monthlyPriceReais.replace(',', '.')) * 100)
         : null;
+      const monthlyPriceCents =
+        Number.isFinite(parsedPrice) && (parsedPrice ?? 0) > 0 ? parsedPrice : null;
 
       await dataService.completeTrainerOnboarding(user, {
         fullName,
@@ -120,12 +126,14 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
         avatarFile,
         avatarUrl: user.avatarUrl,
         specialties,
-        monthlyPriceCents:
-          Number.isFinite(parsedPrice) && (parsedPrice ?? 0) > 0 ? parsedPrice : null,
+        monthlyPriceCents,
         plansSummary,
         pixKey,
         serviceMode,
         city,
+        neighborhood,
+        latitude,
+        longitude,
         serviceLocation,
         publicSlug,
         publicProfileEnabled,
@@ -442,6 +450,18 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
                 />
               </Field>
             </div>
+
+            <TrainerLocationField
+              idPrefix="tr-ob"
+              neighborhood={neighborhood}
+              onNeighborhoodChange={setNeighborhood}
+              latitude={latitude}
+              longitude={longitude}
+              onCoordinatesChange={(lat, lng) => {
+                setLatitude(lat);
+                setLongitude(lng);
+              }}
+            />
 
             <div className="space-y-2.5">
               <label className="flex items-start gap-3 rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-3.5 text-xs font-medium text-[#16181C]">
