@@ -4,9 +4,12 @@ import { isSupabaseConfigured, requireSupabaseClient } from '../lib/supabase';
 import type {
   AssessmentPhoto,
   Exercise,
+  PaymentMethod,
+  PaymentStatus,
   PhotoAngle,
   PhysicalAssessment,
   Student,
+  StudentPayment,
   UserProfile,
   UserRole,
   WorkoutCheckin,
@@ -734,10 +737,31 @@ export const dataService = {
       completed: row.completed,
       actualLoadKg: Number(row.actual_load_kg ?? 0),
       actualReps: row.actual_reps ?? '',
+      setsCompleted: row.sets_completed ?? undefined,
+      durationSeconds: row.duration_seconds ?? undefined,
       rpe: row.rpe ?? undefined,
       studentNote: row.student_note ?? undefined,
       createdAt: row.created_at,
     }));
+  },
+
+  subscribeCheckinsRealtime(onChange: () => void): () => void {
+    if (!isSupabaseConfigured) return () => {};
+    const supabase = requireSupabaseClient();
+    const channel = supabase
+      .channel('foc-forma-checkins-live')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'workout_checkins' },
+        () => {
+          onChange();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   },
 
   async upsertCheckin(
@@ -756,7 +780,7 @@ export const dataService = {
       .eq('performed_date', input.performedDate)
       .maybeSingle();
 
-    const payload = {
+    const basePayload = {
       student_id: input.studentId,
       workout_day_id: input.workoutDayId,
       workout_exercise_id: input.workoutExerciseId,
@@ -769,14 +793,24 @@ export const dataService = {
       student_note: input.studentNote ?? null,
     };
 
-    const { data, error } = existing
-      ? await supabase
-          .from('workout_checkins')
-          .update(payload)
-          .eq('id', existing.id)
-          .select()
-          .single()
-      : await supabase.from('workout_checkins').insert(payload).select().single();
+    const fullPayload = {
+      ...basePayload,
+      sets_completed: input.setsCompleted ?? null,
+      duration_seconds: input.durationSeconds ?? 0,
+    };
+
+    const runSave = async (payload: Record<string, unknown>) =>
+      existing
+        ? supabase.from('workout_checkins').update(payload).eq('id', existing.id).select().single()
+        : supabase.from('workout_checkins').insert(payload).select().single();
+
+    let { data, error } = await runSave(fullPayload);
+    // Fallback automático caso a migração 003 (sets_completed / duration_seconds) ainda não tenha sido aplicada
+    if (error && /column .* does not exist/i.test(error.message)) {
+      const retry = await runSave(basePayload);
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error || !data) throw new Error(error?.message || 'Erro ao registrar check-in.');
     return {
@@ -789,6 +823,8 @@ export const dataService = {
       completed: data.completed,
       actualLoadKg: Number(data.actual_load_kg ?? 0),
       actualReps: data.actual_reps ?? '',
+      setsCompleted: data.sets_completed ?? undefined,
+      durationSeconds: data.duration_seconds ?? undefined,
       rpe: data.rpe ?? undefined,
       studentNote: data.student_note ?? undefined,
       createdAt: data.created_at,
@@ -1014,5 +1050,155 @@ export const dataService = {
     const created = refreshed.find((a) => a.id === inserted.id);
     if (!created) throw new Error('Erro ao recarregar avaliação salva.');
     return created;
+  },
+
+  // --------------------------------------------------------------------------
+  // GESTÃO DE PAGAMENTOS (Personal gerencia; Aluno visualiza e paga no app)
+  // --------------------------------------------------------------------------
+  async listPayments(actor: UserProfile, studentId?: string): Promise<StudentPayment[]> {
+    const supabase = requireSupabaseClient();
+    let query = supabase
+      .from('student_payments')
+      .select('*')
+      .order('due_date', { ascending: false });
+
+    if (actor.role === 'personal') {
+      query = query.eq('trainer_id', actor.id);
+    }
+    if (studentId) {
+      query = query.eq('student_id', studentId);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      if (/relation .*student_payments.* does not exist/i.test(error.message)) {
+        throw new Error(
+          'Tabela de pagamentos ainda não criada no Supabase. Execute supabase/migrations/003_priority_high_features.sql no SQL Editor.'
+        );
+      }
+      throw new Error(error.message);
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return (data ?? []).map((row) => {
+      let status = row.status as PaymentStatus;
+      if (status === 'pendente' && String(row.due_date) < todayIso) {
+        status = 'atrasado';
+      }
+      return {
+        id: row.id,
+        trainerId: row.trainer_id,
+        studentId: row.student_id,
+        referenceMonth: row.reference_month,
+        description: row.description,
+        amountCents: Number(row.amount_cents),
+        dueDate: row.due_date,
+        status,
+        paidAt: row.paid_at ?? undefined,
+        paymentMethod: (row.payment_method as PaymentMethod | null) ?? undefined,
+        pixKey: row.pix_key ?? undefined,
+        checkoutUrl: row.checkout_url ?? undefined,
+        receiptNote: row.receipt_note ?? undefined,
+        createdAt: row.created_at,
+      };
+    });
+  },
+
+  async createPayment(
+    actor: UserProfile,
+    input: {
+      studentId: string;
+      referenceMonth: string;
+      description: string;
+      amountCents: number;
+      dueDate: string;
+      pixKey?: string;
+      checkoutUrl?: string;
+    }
+  ): Promise<StudentPayment> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode gerar cobranças.');
+    }
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('student_payments')
+      .insert({
+        trainer_id: actor.id,
+        student_id: input.studentId,
+        reference_month: input.referenceMonth,
+        description: input.description.trim(),
+        amount_cents: Math.round(input.amountCents),
+        due_date: input.dueDate,
+        status: 'pendente',
+        pix_key: input.pixKey?.trim() || null,
+        checkout_url: input.checkoutUrl?.trim() || null,
+      })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message || 'Erro ao criar cobrança.');
+    return {
+      id: data.id,
+      trainerId: data.trainer_id,
+      studentId: data.student_id,
+      referenceMonth: data.reference_month,
+      description: data.description,
+      amountCents: Number(data.amount_cents),
+      dueDate: data.due_date,
+      status: data.status as PaymentStatus,
+      paidAt: data.paid_at ?? undefined,
+      paymentMethod: (data.payment_method as PaymentMethod | null) ?? undefined,
+      pixKey: data.pix_key ?? undefined,
+      checkoutUrl: data.checkout_url ?? undefined,
+      receiptNote: data.receipt_note ?? undefined,
+      createdAt: data.created_at,
+    };
+  },
+
+  async updatePaymentStatus(
+    actor: UserProfile,
+    paymentId: string,
+    patch: {
+      status: PaymentStatus;
+      paymentMethod?: PaymentMethod;
+      receiptNote?: string;
+    }
+  ): Promise<void> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode confirmar baixas de pagamento.');
+    }
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase
+      .from('student_payments')
+      .update({
+        status: patch.status,
+        paid_at: patch.status === 'pago' ? new Date().toISOString() : null,
+        ...(patch.paymentMethod ? { payment_method: patch.paymentMethod } : {}),
+        ...(patch.receiptNote !== undefined ? { receipt_note: patch.receiptNote } : {}),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', paymentId)
+      .eq('trainer_id', actor.id);
+    if (error) throw new Error(error.message);
+  },
+
+  async studentNotifyPayment(
+    actor: UserProfile,
+    paymentId: string,
+    input: { paymentMethod: PaymentMethod; receiptNote?: string }
+  ): Promise<void> {
+    if (actor.role !== 'aluno') {
+      throw new Error('Ação exclusiva do aluno.');
+    }
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase
+      .from('student_payments')
+      .update({
+        status: 'aguardando_confirmacao',
+        payment_method: input.paymentMethod,
+        receipt_note: input.receiptNote?.trim() || 'Pagamento informado pelo aluno no app',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', paymentId);
+    if (error) throw new Error(error.message);
   },
 };

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   ClipboardCheck,
+  CreditCard,
   Dumbbell,
   LayoutDashboard,
   Library,
@@ -28,12 +29,14 @@ const TRAINER_NAV: NavItem[] = [
   { to: '/personal/exercicios', label: 'Exercícios', shortLabel: 'Exercícios', icon: Library },
   { to: '/personal/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
   { to: '/personal/evolucao', label: 'Evolução', shortLabel: 'Evolução', icon: TrendingUp },
+  { to: '/personal/pagamentos', label: 'Pagamentos', shortLabel: 'Pagamentos', icon: CreditCard },
 ];
 
 const STUDENT_NAV: NavItem[] = [
   { to: '/aluno', label: 'Meu Treino', shortLabel: 'Treino', icon: Dumbbell },
+  { to: '/aluno/evolucao', label: 'Evolução e Medalhas', shortLabel: 'Evolução', icon: TrendingUp },
   { to: '/aluno/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
-  { to: '/aluno/evolucao', label: 'Minha Evolução', shortLabel: 'Evolução', icon: TrendingUp },
+  { to: '/aluno/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
   { to: '/aluno/privacidade', label: 'Privacidade LGPD', shortLabel: 'LGPD', icon: ShieldCheck },
 ];
 

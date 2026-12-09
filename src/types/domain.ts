@@ -123,8 +123,35 @@ export interface WorkoutCheckin {
   completed: boolean;
   actualLoadKg: number;
   actualReps: string;
+  setsCompleted?: number;
+  durationSeconds?: number;
   rpe?: number;
   studentNote?: string;
+  createdAt: string;
+}
+
+export type PaymentStatus =
+  | 'pago'
+  | 'pendente'
+  | 'atrasado'
+  | 'aguardando_confirmacao';
+
+export type PaymentMethod = 'pix' | 'cartao' | 'dinheiro' | 'transferencia';
+
+export interface StudentPayment {
+  id: string;
+  trainerId: string;
+  studentId: string;
+  referenceMonth: string; // YYYY-MM
+  description: string;
+  amountCents: number;
+  dueDate: string; // YYYY-MM-DD
+  status: PaymentStatus;
+  paidAt?: string;
+  paymentMethod?: PaymentMethod;
+  pixKey?: string;
+  checkoutUrl?: string;
+  receiptNote?: string;
   createdAt: string;
 }
 

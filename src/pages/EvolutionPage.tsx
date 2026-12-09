@@ -12,7 +12,9 @@ import {
 } from 'recharts';
 import { Camera, Lock, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { computeGamificationSummary } from '../domain/gamification';
 import { EmptyStudentState } from '../components/EmptyStudentState';
+import { GamificationBadgesPanel } from '../components/GamificationBadgesPanel';
 import { dataService } from '../services/dataService';
 import type {
   Exercise,
@@ -123,6 +125,11 @@ export function EvolutionPage() {
   const beforePhoto = anglePhotos[0] ?? null;
   const afterPhoto = anglePhotos.length > 1 ? anglePhotos[anglePhotos.length - 1] : null;
 
+  const gamification = useMemo(
+    () => computeGamificationSummary({ checkins, assessments }),
+    [checkins, assessments]
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -172,6 +179,9 @@ export function EvolutionPage() {
           </Field>
         </div>
       )}
+
+      {/* Conquistas, Medalhas e Sequência de Treinos */}
+      <GamificationBadgesPanel summary={gamification} />
 
       {/* Gráficos de Composição Corporal e Perimetria */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

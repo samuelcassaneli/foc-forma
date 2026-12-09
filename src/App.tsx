@@ -11,6 +11,7 @@ import { StudentWorkoutPage } from './pages/student/StudentWorkoutPage';
 import { StudentPrivacyPage } from './pages/student/StudentPrivacyPage';
 import { AssessmentsPage } from './pages/AssessmentsPage';
 import { EvolutionPage } from './pages/EvolutionPage';
+import { PaymentsPage } from './pages/PaymentsPage';
 import type { UserRole } from './types/domain';
 import type { ReactNode } from 'react';
 
@@ -100,6 +101,14 @@ export function AppRoutes() {
           </RoleRoute>
         }
       />
+      <Route
+        path="/personal/pagamentos"
+        element={
+          <RoleRoute allowedRole="personal">
+            <PaymentsPage />
+          </RoleRoute>
+        }
+      />
 
       {/* Rotas exclusivas do Aluno */}
       <Route
@@ -123,6 +132,14 @@ export function AppRoutes() {
         element={
           <RoleRoute allowedRole="aluno">
             <EvolutionPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/aluno/pagamentos"
+        element={
+          <RoleRoute allowedRole="aluno">
+            <PaymentsPage />
           </RoleRoute>
         }
       />

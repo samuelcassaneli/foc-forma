@@ -1,19 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Plus, Save, Trash2 } from 'lucide-react';
+import { CheckCircle2, History, Plus, Save, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { getExerciseLoadHistory } from '../../domain/checkinStats';
 import { useToast } from '../../components/ToastProvider';
 import { EmptyStudentState } from '../../components/EmptyStudentState';
 import { dataService } from '../../services/dataService';
 import type {
   Exercise,
   Student,
+  WorkoutCheckin,
   WorkoutDay,
   WorkoutExerciseItem,
   WorkoutPlan,
 } from '../../types/domain';
 import { ExerciseMediaPlayer } from '../../components/ExerciseMediaPlayer';
-import { Button, Field, StatusBadge, TextInput } from '../../components/ui';
+import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
 
 export function WorkoutsBuilderPage() {
   const { user } = useAuth();
@@ -26,6 +28,7 @@ export function WorkoutsBuilderPage() {
     searchParams.get('aluno') || ''
   );
   const [plan, setPlan] = useState<WorkoutPlan | null>(null);
+  const [studentCheckins, setStudentCheckins] = useState<WorkoutCheckin[]>([]);
   const [activeDayId, setActiveDayId] = useState<string>('');
   const [newExerciseId, setNewExerciseId] = useState<string>('');
   const [previewExerciseId, setPreviewExerciseId] = useState<string | null>(null);
@@ -50,7 +53,11 @@ export function WorkoutsBuilderPage() {
 
   useEffect(() => {
     if (!user || !selectedStudentId) return;
-    dataService.listWorkoutPlans(user, selectedStudentId).then((plans) => {
+    Promise.all([
+      dataService.listWorkoutPlans(user, selectedStudentId),
+      dataService.listCheckins(user, selectedStudentId),
+    ]).then(([plans, chks]) => {
+      setStudentCheckins(chks);
       const current = plans.find((p) => p.active) ?? plans[0];
       if (current) {
         setPlan(structuredClone(current));
@@ -355,6 +362,7 @@ export function WorkoutsBuilderPage() {
                 <div className="space-y-3">
                   {activeDay.exercises.map((item, index) => {
                     const ex = exerciseMap.get(item.exerciseId);
+                    const loadHist = getExerciseLoadHistory(studentCheckins, item.exerciseId, 3);
                     return (
                       <div
                         key={item.id}
@@ -394,6 +402,33 @@ export function WorkoutsBuilderPage() {
                             </button>
                           </div>
                         </div>
+
+                        {/* Histórico real de carga executada pelo aluno para ajuste do próximo treino */}
+                        {loadHist.lastLoadKg !== null && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#b7e6ec] bg-[#f2fafb] px-3 py-2 text-xs tabular-nums">
+                            <span className="inline-flex items-center gap-1.5 text-[#16181C]">
+                              <History className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
+                              Última carga executada:{' '}
+                              <strong>{loadHist.lastLoadKg} kg</strong> (
+                              {formatDatePtBr(loadHist.lastDate ?? '')})
+                              {loadHist.bestLoadKg !== null &&
+                              loadHist.bestLoadKg > loadHist.lastLoadKg
+                                ? ` · Recorde: ${loadHist.bestLoadKg} kg`
+                                : ''}
+                            </span>
+                            {loadHist.lastLoadKg !== item.loadKg && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateExerciseItem(item.id, { loadKg: loadHist.lastLoadKg! })
+                                }
+                                className="font-semibold text-[#0E7482] hover:underline"
+                              >
+                                Aplicar {loadHist.lastLoadKg} kg na ficha
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                           <Field label="Séries" htmlFor={`sets-${item.id}`}>

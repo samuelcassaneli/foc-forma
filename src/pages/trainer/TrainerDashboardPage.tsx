@@ -6,7 +6,9 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
   Dumbbell,
+  Radio,
   ShieldAlert,
   TrendingUp,
   Users,
@@ -37,26 +39,38 @@ export function TrainerDashboardPage() {
   useEffect(() => {
     if (!user) return;
     let active = true;
-    Promise.all([
-      dataService.listStudents(user),
-      dataService.listWorkoutPlans(user),
-      dataService.listExercises(user),
-      dataService.listCheckins(user),
-      dataService.listAssessments(user),
-    ])
-      .then(([st, pl, ex, ch, as]) => {
-        if (!active) return;
-        setStudents(st);
-        setPlans(pl);
-        setExercises(ex);
-        setCheckins(ch);
-        setAssessments(as);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const loadAll = () =>
+      Promise.all([
+        dataService.listStudents(user),
+        dataService.listWorkoutPlans(user),
+        dataService.listExercises(user),
+        dataService.listCheckins(user),
+        dataService.listAssessments(user),
+      ])
+        .then(([st, pl, ex, ch, as]) => {
+          if (!active) return;
+          setStudents(st);
+          setPlans(pl);
+          setExercises(ex);
+          setCheckins(ch);
+          setAssessments(as);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+
+    loadAll();
+    const unsubscribe = dataService.subscribeCheckinsRealtime(() => {
+      if (active) {
+        dataService.listCheckins(user).then((ch) => {
+          if (active) setCheckins(ch);
+        });
+      }
+    });
+
     return () => {
       active = false;
+      unsubscribe();
     };
   }, [user]);
 
@@ -174,12 +188,18 @@ export function TrainerDashboardPage() {
           <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef1f0] pb-4">
               <div>
-                <h2 className="font-display text-lg font-bold text-[#16181C]">
-                  Check-ins na academia e evolução diária
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-lg font-bold text-[#16181C]">
+                    Check-ins na academia e evolução diária
+                  </h2>
+                  <StatusBadge tone="brand">
+                    <Radio className="h-3 w-3" aria-hidden="true" />
+                    Tempo real
+                  </StatusBadge>
+                </div>
                 <p className="text-xs text-[#4a5058]">
-                  Acompanhe exatamente o treino, exercícios, séries, cargas e evolução de cada aluno
-                  por dia.
+                  Acompanhe ao vivo o treino, duração, exercícios, séries, cargas e evolução de cada
+                  aluno por dia.
                 </p>
               </div>
               <select
@@ -220,6 +240,12 @@ export function TrainerDashboardPage() {
                         <p className="text-xs text-[#4a5058]">{entry.workoutLabel}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                        {entry.durationMinutes > 0 && (
+                          <StatusBadge tone="neutral">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            {entry.durationMinutes} min
+                          </StatusBadge>
+                        )}
                         <StatusBadge tone="neutral">
                           {entry.totalExercises} exerc. · {entry.totalSets} séries
                         </StatusBadge>

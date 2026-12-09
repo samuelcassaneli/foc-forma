@@ -14,7 +14,12 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { computeExerciseProgress, parseSetsReps } from '../../domain/checkinStats';
+import {
+  computeExerciseProgress,
+  getExerciseLoadHistory,
+  parseSetsReps,
+} from '../../domain/checkinStats';
+import { computeGamificationSummary } from '../../domain/gamification';
 import { dataService } from '../../services/dataService';
 import type {
   Exercise,
@@ -279,6 +284,8 @@ export function StudentWorkoutPage() {
         completed,
         actualLoadKg: chosenLoad,
         actualReps: `${setsDone}x${item.reps}`,
+        setsCompleted: setsDone,
+        durationSeconds: sessionElapsedSec,
         rpe: chosenRpe,
         studentNote: chosenNote.trim() || undefined,
       });
@@ -344,6 +351,11 @@ export function StudentWorkoutPage() {
   const durationMinutes =
     sessionElapsedSec > 0 ? Math.max(1, Math.round(sessionElapsedSec / 60)) : 0;
 
+  const gamification = computeGamificationSummary({
+    checkins,
+    referenceDateIso: todayIso,
+  });
+
   return (
     <div className="space-y-6">
       {/* Cabeçalho do Treino */}
@@ -383,6 +395,13 @@ export function StudentWorkoutPage() {
               tone={dayStats.completedCount === dayStats.totalCount ? 'success' : 'brand'}
             >
               {dayStats.completedCount}/{dayStats.totalCount} concluídos hoje
+            </StatusBadge>
+          )}
+          {gamification.currentStreakDays > 0 && (
+            <StatusBadge tone="brand">
+              Sequência: {gamification.currentStreakDays}{' '}
+              {gamification.currentStreakDays === 1 ? 'treino' : 'treinos'} ·{' '}
+              {gamification.unlockedCount}/{gamification.totalBadges} medalhas
             </StatusBadge>
           )}
         </div>
@@ -551,8 +570,12 @@ export function StudentWorkoutPage() {
               const existing = todayCheckinByWex.get(item.id);
               const done = Boolean(existing);
               const isExpanded = expandedId === item.id;
+              const loadHistory = getExerciseLoadHistory(checkins, item.exerciseId, 4);
               const currentLoad =
-                loadDrafts[item.id] ?? existing?.actualLoadKg ?? item.loadKg;
+                loadDrafts[item.id] ??
+                existing?.actualLoadKg ??
+                loadHistory.lastLoadKg ??
+                item.loadKg;
               const currentRpe = rpeDrafts[item.id] ?? existing?.rpe ?? 8;
               const currentNote = noteDrafts[item.id] ?? existing?.studentNote ?? '';
               const checkedSets =
@@ -751,10 +774,40 @@ export function StudentWorkoutPage() {
                     </div>
                   </div>
 
-                  {/* Painel Expandido: Animação + Cadência + Passo a Passo + Erros Comuns */}
+                      {/* Painel Expandido: Animação + Cadência + Histórico de Cargas + Passos */}
                   {isExpanded && ex && (
                     <div className="border-t border-[#eef1f0] bg-[#f7f8f7] p-4 space-y-4 rounded-b-xl">
                       <ExerciseMediaPlayer exercise={ex} />
+
+                      {loadHistory.recentEntries.length > 0 && (
+                        <div className="rounded-lg border border-[#dce1de] bg-white p-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-[#16181C]">
+                              Histórico recente de carga
+                            </span>
+                            {loadHistory.bestLoadKg !== null && (
+                              <span className="font-semibold text-[#0E7482] tabular-nums">
+                                Recorde pessoal: {loadHistory.bestLoadKg} kg
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {loadHistory.recentEntries.map((entry, hIdx) => (
+                              <div
+                                key={`${entry.date}-${hIdx}`}
+                                className="rounded-md border border-[#eef1f0] bg-[#f7f8f7] px-2.5 py-1.5 text-[11px] tabular-nums"
+                              >
+                                <span className="font-semibold text-[#16181C]">
+                                  {entry.loadKg} kg
+                                </span>{' '}
+                                <span className="text-[#4a5058]">
+                                  ({entry.reps}) · {formatDatePtBr(entry.date)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">

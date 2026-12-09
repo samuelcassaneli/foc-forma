@@ -68,6 +68,63 @@ export function computeExerciseProgress(
   };
 }
 
+export interface ExerciseLoadHistorySummary {
+  lastLoadKg: number | null;
+  lastDate: string | null;
+  bestLoadKg: number | null;
+  bestDate: string | null;
+  recentEntries: Array<{
+    date: string;
+    loadKg: number;
+    reps: string;
+    rpe?: number;
+  }>;
+}
+
+/**
+ * Retorna histórico recente de carga, última carga usada e recorde pessoal (PR)
+ * de um exercício para orientar o aluno e o ajuste de prescrição do personal.
+ */
+export function getExerciseLoadHistory(
+  studentCheckins: WorkoutCheckin[],
+  exerciseId: string,
+  limit = 5
+): ExerciseLoadHistorySummary {
+  const relevant = studentCheckins
+    .filter((c) => c.completed && c.exerciseId === exerciseId)
+    .sort((a, b) => b.performedDate.localeCompare(a.performedDate));
+
+  if (relevant.length === 0) {
+    return {
+      lastLoadKg: null,
+      lastDate: null,
+      bestLoadKg: null,
+      bestDate: null,
+      recentEntries: [],
+    };
+  }
+
+  let best = relevant[0];
+  for (const item of relevant) {
+    if (item.actualLoadKg > best.actualLoadKg) {
+      best = item;
+    }
+  }
+
+  return {
+    lastLoadKg: relevant[0].actualLoadKg,
+    lastDate: relevant[0].performedDate,
+    bestLoadKg: best.actualLoadKg,
+    bestDate: best.performedDate,
+    recentEntries: relevant.slice(0, limit).map((c) => ({
+      date: c.performedDate,
+      loadKg: c.actualLoadKg,
+      reps: c.actualReps,
+      rpe: c.rpe,
+    })),
+  };
+}
+
 export interface DailyWorkoutEntry {
   key: string;
   performedDate: string;
@@ -77,6 +134,7 @@ export interface DailyWorkoutEntry {
   totalExercises: number;
   totalSets: number;
   totalVolumeKg: number;
+  durationMinutes: number;
   highlights: Array<{
     exerciseName: string;
     loadKg: number;
@@ -134,14 +192,19 @@ export function buildDailyCheckinFeed(params: {
 
     let totalSets = 0;
     let totalVolumeKg = 0;
+    let maxDurationSec = 0;
     const highlights: DailyWorkoutEntry['highlights'] = [];
 
     const mappedItems = dayItems.map((c) => {
       const ex = exerciseMap.get(c.exerciseId);
       const exName = ex?.namePt ?? 'Exercício';
       const parsed = parseSetsReps(c.actualReps);
-      totalSets += parsed.sets;
-      totalVolumeKg += Math.round(parsed.sets * parsed.repsNumeric * c.actualLoadKg);
+      const sets = c.setsCompleted ?? parsed.sets;
+      totalSets += sets;
+      totalVolumeKg += Math.round(sets * parsed.repsNumeric * c.actualLoadKg);
+      if (c.durationSeconds && c.durationSeconds > maxDurationSec) {
+        maxDurationSec = c.durationSeconds;
+      }
 
       const progress = computeExerciseProgress(
         studentHistory,
@@ -178,6 +241,7 @@ export function buildDailyCheckinFeed(params: {
       totalExercises: mappedItems.length,
       totalSets,
       totalVolumeKg,
+      durationMinutes: maxDurationSec > 0 ? Math.max(1, Math.round(maxDurationSec / 60)) : 0,
       highlights: highlights.sort((a, b) => b.deltaKg - a.deltaKg),
       items: mappedItems,
     });
