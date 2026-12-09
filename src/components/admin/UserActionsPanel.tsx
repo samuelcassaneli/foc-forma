@@ -247,6 +247,11 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
           Esta é a sua conta: edição de papel e exclusão ficam desabilitadas por segurança.
         </p>
       )}
+      {isOtherAdmin && (
+        <p className="text-xs text-[#4a5058]">
+          Outro administrador: papel e exclusão só podem ser alterados direto no banco, por segurança.
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {row.profileId && (
           <Block title="Papel do usuário">
@@ -254,7 +259,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
               aria-label="Papel do usuário"
               className={fieldCls}
               value={role}
-              disabled={isSelf}
+              disabled={isSelf || isOtherAdmin}
               onChange={(e) => setRole(e.target.value as UserRole)}
             >
               <option value="personal">Personal</option>
@@ -264,7 +269,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
             <Button
               type="button"
               variant="secondary"
-              disabled={isSelf || role === row.role}
+              disabled={isSelf || isOtherAdmin || role === row.role}
               onClick={() => open({ kind: 'role', role })}
             >
               Alterar papel

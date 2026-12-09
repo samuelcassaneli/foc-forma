@@ -83,6 +83,11 @@ begin
     if p_user_id = auth.uid() then
       raise exception 'Você não pode alterar o próprio papel de administrador.' using errcode = '42501';
     end if;
+    -- Mesma regra da exclusão: outro admin não é rebaixado pelo painel (evitaria
+    -- "rebaixar e depois excluir"). Remoção de admin só pelo SQL Editor (service_role).
+    if v_old_role = 'admin' then
+      raise exception 'Não é permitido alterar o papel de outro administrador pelo painel.' using errcode = '42501';
+    end if;
     update public.profiles set role = p_role, updated_at = now() where id = p_user_id;
   end if;
 
