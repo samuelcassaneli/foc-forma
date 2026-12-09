@@ -1,4 +1,14 @@
-export type UserRole = 'personal' | 'aluno';
+export type UserRole = 'personal' | 'aluno' | 'admin';
+
+export type ActivityEventType =
+  | 'cadastro'
+  | 'login'
+  | 'convite'
+  | 'pagamento'
+  | 'erro'
+  | 'onboarding'
+  | 'solicitacao'
+  | 'sistema';
 
 export type Sex = 'M' | 'F';
 
@@ -35,6 +45,7 @@ export interface UserProfile {
   email: string;
   phone?: string;
   cref?: string;
+  createdAt?: string;
   studentRecordId?: string; // quando role === 'aluno', vincula ao registro em students
   publicSlug?: string;
   bio?: string;
@@ -139,6 +150,46 @@ export interface TrainerReview {
   rating: number;
   comment?: string;
   createdAt: string;
+}
+
+export type TrainerSubscriptionStatus =
+  | 'trial'
+  | 'ativo'
+  | 'inadimplente'
+  | 'cancelado'
+  | 'cortesia';
+
+export interface TrainerSubscription {
+  id: string;
+  trainerId: string;
+  planCode: string;
+  status: TrainerSubscriptionStatus;
+  monthlyAmountCents: number;
+  currentPeriodStart?: string;
+  currentPeriodEnd?: string;
+  provider?: string;
+  createdAt: string;
+}
+
+export interface ActivityLog {
+  id: string;
+  userId?: string;
+  userEmail?: string;
+  userName?: string;
+  userRole?: string;
+  eventType: ActivityEventType;
+  action: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AdminOverviewPayload {
+  profiles: UserProfile[];
+  students: Student[];
+  payments: StudentPayment[];
+  subscriptions: TrainerSubscription[];
+  logs: ActivityLog[];
+  missingTables: string[];
 }
 
 export interface Exercise {

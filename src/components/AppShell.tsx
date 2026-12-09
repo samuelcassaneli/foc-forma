@@ -66,6 +66,10 @@ const STUDENT_MOBILE_PRIMARY = [
   '/aluno/pagamentos',
 ];
 
+const ADMIN_NAV: NavItem[] = [
+  { to: '/admin', label: 'Painel Admin', shortLabel: 'Admin', icon: ShieldCheck },
+];
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, isOnline, signOut } = useAuth();
   const navigate = useNavigate();
@@ -73,9 +77,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (!user) return null;
 
+  const isAdmin = user.role === 'admin';
   const isTrainer = user.role === 'personal';
-  const navItems = isTrainer ? TRAINER_NAV : STUDENT_NAV;
-  const primarySet = new Set(isTrainer ? TRAINER_MOBILE_PRIMARY : STUDENT_MOBILE_PRIMARY);
+  const navItems = isAdmin ? ADMIN_NAV : isTrainer ? TRAINER_NAV : STUDENT_NAV;
+  const primarySet = new Set(
+    isAdmin ? ['/admin'] : isTrainer ? TRAINER_MOBILE_PRIMARY : STUDENT_MOBILE_PRIMARY
+  );
   const mobileNavItems = navItems.filter((item) => primarySet.has(item.to)).slice(0, 5);
 
   const handleLogout = async () => {
@@ -94,7 +101,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="px-4 pt-4 pb-2">
           <div className="rounded-lg bg-[#20242b] px-3 py-2.5 border border-[#2c313b]">
             <p className="text-xs text-[#9ea6b2]">
-              {isTrainer ? 'Área do Personal Trainer' : 'Área do Aluno'}
+              {isAdmin
+                ? 'Área do Dono · Admin'
+                : isTrainer
+                  ? 'Área do Personal Trainer'
+                  : 'Área do Aluno'}
             </p>
             <p className="truncate text-sm font-semibold text-[#f7f8f7] mt-0.5">
               {user.fullName}
@@ -112,7 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === '/personal' || item.to === '/aluno'}
+                end={item.to === '/personal' || item.to === '/aluno' || item.to === '/admin'}
                 className={({ isActive }) =>
                   `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                     isActive
@@ -186,7 +197,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    end={item.to === '/personal' || item.to === '/aluno'}
+                    end={item.to === '/personal' || item.to === '/aluno' || item.to === '/admin'}
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
                       `flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
@@ -232,7 +243,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === '/personal' || item.to === '/aluno'}
+                end={item.to === '/personal' || item.to === '/aluno' || item.to === '/admin'}
                 className={({ isActive }) =>
                   `flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium transition-colors ${
                     isActive ? 'text-[#0E7482]' : 'text-[#4a5058]'

@@ -18,8 +18,15 @@ import { CommunityPage } from './pages/CommunityPage';
 import { HomeWorkoutsPage } from './pages/HomeWorkoutsPage';
 import { PublicProfileSettingsPage } from './pages/trainer/PublicProfileSettingsPage';
 import { PublicTrainerProfilePage } from './pages/PublicTrainerProfilePage';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import type { UserRole } from './types/domain';
 import type { ReactNode } from 'react';
+
+function homePathForRole(role: UserRole): string {
+  if (role === 'admin') return '/admin';
+  if (role === 'personal') return '/personal';
+  return '/aluno';
+}
 
 function RoleRoute({
   allowedRole,
@@ -40,7 +47,7 @@ function RoleRoute({
     return <Navigate to="/entrar" replace />;
   }
   if (user.role !== allowedRole) {
-    return <Navigate to={user.role === 'personal' ? '/personal' : '/aluno'} replace />;
+    return <Navigate to={homePathForRole(user.role)} replace />;
   }
   return <AppShell>{children}</AppShell>;
 }
@@ -49,7 +56,7 @@ function RootRedirect() {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/entrar" replace />;
-  return <Navigate to={user.role === 'personal' ? '/personal' : '/aluno'} replace />;
+  return <Navigate to={homePathForRole(user.role)} replace />;
 }
 
 export function AppRoutes() {
@@ -60,6 +67,16 @@ export function AppRoutes() {
       <Route path="/convite/:token" element={<StudentInvitePage />} />
       <Route path="/personais" element={<FindTrainerDirectoryPage />} />
       <Route path="/p/:slug" element={<PublicTrainerProfilePage />} />
+
+      {/* Rota exclusiva do Dono / Admin (RBAC frontend + RLS backend) */}
+      <Route
+        path="/admin"
+        element={
+          <RoleRoute allowedRole="admin">
+            <AdminDashboardPage />
+          </RoleRoute>
+        }
+      />
 
       {/* Rotas exclusivas do Personal Trainer */}
       <Route

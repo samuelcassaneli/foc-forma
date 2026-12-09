@@ -28,7 +28,13 @@ export function AuthPage() {
     try {
       if (mode === 'login') {
         const profile = await signIn(email, password);
-        navigate(profile.role === 'personal' ? '/personal' : '/aluno', { replace: true });
+        const dest =
+          profile.role === 'admin'
+            ? '/admin'
+            : profile.role === 'personal'
+              ? '/personal'
+              : '/aluno';
+        navigate(dest, { replace: true });
       } else {
         const result = await signUpPersonal({ fullName, email, password, cref, phone });
         if (result.emailConfirmationRequired) {

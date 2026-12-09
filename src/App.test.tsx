@@ -326,4 +326,124 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     const ids = new Set(BASE_EXERCISES_CATALOG.map((item) => item.id));
     expect(ids.size).toBe(BASE_EXERCISES_CATALOG.length);
   });
+
+  it('bloqueia acesso a /admin para usuários não autenticados e para personal trainer', async () => {
+    // 1. Não autenticado -> /entrar
+    const { unmount } = renderAt('/admin');
+    expect(await screen.findByText(/Entrar no FOC Forma/i)).toBeInTheDocument();
+    unmount();
+
+    // 2. Personal -> redireciona para /personal (não vê Painel do Dono)
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'trainer-1',
+      role: 'personal',
+      fullName: 'Personal Comum',
+      email: 'personal@real.com',
+      trainerOnboardingCompleted: true,
+    });
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listAssessments').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
+
+    renderAt('/admin');
+    expect(await screen.findByRole('heading', { name: /Painel do Personal/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Painel do Dono/i)).not.toBeInTheDocument();
+  });
+
+  it('libera /admin somente para role admin com KPIs, Financeiro, Usuários (detalhes) e Logs de suporte', async () => {
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'adm-1',
+      role: 'admin',
+      fullName: 'Dono FOC Forma',
+      email: 'dono@focsmart.com.br',
+    });
+    vi.spyOn(dataService, 'getAdminOverview').mockResolvedValue({
+      profiles: [
+        {
+          id: 'adm-1',
+          role: 'admin',
+          fullName: 'Dono FOC Forma',
+          email: 'dono@focsmart.com.br',
+          createdAt: '2026-11-01T10:00:00Z',
+        },
+        {
+          id: 'tr-1',
+          role: 'personal',
+          fullName: 'Personal Silva',
+          email: 'silva@personal.com',
+          cref: '123456-G/SP',
+          trainerOnboardingCompleted: true,
+          createdAt: '2026-12-01T10:00:00Z',
+        },
+      ],
+      students: [
+        {
+          id: 'st-1',
+          trainerId: 'tr-1',
+          fullName: 'Carla Aluna',
+          email: 'carla@aluno.com',
+          phone: '11999990000',
+          birthDate: '1995-05-05',
+          sex: 'F',
+          status: 'ativo',
+          planName: 'Online',
+          frequencyPerWeek: 3,
+          goal: 'Emagrecimento',
+          nextAssessmentDue: '2027-01-10',
+          inviteStatus: 'pendente',
+          lgpdHealthConsent: false,
+          lgpdPhotoConsent: false,
+          createdAt: '2026-12-05T10:00:00Z',
+        },
+      ],
+      payments: [
+        {
+          id: 'pay-1',
+          trainerId: 'tr-1',
+          studentId: 'st-1',
+          referenceMonth: '2026-12',
+          description: 'Mensalidade Dezembro',
+          amountCents: 25000,
+          dueDate: '2026-12-05',
+          status: 'pago',
+          createdAt: '2026-12-01T10:00:00Z',
+        },
+      ],
+      subscriptions: [],
+      logs: [
+        {
+          id: 'log-1',
+          userId: 'tr-1',
+          userEmail: 'silva@personal.com',
+          userName: 'Personal Silva',
+          userRole: 'personal',
+          eventType: 'convite',
+          action: 'Convite criado para Carla Aluna',
+          details: { studentEmail: 'carla@aluno.com' },
+          createdAt: '2026-12-05T10:05:00Z',
+        },
+      ],
+      missingTables: [],
+    });
+
+    renderAt('/admin');
+
+    expect(await screen.findByRole('heading', { name: /Painel do Dono/i })).toBeInTheDocument();
+    expect(screen.getByText(/Receita B2B de Assinaturas de Personais/i)).toBeInTheDocument();
+
+    // Aba Usuários + Detalhes p/ suporte
+    fireEvent.click(screen.getByRole('tab', { name: /Usuários e Suporte/i }));
+    expect(await screen.findByText(/Carla Aluna/i)).toBeInTheDocument();
+    const detailBtns = screen.getAllByRole('button', { name: /Detalhes/i });
+    fireEvent.click(detailBtns[0]);
+    expect(await screen.findByText(/Identificação e vínculo/i)).toBeInTheDocument();
+
+    // Aba Logs de Atividade
+    fireEvent.click(screen.getByRole('tab', { name: /Logs de Atividade/i }));
+    expect(await screen.findByText(/Convite criado para Carla Aluna/i)).toBeInTheDocument();
+  });
 });

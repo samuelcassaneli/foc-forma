@@ -2,6 +2,9 @@ import { BASE_EXERCISES_CATALOG } from '../data/exercisesCatalog';
 import { calculateAge, calculateBodyComposition } from '../domain/assessment';
 import { isSupabaseConfigured, requireSupabaseClient } from '../lib/supabase';
 import type {
+  ActivityEventType,
+  ActivityLog,
+  AdminOverviewPayload,
   AssessmentPhoto,
   CommunityChallenge,
   CommunityPost,
@@ -21,6 +24,8 @@ import type {
   StudentOnboardingData,
   StudentPayment,
   TrainerReview,
+  TrainerSubscription,
+  TrainerSubscriptionStatus,
   TrainingRequest,
   UserProfile,
   UserRole,
@@ -172,6 +177,7 @@ export const dataService = {
       email: profile.email,
       phone: profile.phone ?? undefined,
       cref: profile.cref ?? undefined,
+      createdAt: profile.created_at ?? undefined,
       studentRecordId,
       publicSlug: profile.public_slug ?? undefined,
       bio: profile.bio ?? undefined,
@@ -208,6 +214,7 @@ export const dataService = {
     }
     const user = await this.getSessionUser();
     if (!user) throw new Error('Perfil não encontrado para este usuário.');
+    void this.logActivity('login', 'Login realizado', { role: user.role });
     return user;
   },
 
@@ -482,7 +489,11 @@ export const dataService = {
     }
 
     if (error || !data) throw new Error(error?.message || 'Erro ao salvar aluno.');
-    return mapStudentRow(data);
+    const created = mapStudentRow(data);
+    void this.logActivity('convite', `Convite criado para ${created.fullName}`, {
+      studentEmail: created.email,
+    });
+    return created;
   },
 
   async removeStudent(actor: UserProfile, studentId: string): Promise<void> {
@@ -1435,6 +1446,10 @@ export const dataService = {
       .select()
       .single();
     if (error || !data) throw new Error(error?.message || 'Erro ao criar cobrança.');
+    void this.logActivity('pagamento', `Cobrança criada: ${data.description}`, {
+      amountCents: Number(data.amount_cents),
+      referenceMonth: data.reference_month,
+    });
     return {
       id: data.id,
       trainerId: data.trainer_id,
@@ -1478,6 +1493,10 @@ export const dataService = {
       .eq('id', paymentId)
       .eq('trainer_id', actor.id);
     if (error) throw new Error(error.message);
+    void this.logActivity('pagamento', `Status de pagamento atualizado para ${patch.status}`, {
+      paymentId,
+      paymentMethod: patch.paymentMethod,
+    });
   },
 
   async studentNotifyPayment(
@@ -1499,6 +1518,10 @@ export const dataService = {
       })
       .eq('id', paymentId);
     if (error) throw new Error(error.message);
+    void this.logActivity('pagamento', 'Aluno informou pagamento no app', {
+      paymentId,
+      paymentMethod: input.paymentMethod,
+    });
   },
 
   // --------------------------------------------------------------------------
@@ -2158,6 +2181,9 @@ export const dataService = {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(`foc_trainer_onboarding_done_${actor.id}`, '1');
     }
+    void this.logActivity('onboarding', 'Onboarding do personal concluído', {
+      discoverable: input.publicProfileEnabled && input.discoverableInDirectory,
+    });
   },
 
   async markTrainerOnboardingDone(actor: UserProfile): Promise<void> {
@@ -2187,6 +2213,146 @@ export const dataService = {
       avatarUrl: row.avatar_url ?? undefined,
       specialties: row.specialties ?? [],
       serviceLocation: row.service_location ?? undefined,
+    };
+  },
+
+  // --------------------------------------------------------------------------
+  // LOGS DE ATIVIDADE & PAINEL DO DONO/ADMIN (/admin — RLS estritamente admin)
+  // --------------------------------------------------------------------------
+  async logActivity(
+    eventType: ActivityEventType,
+    action: string,
+    details: Record<string, unknown> = {}
+  ): Promise<void> {
+    if (!isSupabaseConfigured) return;
+    try {
+      const supabase = requireSupabaseClient();
+      await supabase.rpc('log_activity_event', {
+        p_event_type: eventType,
+        p_action: action,
+        p_details: details,
+      });
+    } catch {
+      // Best-effort: nunca interrompe o fluxo principal se a migração 006 ainda não foi rodada
+    }
+  },
+
+  async getAdminOverview(actor: UserProfile): Promise<AdminOverviewPayload> {
+    if (actor.role !== 'admin') {
+      throw new Error('Acesso restrito ao administrador da plataforma.');
+    }
+    const supabase = requireSupabaseClient();
+    const missingTables: string[] = [];
+
+    const [profRes, stRes, payRes, subRes, logRes] = await Promise.all([
+      supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+      supabase.from('students').select('*').order('created_at', { ascending: false }),
+      supabase.from('student_payments').select('*').order('due_date', { ascending: false }),
+      supabase.from('trainer_subscriptions').select('*').order('created_at', { ascending: false }),
+      supabase
+        .from('activity_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(250),
+    ]);
+
+    if (profRes.error) throw new Error(profRes.error.message);
+    if (stRes.error) throw new Error(stRes.error.message);
+
+    if (payRes.error) missingTables.push('student_payments (migração 003)');
+    if (subRes.error) missingTables.push('trainer_subscriptions (migração 006)');
+    if (logRes.error) missingTables.push('activity_logs (migração 006)');
+
+    const profiles: UserProfile[] = (profRes.data ?? []).map((row) => ({
+      id: row.id,
+      role: row.role as UserRole,
+      fullName: row.full_name,
+      email: row.email,
+      phone: row.phone ?? undefined,
+      cref: row.cref ?? undefined,
+      createdAt: row.created_at ?? undefined,
+      publicSlug: row.public_slug ?? undefined,
+      bio: row.bio ?? undefined,
+      specialties: row.specialties ?? undefined,
+      city: row.city ?? undefined,
+      instagram: row.instagram ?? undefined,
+      publicProfileEnabled: Boolean(row.public_profile_enabled),
+      discoverableInDirectory: Boolean(row.discoverable_in_directory),
+      serviceMode: (row.service_mode as ServiceMode | null) ?? 'hibrido',
+      monthlyPriceCents:
+        row.monthly_price_cents !== null && row.monthly_price_cents !== undefined
+          ? Number(row.monthly_price_cents)
+          : null,
+      avatarUrl: row.avatar_url ?? undefined,
+      pixKey: row.pix_key ?? undefined,
+      plansSummary: row.plans_summary ?? undefined,
+      serviceLocation: row.service_location ?? undefined,
+      trainerOnboardingCompleted: Boolean(row.trainer_onboarding_completed),
+    }));
+
+    const students = (stRes.data ?? []).map((row) => mapStudentRow(row));
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const payments: StudentPayment[] = payRes.error
+      ? []
+      : (payRes.data ?? []).map((row) => {
+          let status = row.status as PaymentStatus;
+          if (status === 'pendente' && String(row.due_date) < todayIso) {
+            status = 'atrasado';
+          }
+          return {
+            id: row.id,
+            trainerId: row.trainer_id,
+            studentId: row.student_id,
+            referenceMonth: row.reference_month,
+            description: row.description,
+            amountCents: Number(row.amount_cents),
+            dueDate: row.due_date,
+            status,
+            paidAt: row.paid_at ?? undefined,
+            paymentMethod: (row.payment_method as PaymentMethod | null) ?? undefined,
+            pixKey: row.pix_key ?? undefined,
+            checkoutUrl: row.checkout_url ?? undefined,
+            receiptNote: row.receipt_note ?? undefined,
+            createdAt: row.created_at,
+          };
+        });
+
+    const subscriptions: TrainerSubscription[] = subRes.error
+      ? []
+      : (subRes.data ?? []).map((row) => ({
+          id: row.id,
+          trainerId: row.trainer_id,
+          planCode: row.plan_code,
+          status: row.status as TrainerSubscriptionStatus,
+          monthlyAmountCents: Number(row.monthly_amount_cents ?? 0),
+          currentPeriodStart: row.current_period_start ?? undefined,
+          currentPeriodEnd: row.current_period_end ?? undefined,
+          provider: row.provider ?? undefined,
+          createdAt: row.created_at,
+        }));
+
+    const logs: ActivityLog[] = logRes.error
+      ? []
+      : (logRes.data ?? []).map((row) => ({
+          id: row.id,
+          userId: row.user_id ?? undefined,
+          userEmail: row.user_email ?? undefined,
+          userName: row.user_name ?? undefined,
+          userRole: row.user_role ?? undefined,
+          eventType: row.event_type as ActivityEventType,
+          action: row.action,
+          details: (row.details as Record<string, unknown> | null) ?? {},
+          createdAt: row.created_at,
+        }));
+
+    return {
+      profiles,
+      students,
+      payments,
+      subscriptions,
+      logs,
+      missingTables,
     };
   },
 };
