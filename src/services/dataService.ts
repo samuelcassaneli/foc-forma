@@ -144,6 +144,22 @@ function mapPublicTrainerRow(row: Record<string, any>): PublicTrainerProfile {
 /**
  * Camada de dados exclusivamente integrada ao Supabase (Auth + Postgres + RLS + Storage).
  */
+export interface NotificationPreferences {
+  pushEnabled: boolean;
+  treinoFinalizado: boolean;
+  lembreteTreino: boolean;
+  pagamento: boolean;
+  convite: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  pushEnabled: true,
+  treinoFinalizado: true,
+  lembreteTreino: true,
+  pagamento: true,
+  convite: true,
+};
+
 export const dataService = {
   isSupabaseReady(): boolean {
     return isSupabaseConfigured;
@@ -2865,5 +2881,94 @@ export const dataService = {
       .limit(36);
     if (error) return [];
     return (data ?? []).map((row) => mapTrainerInvoiceRow(row));
+  },
+  // --------------------------------------------------------------------------
+  // Web Push e preferências de notificação (migração 010)
+  // --------------------------------------------------------------------------
+
+  async savePushSubscription(input: {
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+    deviceType: 'android' | 'ios' | 'desktop' | 'outro';
+    userAgent?: string;
+  }): Promise<void> {
+    const supabase = requireSupabaseClient();
+    const { data: sessionData } = await supabase.auth.getUser();
+    const userId = sessionData.user?.id;
+    if (!userId) throw new Error('Sessão expirada. Entre novamente.');
+    const { error } = await supabase.from('push_subscriptions').upsert(
+      {
+        user_id: userId,
+        endpoint: input.endpoint,
+        p256dh: input.p256dh,
+        auth: input.auth,
+        device_type: input.deviceType,
+        user_agent: input.userAgent ?? null,
+        last_used_at: new Date().toISOString(),
+        failure_count: 0,
+      },
+      { onConflict: 'endpoint' }
+    );
+    if (error) throw new Error(error.message);
+  },
+
+  async removePushSubscription(endpoint: string): Promise<void> {
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+    if (error) throw new Error(error.message);
+  },
+
+  async getNotificationPreferences(): Promise<NotificationPreferences> {
+    const supabase = requireSupabaseClient();
+    const { data } = await supabase.auth.getUser();
+    const userId = data.user?.id;
+    if (!userId) return { ...DEFAULT_NOTIFICATION_PREFERENCES };
+    const { data: row } = await supabase
+      .from('notification_preferences')
+      .select('push_enabled, treino_finalizado, lembrete_treino, pagamento, convite')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!row) return { ...DEFAULT_NOTIFICATION_PREFERENCES };
+    return {
+      pushEnabled: row.push_enabled !== false,
+      treinoFinalizado: row.treino_finalizado !== false,
+      lembreteTreino: row.lembrete_treino !== false,
+      pagamento: row.pagamento !== false,
+      convite: row.convite !== false,
+    };
+  },
+
+  async updateNotificationPreferences(prefs: NotificationPreferences): Promise<void> {
+    const supabase = requireSupabaseClient();
+    const { data } = await supabase.auth.getUser();
+    const userId = data.user?.id;
+    if (!userId) throw new Error('Sessão expirada. Entre novamente.');
+    const { error } = await supabase.from('notification_preferences').upsert(
+      {
+        user_id: userId,
+        push_enabled: prefs.pushEnabled,
+        treino_finalizado: prefs.treinoFinalizado,
+        lembrete_treino: prefs.lembreteTreino,
+        pagamento: prefs.pagamento,
+        convite: prefs.convite,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' }
+    );
+    if (error) throw new Error(error.message);
+  },
+
+  /**
+   * Dispara um evento de notificação no servidor (fire-and-forget).
+   * O destinatário é derivado no servidor; falhas nunca interrompem o fluxo do usuário.
+   */
+  async notifyEvent(kind: 'treino_finalizado', payload: Record<string, unknown> = {}): Promise<void> {
+    try {
+      const supabase = requireSupabaseClient();
+      await supabase.functions.invoke('send-push-notification', { body: { event: kind, ...payload } });
+    } catch {
+      // silencioso: push é um extra
+    }
   },
 };

@@ -7,6 +7,7 @@ import { dataService } from '../../services/dataService';
 import { appAbsoluteUrl } from '../../lib/appBase';
 import type { ServiceMode } from '../../types/domain';
 import { Button, Field, StatusBadge, TextInput } from '../../components/ui';
+import { NotificationSettingsCard } from '../../components/NotificationSettingsCard';
 import { TrainerLocationField } from '../../components/TrainerLocationField';
 
 export function PublicProfileSettingsPage() {
@@ -129,6 +130,8 @@ export function PublicProfileSettingsPage() {
           )}
         </div>
       </div>
+
+      <NotificationSettingsCard />
 
       {/* Link compartilhável */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-4">
