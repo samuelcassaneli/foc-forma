@@ -224,6 +224,45 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     expect(statusSpy).not.toHaveBeenCalled();
   });
 
+  it('personal cortesia nunca vê paywall nem é levado ao Mercado Pago', async () => {
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'cunhado-1',
+      role: 'personal',
+      fullName: 'Personal Cortesia',
+      email: 'cortesia@personal.com',
+      trainerOnboardingCompleted: true,
+      cpfRegistered: true,
+    });
+    vi.spyOn(dataService, 'getMySubscriptionStatus').mockResolvedValue({
+      isExempt: false,
+      hasAccess: true,
+      status: 'cortesia',
+      planCode: 'cortesia_admin',
+      monthlyAmountCents: 0,
+    });
+    const checkout = vi.spyOn(dataService, 'startTrainerCheckout');
+    const manage = vi.spyOn(dataService, 'getManagePaymentUrl');
+    vi.spyOn(dataService, 'listMyInvoices').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listAssessments').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
+
+    renderAt('/app/personal/alunos');
+    expect(await screen.findAllByText(/Alunos/i)).not.toHaveLength(0);
+    expect(screen.queryByText(/Ative sua assinatura/i)).not.toBeInTheDocument();
+
+    renderAt('/app/personal/assinatura');
+    expect(await screen.findByText(/Sua conta é cortesia/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Trocar cartão/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /dias grátis|Assinar por/i })).not.toBeInTheDocument();
+    expect(checkout).not.toHaveBeenCalled();
+    expect(manage).not.toHaveBeenCalled();
+  });
+
   it('cadastro grátis do aluno exige CPF válido e consentimento antes de criar a conta', async () => {
     const signUpSpy = vi.spyOn(dataService, 'signUpStudentFree').mockResolvedValue({
       user: null,

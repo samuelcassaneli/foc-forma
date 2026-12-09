@@ -17,7 +17,7 @@ export function computeBillingAlerts(
   access: TrainerSubscriptionAccess | null | undefined,
   now = new Date()
 ): BillingAlert[] {
-  if (!access || access.isExempt) return [];
+  if (!access || access.isExempt || access.status === 'cortesia') return [];
   const alerts: BillingAlert[] = [];
 
   // 1. Falha de pagamento — Período de carência (dunning)

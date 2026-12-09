@@ -235,10 +235,15 @@ export function SubscriptionPage() {
                 </span>
               )}
             </p>
-          ) : (
+          ) : status === 'cortesia' ? null : (
             <p className="text-sm text-[#4a5058]">Nenhum cartão confirmado ainda.</p>
           )}
-          {!canSubscribe && (
+          {status === 'cortesia' && (
+            <p className="text-sm text-[#4a5058]">
+              Sua conta é cortesia: sem cobrança e sem cartão no Mercado Pago.
+            </p>
+          )}
+          {!canSubscribe && status !== 'cortesia' && (
             <Button
               type="button"
               variant={status === 'em_carencia' || status === 'inadimplente' ? 'dark' : 'secondary'}

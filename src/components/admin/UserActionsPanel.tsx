@@ -23,7 +23,11 @@ const SUB_OPTIONS: Array<{ id: SubStatus; label: string }> = [
   { id: 'cortesia', label: 'Cortesia' },
 ];
 const NEEDS_DATE: SubStatus[] = ['ativo', 'trial', 'em_carencia'];
-const ROLE_LABEL: Record<UserRole, string> = { personal: 'Personal', aluno: 'Aluno', admin: 'Admin' };
+const ROLE_LABEL: Record<UserRole, string> = {
+  personal: 'Personal',
+  aluno: 'Aluno',
+  admin: 'Admin',
+};
 
 type Pending =
   | { kind: 'role'; role: UserRole }
@@ -134,7 +138,10 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
             pending.status,
             pending.periodEnd
           );
-          message = 'Assinatura atualizada.';
+          message =
+            pending.status === 'cortesia'
+              ? 'Cortesia concedida. Cobrança do Mercado Pago cancelada, se existia.'
+              : 'Assinatura atualizada.';
           break;
         case 'deleteSub':
           await dataService.adminDeleteSubscription(actor, row.profileId!);
@@ -169,7 +176,8 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
               {who} passará de <strong>{ROLE_LABEL[row.role]}</strong> para{' '}
               <strong>{ROLE_LABEL[pending.role]}</strong>. O acesso e as telas do usuário mudam
               imediatamente
-              {pending.role === 'admin' ? ', e ele passará a ver todos os dados da plataforma' : ''}.
+              {pending.role === 'admin' ? ', e ele passará a ver todos os dados da plataforma' : ''}
+              .
             </p>
           ),
           confirmLabel: 'Alterar papel',
@@ -193,15 +201,22 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
         const label = SUB_OPTIONS.find((o) => o.id === pending.status)?.label;
         return {
           title: 'Editar assinatura do personal',
-          description: (
-            <p>
-              A assinatura de {who} será definida como <strong>{label}</strong>
-              {pending.periodEnd
-                ? ` com fim do período em ${new Date(pending.periodEnd).toLocaleDateString('pt-BR')}`
-                : ''}
-              . Isso altera o acesso ao app e a receita B2B exibida.
-            </p>
-          ),
+          description:
+            pending.status === 'cortesia' ? (
+              <p>
+                {who} passará a usar o FOC Forma de graça (plano cortesia, R$ 0). Se houver
+                assinatura no Mercado Pago, ela será <strong>cancelada no Mercado Pago</strong>{' '}
+                antes, para não haver cobrança. Se o cancelamento falhar, nada é alterado.
+              </p>
+            ) : (
+              <p>
+                A assinatura de {who} será definida como <strong>{label}</strong>
+                {pending.periodEnd
+                  ? ` com fim do período em ${new Date(pending.periodEnd).toLocaleDateString('pt-BR')}`
+                  : ''}
+                . Isso altera o acesso ao app e a receita B2B exibida.
+              </p>
+            ),
           confirmLabel: 'Salvar assinatura',
           tone: 'dark' as const,
         };
@@ -249,7 +264,8 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
       )}
       {isOtherAdmin && (
         <p className="text-xs text-[#4a5058]">
-          Outro administrador: papel e exclusão só podem ser alterados direto no banco, por segurança.
+          Outro administrador: papel e exclusão só podem ser alterados direto no banco, por
+          segurança.
         </p>
       )}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

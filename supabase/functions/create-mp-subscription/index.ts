@@ -75,6 +75,9 @@ Deno.serve(async (req) => {
     const sub = (subData ?? null) as SubscriptionRow | null;
 
     // Gestão (troca de cartão / cancelamento) — página segura do próprio Mercado Pago.
+    // Cortesia nunca é levada ao Mercado Pago (nem para gestão de cartão).
+    if (sub?.status === 'cortesia') return json({ alreadyActive: true, cortesia: true });
+
     if (action === 'manage') {
       return json({ url: sub?.manage_payment_url || MP_MANAGE_URL });
     }

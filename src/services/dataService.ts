@@ -10,6 +10,7 @@ import { isTurnstileEnabled } from '../lib/turnstile';
 import type {
   ActivityEventType,
   ActivityLog,
+  CourtesyGrant,
   AdminOverviewPayload,
   AssessmentPhoto,
   CommunityChallenge,
@@ -2531,11 +2532,96 @@ export const dataService = {
     status: Exclude<TrainerSubscriptionStatus, 'sem_assinatura'>,
     periodEnd?: string | null
   ): Promise<void> {
+    // Cortesia passa pela Edge Function, que cancela o preapproval do Mercado Pago antes
+    if (status === 'cortesia') {
+      await this.adminSetCourtesy(actor, trainerId);
+      return;
+    }
     await this.adminRpc(actor, 'admin_update_subscription', {
       p_trainer_id: trainerId,
       p_status: status,
       p_period_end: periodEnd ?? null,
     });
+  },
+
+  /**
+   * Troca um personal existente para CORTESIA (plano cortesia_admin, 0 centavos). A Edge Function
+   * admin-set-courtesy cancela o preapproval no Mercado Pago antes de gravar; se o MP falhar,
+   * nada muda (o isento nunca fica com cobrança ativa).
+   */
+  async adminSetCourtesy(
+    actor: UserProfile,
+    trainerId: string
+  ): Promise<'sem_preapproval' | 'ja_cancelado' | 'cancelado'> {
+    if (actor.role !== 'admin') {
+      throw new Error('Acesso restrito ao administrador da plataforma.');
+    }
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.functions.invoke('admin-set-courtesy', {
+      body: { trainerId },
+    });
+    if (error || !data?.ok) {
+      let code = data?.error as string | undefined;
+      const ctx = (error as { context?: Response } | null)?.context;
+      if (!code && ctx && typeof ctx.json === 'function') {
+        code = await ctx
+          .json()
+          .then((b: { error?: string }) => b?.error)
+          .catch(() => undefined);
+      }
+      if (code === 'mp_cancelamento_falhou') {
+        throw new Error(
+          'Não foi possível cancelar a assinatura no Mercado Pago. Nada foi alterado; tente de novo em instantes.'
+        );
+      }
+      throw new Error('Não foi possível conceder a cortesia agora. Tente novamente.');
+    }
+    return data.preapproval;
+  },
+
+  async adminListCourtesyGrants(actor: UserProfile): Promise<CourtesyGrant[]> {
+    if (actor.role !== 'admin') {
+      throw new Error('Acesso restrito ao administrador da plataforma.');
+    }
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('courtesy_grants')
+      .select('id, email, note, created_at, redeemed_at, revoked_at')
+      .order('created_at', { ascending: false });
+    if (error) {
+      if (/courtesy_grants/i.test(error.message)) return [];
+      throw new Error(error.message);
+    }
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      email: row.email,
+      note: row.note ?? undefined,
+      createdAt: row.created_at,
+      redeemedAt: row.redeemed_at ?? undefined,
+      revokedAt: row.revoked_at ?? undefined,
+    }));
+  },
+
+  /** Pré-concede cortesia a um e-mail que ainda vai se cadastrar (nunca verá o Mercado Pago). */
+  async adminCreateCourtesyGrant(actor: UserProfile, email: string, note?: string): Promise<void> {
+    if (actor.role !== 'admin') {
+      throw new Error('Acesso restrito ao administrador da plataforma.');
+    }
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase.rpc('admin_create_courtesy_grant', {
+      p_email: email.trim().toLowerCase(),
+      p_note: note?.trim() || null,
+    });
+    if (error) {
+      if (/could not find the function|does not exist/i.test(error.message)) {
+        throw new Error('Ação indisponível: aplique a migração 011_courtesy_grants.sql no Supabase.');
+      }
+      throw new Error(error.message.replace(/^USUARIO_EXISTENTE:\s*/, ''));
+    }
+  },
+
+  async adminRevokeCourtesyGrant(actor: UserProfile, grantId: string): Promise<void> {
+    await this.adminRpc(actor, 'admin_revoke_courtesy_grant', { p_grant_id: grantId });
   },
 
   async adminDeleteSubscription(actor: UserProfile, trainerId: string): Promise<void> {

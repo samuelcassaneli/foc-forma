@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { dataService } from './dataService';
 import type { UserProfile } from '../types/domain';
 
@@ -163,5 +163,34 @@ describe('Cadastro do personal — CPF e CREF (migração 009)', () => {
     await expect(dataService.registerMyCpf(trainer, '123.456.789-00', true)).rejects.toThrow(
       /CPF inválido/i
     );
+  });
+});
+
+describe('Cortesia — ações exclusivas do admin', () => {
+  const admin: UserProfile = { id: 'adm', role: 'admin', fullName: 'Dono', email: 'd@x.com' };
+  const personal: UserProfile = { id: 'p', role: 'personal', fullName: 'P', email: 'p@x.com' };
+
+  it('personal e aluno não pré-concedem nem trocam para cortesia', async () => {
+    for (const actor of [personal, studentActor]) {
+      await expect(dataService.adminCreateCourtesyGrant(actor, 'a@b.com')).rejects.toThrow(
+        /administrador/i
+      );
+      await expect(dataService.adminListCourtesyGrants(actor)).rejects.toThrow(/administrador/i);
+      await expect(dataService.adminRevokeCourtesyGrant(actor, 'g1')).rejects.toThrow(
+        /administrador/i
+      );
+      await expect(dataService.adminSetCourtesy(actor, 'tr-1')).rejects.toThrow(/administrador/i);
+    }
+  });
+
+  it('trocar para cortesia vai pela Edge Function que cancela o Mercado Pago, não pela RPC', async () => {
+    const setCourtesy = vi.spyOn(dataService, 'adminSetCourtesy').mockResolvedValue('cancelado');
+    const rpc = vi.spyOn(dataService, 'adminRpc').mockResolvedValue();
+    await dataService.adminUpdateSubscription(admin, 'tr-1', 'cortesia');
+    expect(setCourtesy).toHaveBeenCalledWith(admin, 'tr-1');
+    expect(rpc).not.toHaveBeenCalled();
+    await dataService.adminUpdateSubscription(admin, 'tr-1', 'cancelado');
+    expect(rpc).toHaveBeenCalledWith(admin, 'admin_update_subscription', expect.anything());
+    vi.restoreAllMocks();
   });
 });

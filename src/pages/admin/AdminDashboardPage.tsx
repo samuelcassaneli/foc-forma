@@ -22,6 +22,7 @@ import {
   YAxis,
 } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
+import { CourtesyGrantsPanel } from '../../components/admin/CourtesyGrantsPanel';
 import {
   ADMIN_BILLING_FILTERS,
   computeAdminSnapshot,
@@ -581,6 +582,8 @@ export function AdminDashboardPage() {
       {/* ABA 2: USUÁRIOS E SUPORTE */}
       {activeTab === 'usuarios' && (
         <div className="space-y-5">
+          {user && <CourtesyGrantsPanel actor={user} />}
+
           {/* Resumo rápido de usuários */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-xl border border-[#dce1de] bg-white p-3.5">

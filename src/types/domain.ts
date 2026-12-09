@@ -496,3 +496,13 @@ export interface LgpdConsentRecord {
   termsVersion: string;
   recordedAt: string;
 }
+
+/** Cortesia pré-concedida pelo dono a um e-mail (migração 011). */
+export interface CourtesyGrant {
+  id: string;
+  email: string;
+  note?: string;
+  createdAt: string;
+  redeemedAt?: string;
+  revokedAt?: string;
+}
