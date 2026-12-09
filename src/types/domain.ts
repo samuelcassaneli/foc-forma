@@ -1,0 +1,211 @@
+export type UserRole = 'personal' | 'aluno';
+
+export type Sex = 'M' | 'F';
+
+export type StudentStatus = 'ativo' | 'pausado';
+
+export type AssessmentProtocol = 'pollock_3' | 'pollock_7';
+
+export type PhotoAngle = 'frente' | 'lateral' | 'costas';
+
+export type MediaType = 'gif' | 'video' | 'svg_fallback';
+
+export type MuscleGroup =
+  | 'Peito'
+  | 'Costas'
+  | 'Pernas'
+  | 'Glúteos'
+  | 'Ombros'
+  | 'Bíceps'
+  | 'Tríceps'
+  | 'Abdômen'
+  | 'Panturrilha'
+  | 'Mobilidade';
+
+export interface UserProfile {
+  id: string;
+  role: UserRole;
+  fullName: string;
+  email: string;
+  phone?: string;
+  cref?: string;
+  studentRecordId?: string; // quando role === 'aluno', vincula ao registro em students
+  isDemo?: boolean;
+}
+
+export interface Student {
+  id: string;
+  trainerId: string;
+  userId?: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  birthDate: string; // YYYY-MM-DD
+  sex: Sex;
+  status: StudentStatus;
+  planName: string; // Ex.: "Presencial 3x/semana", "Consultoria Híbrida" (sem valores monetários públicos)
+  frequencyPerWeek: number;
+  goal: string;
+  nextAssessmentDue: string; // YYYY-MM-DD
+  notes?: string;
+  lgpdHealthConsent: boolean;
+  lgpdHealthConsentAt?: string;
+  lgpdPhotoConsent: boolean;
+  lgpdPhotoConsentAt?: string;
+  isDemo: boolean;
+  createdAt: string;
+}
+
+export interface Exercise {
+  id: string;
+  trainerId?: string | null;
+  exercisedbId?: string;
+  namePt: string;
+  nameEn?: string;
+  muscleGroup: MuscleGroup;
+  secondaryMuscles: string[];
+  equipment: string;
+  mediaUrl?: string;
+  mediaType: MediaType;
+  isCustomUpload: boolean;
+  attribution?: string;
+  stepsPt: string[];
+  commonMistakesPt: string[];
+  /** Padrão biomecânico usado pelo fallback animado SVG offline */
+  animationPattern:
+    | 'press'
+    | 'squat'
+    | 'hinge'
+    | 'pull'
+    | 'curl'
+    | 'extension'
+    | 'core'
+    | 'calf';
+}
+
+export interface WorkoutExerciseItem {
+  id: string;
+  exerciseId: string;
+  sortOrder: number;
+  sets: number;
+  reps: string;
+  loadKg: number;
+  restSeconds: number;
+  notes?: string;
+}
+
+export interface WorkoutDay {
+  id: string;
+  code: string; // 'A', 'B', 'C'
+  name: string;
+  weekdayHint: string;
+  sortOrder: number;
+  exercises: WorkoutExerciseItem[];
+}
+
+export interface WorkoutPlan {
+  id: string;
+  trainerId: string;
+  studentId: string;
+  title: string;
+  objective: string;
+  active: boolean;
+  startsAt: string;
+  endsAt?: string;
+  days: WorkoutDay[];
+}
+
+export interface WorkoutCheckin {
+  id: string;
+  studentId: string;
+  workoutDayId: string;
+  workoutExerciseId: string;
+  exerciseId: string;
+  performedDate: string; // YYYY-MM-DD
+  completed: boolean;
+  actualLoadKg: number;
+  actualReps: string;
+  rpe?: number;
+  studentNote?: string;
+  createdAt: string;
+}
+
+export interface Anamnesis {
+  goals: string;
+  injuries: string;
+  medications: string;
+  activityLevel: 'Sedentário' | 'Iniciante' | 'Intermediário' | 'Avançado';
+  sleepHours: number;
+  parqCleared: boolean;
+}
+
+export interface Circumferences {
+  chestCm?: number;
+  waistCm?: number;
+  abdomenCm?: number;
+  hipCm?: number;
+  rightArmCm?: number;
+  leftArmCm?: number;
+  rightThighCm?: number;
+  leftThighCm?: number;
+  calfCm?: number;
+}
+
+export interface Skinfolds {
+  chestMm?: number; // Peitoral
+  midaxillaryMm?: number; // Axilar média
+  tricepsMm?: number; // Tricipital
+  subscapularMm?: number; // Subescapular
+  abdomenMm?: number; // Abdominal
+  suprailiacMm?: number; // Supra-ilíaca
+  thighMm?: number; // Coxa
+}
+
+export interface BodyCompositionResult {
+  bmi: number;
+  bmiClassification: string;
+  bodyDensity: number;
+  bodyFatPercent: number;
+  bodyFatClassification: string;
+  fatMassKg: number;
+  leanMassKg: number;
+  waistHipRatio?: number;
+  waistHipRisk?: string;
+  skinfoldSumMm: number;
+}
+
+export interface AssessmentPhoto {
+  id: string;
+  assessmentId: string;
+  studentId: string;
+  angle: PhotoAngle;
+  url: string;
+  consentVerified: boolean;
+  takenAt: string;
+}
+
+export interface PhysicalAssessment {
+  id: string;
+  trainerId: string;
+  studentId: string;
+  assessedAt: string; // YYYY-MM-DD
+  protocol: AssessmentProtocol;
+  anamnesis: Anamnesis;
+  weightKg: number;
+  heightCm: number;
+  circumferences: Circumferences;
+  skinfolds: Skinfolds;
+  composition: BodyCompositionResult;
+  recommendations: string;
+  photos: AssessmentPhoto[];
+  createdAt: string;
+}
+
+export interface LgpdConsentRecord {
+  id: string;
+  studentId: string;
+  scope: 'dados_saude' | 'fotos_evolucao';
+  granted: boolean;
+  termsVersion: string;
+  recordedAt: string;
+}

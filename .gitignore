@@ -1,0 +1,28 @@
+# Dependencies
+node_modules
+.pnp
+.pnp.*
+
+# Build
+dist
+dist-ssr
+*.local
+
+# Environment & Secrets (NEVER commit Supabase keys!)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs & Editors
+npm-debug.log*
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+*.tsbuildinfo
+
+# Test artifacts
+coverage
+playwright-report
+test-results
