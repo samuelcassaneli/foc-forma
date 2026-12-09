@@ -226,13 +226,18 @@ async function handlePreapproval(preapprovalId: string): Promise<string> {
       patch.trial_ends_at = trialEnd.toISOString();
       if (!nextPayment) patch.next_billing_date = trialEnd.toISOString();
       action = 'Assinatura autorizada no Mercado Pago (trial de 7 dias iniciado)';
-    } else {
+    } else if (!sub.current_period_end) {
       // Autorizada sem trial: o acesso só vale de fato após o pagamento aprovado
       // (subscription_authorized_payment define o período de 1 mês). Até lá, janela
-      // provisória curta para a cobrança inicial ser processada — nunca acesso sem prazo.
+      // provisória curta, concedida UMA única vez (só quando nunca houve período definido),
+      // para que reentregas deste aviso não renovem acesso sem pagamento.
       newStatus = 'ativo';
       patch.current_period_end = addDays(now, PROVISIONAL_ACCESS_DAYS).toISOString();
       action = 'Assinatura autorizada no Mercado Pago (aguardando 1º pagamento)';
+    } else {
+      // Período anterior (provisório ou pago) já expirou sem novo pagamento aprovado.
+      newStatus = 'pendente';
+      action = 'Assinatura autorizada, aguardando pagamento aprovado';
     }
   } else if (pre.status === 'paused') {
     const graceEnd = sub.grace_period_ends_at ? new Date(sub.grace_period_ends_at) : addDays(now, GRACE_DAYS);

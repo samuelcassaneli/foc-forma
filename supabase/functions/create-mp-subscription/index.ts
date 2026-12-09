@@ -40,7 +40,7 @@ function isCurrentlyActive(sub: SubscriptionRow | null): boolean {
   const now = Date.now();
   if (sub.status === 'cortesia') return true;
   if (sub.status === 'ativo') {
-    return !sub.current_period_end || new Date(sub.current_period_end).getTime() > now;
+    return Boolean(sub.current_period_end) && new Date(sub.current_period_end as string).getTime() > now;
   }
   if (sub.status === 'trial') {
     return Boolean(sub.provider_subscription_id) && Boolean(sub.trial_ends_at) &&
