@@ -1,0 +1,23 @@
+/assets/*.js
+  Content-Type: application/javascript; charset=utf-8
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.css
+  Content-Type: text/css; charset=utf-8
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.js
+  Content-Type: application/javascript; charset=utf-8
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+
+/exercises/*.gif
+  Content-Type: image/gif
+  Cache-Control: public, max-age=2592000
+
+/icons/*.svg
+  Content-Type: image/svg+xml
+
+/favicon.svg
+  Content-Type: image/svg+xml

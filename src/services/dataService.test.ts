@@ -1,117 +1,42 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { dataService, resetDemoStore } from './dataService';
+import { describe, expect, it } from 'vitest';
+import { dataService } from './dataService';
+import type { UserProfile } from '../types/domain';
 
-describe('DataService — Isolamento de Acesso (RBAC/RLS), LGPD e Persistência', () => {
-  beforeEach(() => {
-    resetDemoStore();
-  });
+const studentActor: UserProfile = {
+  id: 'user-student-1',
+  role: 'aluno',
+  fullName: 'Aluno Teste',
+  email: 'aluno@exemplo.com',
+};
 
-  it('inicia em modo demo local quando variáveis do Supabase não estão configuradas', () => {
+describe('DataService — Regras de Acesso (RBAC) e Guardas Supabase', () => {
+  it('não permite fallback demo quando variáveis do Supabase estão ausentes', async () => {
     expect(dataService.isSupabaseReady()).toBe(false);
+    expect(await dataService.getSessionUser()).toBeNull();
+    await expect(dataService.signIn('teste@exemplo.com', '123456')).rejects.toThrow(
+      /não configurado/i
+    );
   });
 
-  it('isola dados entre personal e aluno (aluno vê apenas os próprios dados)', async () => {
-    const trainer = await dataService.signIn('personal@focforma.demo', 'demo123');
-    const trainerStudents = await dataService.listStudents(trainer);
-    expect(trainerStudents).toHaveLength(3);
-
-    const camilaUser = await dataService.signIn('camila@focforma.demo', 'demo123');
-    const camilaStudents = await dataService.listStudents(camilaUser);
-    expect(camilaStudents).toHaveLength(1);
-    expect(camilaStudents[0].id).toBe('demo-student-camila');
-
-    // Camila tenta acessar avaliações e treinos do Lucas -> bloqueado (lista vazia)
-    const lucasAssessmentsFromCamila = await dataService.listAssessments(
-      camilaUser,
-      'demo-student-lucas'
-    );
-    expect(lucasAssessmentsFromCamila).toHaveLength(0);
-
-    const lucasPlansFromCamila = await dataService.listWorkoutPlans(
-      camilaUser,
-      'demo-student-lucas'
-    );
-    expect(lucasPlansFromCamila).toHaveLength(0);
-  });
-
-  it('bloqueia fotos de evolução sem consentimento explícito LGPD e libera após autorização', async () => {
-    const trainer = await dataService.signIn('personal@focforma.demo', 'demo123');
-
+  it('impede perfil aluno de cadastrar aluno, criar exercício próprio ou registrar avaliação', async () => {
     await expect(
-      dataService.createAssessment(trainer, {
-        studentId: 'demo-student-lucas',
-        assessedAt: '2026-12-09',
-        protocol: 'pollock_3',
-        anamnesis: {
-          goals: 'Hipertrofia',
-          injuries: 'Nenhuma',
-          medications: 'Nenhum',
-          activityLevel: 'Intermediário',
-          sleepHours: 7,
-          parqCleared: true,
-        },
-        weightKg: 82.8,
-        heightCm: 179,
-        circumferences: { waistCm: 84, hipCm: 99 },
-        skinfolds: { chestMm: 11, abdomenMm: 20, thighMm: 15 },
-        recommendations: 'Manter ciclo.',
-        photos: [{ angle: 'frente', dataUrl: 'data:image/svg+xml;utf8,<svg/>' }],
+      dataService.createStudent(studentActor, {
+        fullName: 'Outro Aluno',
+        email: 'outro@exemplo.com',
+        phone: '(11) 90000-0000',
+        birthDate: '1995-01-01',
+        sex: 'M',
+        status: 'ativo',
+        planName: 'Presencial',
+        frequencyPerWeek: 3,
+        goal: 'Hipertrofia',
+        nextAssessmentDue: '2027-02-01',
       })
-    ).rejects.toThrow(/LGPD/);
-
-    // Aluno Lucas autoriza explicitamente dados de saúde e fotos
-    const lucasUser = await dataService.signIn('lucas@focforma.demo', 'demo123');
-    const updated = await dataService.recordLgpdConsent(lucasUser, 'demo-student-lucas', {
-      healthConsent: true,
-      photoConsent: true,
-    });
-    expect(updated.lgpdPhotoConsent).toBe(true);
-
-    // Agora o personal consegue registrar avaliação com foto
-    const created = await dataService.createAssessment(trainer, {
-      studentId: 'demo-student-lucas',
-      assessedAt: '2026-12-09',
-      protocol: 'pollock_3',
-      anamnesis: {
-        goals: 'Hipertrofia',
-        injuries: 'Nenhuma',
-        medications: 'Nenhum',
-        activityLevel: 'Intermediário',
-        sleepHours: 7,
-        parqCleared: true,
-      },
-      weightKg: 82.8,
-      heightCm: 179,
-      circumferences: { waistCm: 84, hipCm: 99 },
-      skinfolds: { chestMm: 11, abdomenMm: 20, thighMm: 15 },
-      recommendations: 'Manter ciclo.',
-      photos: [{ angle: 'frente', dataUrl: 'data:image/svg+xml;utf8,<svg/>' }],
-    });
-    expect(created.photos).toHaveLength(1);
-    expect(created.photos[0].consentVerified).toBe(true);
-  });
-
-  it('registra check-in de treino do aluno e impede aluno de criar exercício próprio', async () => {
-    const camila = await dataService.signIn('camila@focforma.demo', 'demo123');
-    const checkin = await dataService.upsertCheckin(camila, {
-      studentId: 'demo-student-camila',
-      workoutDayId: 'day-camila-a',
-      workoutExerciseId: 'wex-c-a1',
-      exerciseId: 'ex-leg-press-45',
-      performedDate: '2026-12-09',
-      completed: true,
-      actualLoadKg: 115,
-      actualReps: '4x12',
-      rpe: 8,
-    });
-    expect(checkin.actualLoadKg).toBe(115);
-
-    const list = await dataService.listCheckins(camila, 'demo-student-camila');
-    expect(list.some((c) => c.id === checkin.id)).toBe(true);
+    ).rejects.toThrow(/personal trainer/i);
 
     await expect(
-      dataService.createCustomExercise(camila, {
-        namePt: 'Teste não autorizado',
+      dataService.createCustomExercise(studentActor, {
+        namePt: 'Exercício não autorizado',
         muscleGroup: 'Peito',
         secondaryMuscles: [],
         equipment: 'Barra',
@@ -119,6 +44,27 @@ describe('DataService — Isolamento de Acesso (RBAC/RLS), LGPD e Persistência'
         stepsPt: ['Passo 1'],
         commonMistakesPt: ['Erro 1'],
         animationPattern: 'press',
+      })
+    ).rejects.toThrow(/personal trainer/i);
+
+    await expect(
+      dataService.createAssessment(studentActor, {
+        studentId: 'st-1',
+        assessedAt: '2026-12-09',
+        protocol: 'pollock_3',
+        anamnesis: {
+          goals: 'Força',
+          injuries: 'Nenhuma',
+          medications: 'Nenhum',
+          activityLevel: 'Intermediário',
+          sleepHours: 7,
+          parqCleared: true,
+        },
+        weightKg: 75,
+        heightCm: 175,
+        circumferences: {},
+        skinfolds: { chestMm: 10, abdomenMm: 18, thighMm: 14 },
+        recommendations: 'Teste',
       })
     ).rejects.toThrow(/personal trainer/i);
   });

@@ -1,9 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
-  Activity,
   ClipboardCheck,
-  Database,
   Dumbbell,
   LayoutDashboard,
   Library,
@@ -14,7 +12,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { BrandMark, StatusBadge } from './ui';
+import { BrandMark } from './ui';
 
 interface NavItem {
   to: string;
@@ -40,15 +38,13 @@ const STUDENT_NAV: NavItem[] = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, isSupabaseReady, isOnline, signOut } = useAuth();
+  const { user, isOnline, signOut } = useAuth();
   const navigate = useNavigate();
-  const [showSupabaseInfo, setShowSupabaseInfo] = useState(false);
 
   if (!user) return null;
 
   const isTrainer = user.role === 'personal';
   const navItems = isTrainer ? TRAINER_NAV : STUDENT_NAV;
-  // Navegação inferior mobile limitada a 5 itens (prioridade operacional)
   const mobileNavItems = isTrainer ? TRAINER_NAV.slice(0, 5) : STUDENT_NAV;
 
   const handleLogout = async () => {
@@ -101,38 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-[#272b33] p-3 space-y-2">
-          <button
-            type="button"
-            onClick={() => setShowSupabaseInfo((prev) => !prev)}
-            className="flex w-full min-h-11 items-center justify-between rounded-lg bg-[#20242b] px-3 py-2 text-left text-xs text-[#c9cfd8] hover:bg-[#282d36]"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Database className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
-              {isSupabaseReady ? 'Supabase conectado' : 'Modo Demo Local'}
-            </span>
-            <span className="text-[11px] text-[#35C8D8]">
-              {showSupabaseInfo ? 'Ocultar' : 'Status'}
-            </span>
-          </button>
-
-          {showSupabaseInfo && (
-            <div className="rounded-lg bg-[#111317] p-3 text-xs text-[#c9cfd8] border border-[#2c313b] space-y-1.5">
-              <p className="font-medium text-[#f7f8f7]">Integração Supabase</p>
-              {isSupabaseReady ? (
-                <p>Conectado via Auth + Postgres + RLS.</p>
-              ) : (
-                <p>
-                  Chaves ainda não configuradas. Preencha{' '}
-                  <code className="text-[#35C8D8]">VITE_SUPABASE_URL</code> e{' '}
-                  <code className="text-[#35C8D8]">VITE_SUPABASE_ANON_KEY</code> em{' '}
-                  <code className="text-[#35C8D8]">.env.local</code> (veja{' '}
-                  <code className="text-[#35C8D8]">SUPABASE_SETUP.md</code>).
-                </p>
-              )}
-            </div>
-          )}
-
+        <div className="border-t border-[#272b33] p-3">
           <button
             type="button"
             onClick={handleLogout}
@@ -146,44 +111,28 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Conteúdo Principal */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Topbar Mobile + Faixa de Status */}
+        {/* Topbar Mobile */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#dce1de] bg-white/95 px-4 backdrop-blur-sm md:hidden">
           <div className="flex items-center gap-2">
             <BrandMark compact />
             <span className="font-display text-base font-bold text-[#16181C]">FOC Forma</span>
           </div>
-          <div className="flex items-center gap-2">
-            {!isSupabaseReady && <StatusBadge tone="brand">DEMO</StatusBadge>}
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label="Sair da conta"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#4a5058] hover:bg-[#eef1f0]"
-            >
-              <LogOut className="h-4 w-4" strokeWidth={1.75} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="Sair da conta"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#4a5058] hover:bg-[#eef1f0]"
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.75} />
+          </button>
         </header>
 
-        {/* Faixa de contexto (Demo local / Offline) */}
-        {(!isSupabaseReady || !isOnline) && (
-          <div className="border-b border-[#dce1de] bg-[#eef1f0] px-4 py-2 text-xs text-[#16181C] md:px-8">
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
-              {!isSupabaseReady && (
-                <p className="inline-flex items-center gap-2">
-                  <Activity className="h-3.5 w-3.5 text-[#0E7482] shrink-0" aria-hidden="true" />
-                  <span>
-                    <strong>Modo Demo Local:</strong> dados fictícios para validação. Integração
-                    Supabase pronta em <code className="font-mono text-[11px]">.env.local</code>.
-                  </span>
-                </p>
-              )}
-              {!isOnline && (
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#9A5B00]">
-                  <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-                  Sem conexão — operando em cache offline
-                </span>
-              )}
+        {/* Faixa de status offline (útil na academia com sinal ruim) */}
+        {!isOnline && (
+          <div className="border-b border-[#f2d6a6] bg-[#fef4e4] px-4 py-2 text-xs text-[#9A5B00] md:px-8">
+            <div className="mx-auto flex max-w-6xl items-center gap-1.5 font-medium">
+              <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Sem conexão — exibindo conteúdo em cache offline</span>
             </div>
           </div>
         )}

@@ -129,7 +129,7 @@ export function StudentWorkoutPage() {
       <div className="space-y-6">
         <div>
           <h1 className="font-display text-2xl font-bold text-[#16181C]">
-            Bem-vindo(a), {student.fullName.replace(' (DEMO)', '')}
+            Bem-vindo(a), {student.fullName}
           </h1>
           <p className="mt-1 text-sm text-[#4a5058]">
             Antes de liberar seus treinos e avaliações físicas, confirme suas preferências LGPD.

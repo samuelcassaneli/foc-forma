@@ -1,17 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Lock, ShieldCheck, User, UserCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Lock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { DEMO_USERS } from '../data/demoSeed';
-import { BrandMark, Button, Field, StatusBadge, TextInput } from '../components/ui';
+import { BrandMark, Button, Field, TextInput } from '../components/ui';
 
 export function AuthPage() {
   const { signIn, signUpPersonal, isSupabaseReady } = useAuth();
   const navigate = useNavigate();
 
   const [mode, setMode] = useState<'login' | 'cadastro'>('login');
-  const [email, setEmail] = useState(isSupabaseReady ? '' : 'personal@focforma.demo');
-  const [password, setPassword] = useState(isSupabaseReady ? '' : 'demo123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [cref, setCref] = useState('');
   const [phone, setPhone] = useState('');
@@ -32,7 +31,7 @@ export function AuthPage() {
         const result = await signUpPersonal({ fullName, email, password, cref, phone });
         if (result.emailConfirmationRequired) {
           setInfoMessage(
-            'Conta criada no Supabase! Verifique seu e-mail para confirmar o cadastro e depois faça login.'
+            'Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.'
           );
           setMode('login');
         } else if (result.user) {
@@ -41,19 +40,6 @@ export function AuthPage() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha na autenticação.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleQuickDemo = async (demoEmail: string, demoPassword: string) => {
-    setError(null);
-    setSubmitting(true);
-    try {
-      const profile = await signIn(demoEmail, demoPassword);
-      navigate(profile.role === 'personal' ? '/personal' : '/aluno', { replace: true });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha ao entrar na conta demo.');
     } finally {
       setSubmitting(false);
     }
@@ -101,11 +87,7 @@ export function AuthPage() {
         </div>
 
         <div className="mt-10 border-t border-[#282d36] pt-5 text-xs text-[#9ea6b2]">
-          <p>
-            {isSupabaseReady
-              ? 'Backend Supabase ativo (Auth + Postgres + RLS + Storage).'
-              : 'Ambiente de demonstração local ativo — chaves do Supabase serão conectadas via .env.local.'}
-          </p>
+          <p>FOC Forma · Plataforma FOC Smart</p>
         </div>
       </section>
 
@@ -122,6 +104,15 @@ export function AuthPage() {
                 : 'Cadastre seu perfil profissional para gerenciar alunos, treinos e avaliações.'}
             </p>
           </div>
+
+          {!isSupabaseReady && (
+            <div
+              role="alert"
+              className="rounded-lg border border-[#f2d6a6] bg-[#fef4e4] px-3.5 py-2.5 text-xs text-[#9A5B00]"
+            >
+              Conexão com o servidor indisponível neste build. Verifique as variáveis de ambiente.
+            </div>
+          )}
 
           <div
             role="tablist"
@@ -173,7 +164,7 @@ export function AuthPage() {
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Ex.: Rafael Mendes"
+                    placeholder="Seu nome completo"
                     autoComplete="name"
                   />
                 </Field>
@@ -262,47 +253,6 @@ export function AuthPage() {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </form>
-
-          {/* Acesso Rápido às Contas DEMO quando Supabase ainda não está configurado */}
-          {!isSupabaseReady && (
-            <div className="border-t border-[#dce1de] pt-6">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-[#16181C]">
-                  Contas de demonstração (dados fictícios)
-                </h3>
-                <StatusBadge tone="brand">DEMO</StatusBadge>
-              </div>
-              <p className="mt-1 text-xs text-[#4a5058]">
-                Selecione um perfil para testar o isolamento entre Personal e Alunos:
-              </p>
-
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {DEMO_USERS.map((demo) => (
-                  <button
-                    key={demo.id}
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => handleQuickDemo(demo.email, demo.passwordHint)}
-                    className="flex min-h-12 items-center justify-between gap-2 rounded-lg border border-[#dce1de] bg-white px-3 py-2.5 text-left transition-colors hover:border-[#0E7482] hover:bg-[#f2fafb]"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-[#16181C]">
-                        {demo.fullName.replace(' (DEMO)', '')}
-                      </p>
-                      <p className="truncate text-[11px] text-[#4a5058]">
-                        {demo.role === 'personal' ? 'Personal Trainer' : 'Aluno'}
-                      </p>
-                    </div>
-                    {demo.role === 'personal' ? (
-                      <UserCheck className="h-4 w-4 shrink-0 text-[#0E7482]" aria-hidden="true" />
-                    ) : (
-                      <User className="h-4 w-4 shrink-0 text-[#4a5058]" aria-hidden="true" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </section>
     </div>

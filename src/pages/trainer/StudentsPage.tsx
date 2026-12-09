@@ -89,9 +89,7 @@ export function StudentsPage() {
       setGoal('');
       setNotes('');
       setShowForm(false);
-      setFeedback(
-        'Aluno cadastrado com sucesso. O acesso individual foi preparado (senha demo inicial: demo123).'
-      );
+      setFeedback('Aluno cadastrado com sucesso no banco de dados.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao cadastrar aluno.');
     } finally {

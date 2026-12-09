@@ -30,7 +30,6 @@ export interface UserProfile {
   phone?: string;
   cref?: string;
   studentRecordId?: string; // quando role === 'aluno', vincula ao registro em students
-  isDemo?: boolean;
 }
 
 export interface Student {
@@ -52,7 +51,6 @@ export interface Student {
   lgpdHealthConsentAt?: string;
   lgpdPhotoConsent: boolean;
   lgpdPhotoConsentAt?: string;
-  isDemo: boolean;
   createdAt: string;
 }
 

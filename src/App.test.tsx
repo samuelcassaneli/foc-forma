@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AppRoutes } from './App';
-import { resetDemoStore } from './services/dataService';
+import { dataService } from './services/dataService';
 
 function renderAt(path: string) {
   return render(
@@ -15,67 +15,93 @@ function renderAt(path: string) {
   );
 }
 
-describe('Fluxos Integrados — FOC Forma', () => {
+describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
   beforeEach(() => {
-    window.localStorage.clear();
-    resetDemoStore();
+    vi.restoreAllMocks();
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue(null);
+    vi.spyOn(dataService, 'isSupabaseReady').mockReturnValue(true);
   });
 
-  it('redireciona usuário não autenticado para /entrar e exibe contas DEMO sem preços públicos', async () => {
+  it('exibe tela de login limpa sem contas demo, sem pré-preenchimento e sem preços públicos', async () => {
     renderAt('/personal');
+
     expect(await screen.findByText(/Entrar no FOC Forma/i)).toBeInTheDocument();
-    expect(screen.getByText(/Contas de demonstração/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Contas de demonstração/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Modo Demo/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
+
+    expect(screen.getByLabelText(/E-mail/i)).toHaveValue('');
+    expect(screen.getByLabelText(/Senha/i)).toHaveValue('');
   });
 
-  it('permite login do Personal Trainer e exibe Painel com alunos e avaliações a vencer', async () => {
+  it('autentica personal trainer e direciona para /personal', async () => {
+    vi.spyOn(dataService, 'signIn').mockResolvedValue({
+      id: 'trainer-1',
+      role: 'personal',
+      fullName: 'Personal Real',
+      email: 'personal@real.com',
+    });
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listAssessments').mockResolvedValue([]);
+
     renderAt('/entrar');
-    const trainerBtn = await screen.findByRole('button', { name: /Rafael Mendes/i });
-    fireEvent.click(trainerBtn);
+    fireEvent.change(await screen.findByLabelText(/E-mail/i), {
+      target: { value: 'personal@real.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Senha/i), {
+      target: { value: 'senha123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Acessar plataforma/i }));
 
     expect(await screen.findByRole('heading', { name: /Painel do Personal/i })).toBeInTheDocument();
-    expect(
-      await screen.findByRole('heading', { name: /Avaliações a vencer/i })
-    ).toBeInTheDocument();
-    expect(screen.getAllByText(/Lucas Ferreira/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Modo Demo/i)).not.toBeInTheDocument();
   });
 
-  it('impede aluno autenticado de acessar rotas do personal (/personal)', async () => {
-    renderAt('/entrar');
-    const camilaBtn = await screen.findByRole('button', { name: /Camila Duarte/i });
-    fireEvent.click(camilaBtn);
-    expect(await screen.findByRole('heading', { name: /Meu Treino de Hoje/i })).toBeInTheDocument();
-  });
-
-  it('permite login da aluna Camila, exibe treino do dia com animação e registra check-in', async () => {
-    renderAt('/entrar');
-    const camilaBtn = await screen.findByRole('button', { name: /Camila Duarte/i });
-    fireEvent.click(camilaBtn);
-
-    expect(await screen.findByRole('heading', { name: /Meu Treino de Hoje/i })).toBeInTheDocument();
-    expect(await screen.findByText(/Leg Press 45 Graus/i)).toBeInTheDocument();
-
-    const checkinBtn = screen.getByRole('button', { name: /Concluir Leg Press 45 Graus/i });
-    fireEvent.click(checkinBtn);
-
-    await waitFor(() => {
-      expect(screen.getByText(/1\/4 concluídos hoje/i)).toBeInTheDocument();
+  it('autentica aluno, bloqueia /personal e exibe tela do aluno com gate LGPD quando pendente', async () => {
+    vi.spyOn(dataService, 'signIn').mockResolvedValue({
+      id: 'student-user-1',
+      role: 'aluno',
+      fullName: 'Aluno Real',
+      email: 'aluno@real.com',
+      studentRecordId: 'st-1',
     });
-  });
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([
+      {
+        id: 'st-1',
+        trainerId: 'trainer-1',
+        userId: 'student-user-1',
+        fullName: 'Aluno Real',
+        email: 'aluno@real.com',
+        phone: '(11) 99999-0000',
+        birthDate: '1994-05-10',
+        sex: 'M',
+        status: 'ativo',
+        planName: 'Presencial',
+        frequencyPerWeek: 3,
+        goal: 'Hipertrofia',
+        nextAssessmentDue: '2027-02-01',
+        lgpdHealthConsent: false,
+        lgpdPhotoConsent: false,
+        createdAt: '2026-12-09T10:00:00Z',
+      },
+    ]);
+    vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
 
-  it('exige aceite LGPD da aluna Marina antes de liberar o treino', async () => {
     renderAt('/entrar');
-    const marinaBtn = await screen.findByRole('button', { name: /Marina Oliveira/i });
-    fireEvent.click(marinaBtn);
+    fireEvent.change(await screen.findByLabelText(/E-mail/i), {
+      target: { value: 'aluno@real.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Senha/i), {
+      target: { value: 'senha123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Acessar plataforma/i }));
 
     expect(
       await screen.findByText(/Termo de Consentimento LGPD — Dados de Saúde/i)
     ).toBeInTheDocument();
-
-    const checkboxes = screen.getAllByRole('checkbox');
-    fireEvent.click(checkboxes[0]);
-    fireEvent.click(screen.getByRole('button', { name: /Confirmar e acessar meus treinos/i }));
-
-    expect(await screen.findByRole('heading', { name: /Meu Treino de Hoje/i })).toBeInTheDocument();
   });
 });

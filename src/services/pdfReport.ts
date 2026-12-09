@@ -248,7 +248,7 @@ export function buildAssessmentPdfDocument(params: {
   doc.setFontSize(7.5);
   doc.setTextColor(100, 108, 117);
   doc.text(
-    `FOC Forma — Documento confidencial protegido pela LGPD (Lei 13.709/2018).${student.isDemo ? ' [REGISTRO DE DEMONSTRAÇÃO]' : ''}`,
+    'FOC Forma — Documento confidencial protegido pela LGPD (Lei 13.709/2018).',
     16,
     284
   );

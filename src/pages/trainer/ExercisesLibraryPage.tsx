@@ -232,7 +232,7 @@ export function ExercisesLibraryPage() {
           <Field
             label="Arquivo de animação (GIF, MP4 ou WebM — opcional)"
             htmlFor="ex-file"
-            helper="No Supabase, salvo no bucket exercise-media; no modo demo, salvo localmente no navegador."
+            helper="Salvo de forma segura no armazenamento de mídia de exercícios (exercise-media)."
           >
             <label
               htmlFor="ex-file"
