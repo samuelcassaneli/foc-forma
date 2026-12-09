@@ -407,3 +407,17 @@ create policy "evolution_photos_trainer_upload" on storage.objects
     bucket_id = 'evolution-photos'
     and public.is_trainer_of_student(((storage.foldername(name))[1])::uuid)
   );
+
+-- ============================================================================
+-- PRIVILÉGIOS (RLS sozinho não basta: anon/authenticated precisam do GRANT)
+-- ============================================================================
+grant select, insert, update, delete on public.profiles to anon, authenticated;
+grant select, insert, update, delete on public.students to anon, authenticated;
+grant select, insert, update, delete on public.exercises to anon, authenticated;
+grant select, insert, update, delete on public.workout_plans to anon, authenticated;
+grant select, insert, update, delete on public.workout_days to anon, authenticated;
+grant select, insert, update, delete on public.workout_exercises to anon, authenticated;
+grant select, insert, update, delete on public.workout_checkins to anon, authenticated;
+grant select, insert, update, delete on public.assessments to anon, authenticated;
+grant select, insert, update, delete on public.assessment_photos to anon, authenticated;
+grant select, insert, update, delete on public.lgpd_consents to anon, authenticated;
