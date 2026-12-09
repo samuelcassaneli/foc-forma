@@ -36,3 +36,4 @@ android/captures
 *.keystore
 *.jks
 
+supabase/.temp/
