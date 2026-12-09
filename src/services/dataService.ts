@@ -378,26 +378,19 @@ export const dataService = {
         'Muitas tentativas de cadastro deste local. Aguarde alguns minutos e tente novamente.'
       );
     }
+    // O Auth devolve mensagem genérica quando um trigger do banco recusa o cadastro (ex.: CPF já
+    // usado). Mantemos genérica para não confirmar a terceiros que um CPF tem conta.
+    if (lower.includes('database error saving new user')) {
+      return new Error(
+        'Não foi possível criar a conta com estes dados. Se você já tem conta no FOC Forma, entre ou use "Esqueci minha senha".'
+      );
+    }
     if (lower.includes('already registered')) {
       return new Error(
         'Este e-mail já possui conta. Entre com sua senha ou use "Esqueci minha senha" para recuperar o acesso.'
       );
     }
     return new Error(msg || fallback);
-  },
-
-  /** Checa (sem expor dados de terceiros) se o CPF é válido e ainda não foi usado. */
-  async checkCpfAvailable(cpf: string): Promise<{ valid: boolean; available: boolean }> {
-    const clean = cleanCpf(cpf);
-    if (!isValidCpf(clean)) return { valid: false, available: false };
-    const supabase = requireSupabaseClient();
-    const { data, error } = await supabase.rpc('check_cpf_available', { p_cpf: clean });
-    if (error) {
-      // Falha segura: a trava definitiva é o trigger/UNIQUE no banco no momento do cadastro.
-      return { valid: true, available: true };
-    }
-    const row = Array.isArray(data) ? data[0] : data;
-    return { valid: Boolean(row?.valid ?? true), available: Boolean(row?.available ?? true) };
   },
 
   /**
@@ -425,13 +418,6 @@ export const dataService = {
       throw new Error('Conclua a verificação anti-robô antes de criar a conta.');
     }
 
-    const availability = await this.checkCpfAvailable(cpf);
-    if (!availability.available) {
-      throw this.mapSignupError(
-        'CPF_DUPLICADO',
-        'Este CPF já possui uma conta.'
-      );
-    }
 
     const cleanEmail = input.email.trim().toLowerCase();
     const supabase = requireSupabaseClient();
@@ -507,10 +493,6 @@ export const dataService = {
     }
     if (isTurnstileEnabled() && !input.captchaToken) {
       throw new Error('Conclua a verificação anti-robô antes de criar o acesso.');
-    }
-    const availability = await this.checkCpfAvailable(cpf);
-    if (!availability.available) {
-      throw this.mapSignupError('CPF_DUPLICADO', 'Este CPF já possui uma conta.');
     }
 
     const cleanEmail = invite.studentEmail.trim().toLowerCase();
@@ -2616,8 +2598,9 @@ export const dataService = {
       .maybeSingle();
 
     if (sub && (sub.status === 'ativo' || sub.status === 'cortesia')) {
+      // 'ativo' só vale com período pago vigente; prazo nulo é exclusivo da cortesia
       const periodEnd = sub.current_period_end ? new Date(sub.current_period_end).getTime() : null;
-      const valid = periodEnd === null || periodEnd > Date.now();
+      const valid = sub.status === 'cortesia' || (periodEnd !== null && periodEnd > Date.now());
       return {
         isExempt: sub.status === 'cortesia',
         hasAccess: valid,

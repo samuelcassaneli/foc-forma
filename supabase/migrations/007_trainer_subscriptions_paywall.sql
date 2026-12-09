@@ -208,7 +208,44 @@ begin
 end;
 $$;
 
-grant execute on function public.check_cpf_available(text) to anon, authenticated;
+-- Sem acesso para clientes: liberar a RPC a anon/authenticated permitiria descobrir se um CPF
+-- tem conta (enumeração de dado sensível). A unicidade é garantida no cadastro pelo
+-- guard_student_signup + UNIQUE de profile_sensitive.
+revoke execute on function public.check_cpf_available(text) from public, anon, authenticated;
+
+-- Todo perfil de ALUNO criado/alterado pelo cliente precisa ter CPF registrado em
+-- profile_sensitive. Fecha o atalho de cadastrar sem role nos metadados do Auth e depois
+-- inserir/alterar o próprio profile como 'aluno' sem CPF. O provisionamento via trigger do
+-- Auth (auth.uid() nulo) e o admin continuam passando; perfis antigos não são tocados.
+create or replace function public.guard_student_profile_requires_cpf()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.role <> 'aluno' then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and old.role = 'aluno' then
+    return new;
+  end if;
+  if auth.uid() is null or public.is_admin() then
+    return new;
+  end if;
+  if not exists (select 1 from public.profile_sensitive ps where ps.user_id = new.id) then
+    raise exception 'CPF_OBRIGATORIO: conta de aluno exige CPF validado no cadastro.'
+      using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_guard_student_profile_requires_cpf on public.profiles;
+create trigger trg_guard_student_profile_requires_cpf
+  before insert or update of role on public.profiles
+  for each row
+  execute function public.guard_student_profile_requires_cpf();
 
 -- ----------------------------------------------------------------------------
 -- 2. ASSINATURAS DO PERSONAL (Mercado Pago R$ 39,90 + Trial 7d + Dunning 7d + PCI-safe)
@@ -409,7 +446,8 @@ as $$
       from public.trainer_subscriptions ts
       where ts.trainer_id = auth.uid()
         and (
-          (ts.status in ('ativo', 'cortesia') and (ts.current_period_end is null or ts.current_period_end > now()))
+          ts.status = 'cortesia'
+          or (ts.status = 'ativo' and ts.current_period_end is not null and ts.current_period_end > now())
           or (ts.status = 'trial' and ts.trial_ends_at is not null and ts.trial_ends_at > now())
           or (ts.status = 'em_carencia' and ts.grace_period_ends_at is not null and ts.grace_period_ends_at > now())
         )
@@ -503,7 +541,8 @@ begin
   end if;
 
   v_has_access := (
-    (v_sub.status in ('ativo', 'cortesia') and (v_sub.current_period_end is null or v_sub.current_period_end > now()))
+    v_sub.status = 'cortesia'
+    or (v_sub.status = 'ativo' and v_sub.current_period_end is not null and v_sub.current_period_end > now())
     or (v_sub.status = 'trial' and v_sub.trial_ends_at is not null and v_sub.trial_ends_at > now())
     or (v_sub.status = 'em_carencia' and v_sub.grace_period_ends_at is not null and v_sub.grace_period_ends_at > now())
   );
