@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AppRoutes } from './App';
 import { dataService } from './services/dataService';
+import { BASE_EXERCISES_CATALOG } from './data/exercisesCatalog';
 
 function renderAt(path: string) {
   return render(
@@ -46,6 +47,7 @@ describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
     vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
     vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
     vi.spyOn(dataService, 'listAssessments').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
 
     renderAt('/entrar');
     fireEvent.change(await screen.findByLabelText(/E-mail/i), {
@@ -143,5 +145,37 @@ describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ativar minha conta de aluno/i }));
 
     expect(await screen.findByText(/E-mail de confirmação enviado/i)).toBeInTheDocument();
+  });
+
+  it('exibe perfil público do personal em /p/:slug sem exigir login e sem exibir preços', async () => {
+    vi.spyOn(dataService, 'getPublicTrainerProfile').mockResolvedValue({
+      id: 'trainer-1',
+      fullName: 'Samuel Personal',
+      cref: '012345-G/SP',
+      phone: '11999990000',
+      publicSlug: 'samuel-personal',
+      bio: 'Especialista em hipertrofia e acompanhamento presencial e online.',
+      specialties: ['Hipertrofia', 'Emagrecimento'],
+      city: 'São Paulo, SP',
+      instagram: '@samuelpersonal',
+    });
+
+    renderAt('/p/samuel-personal');
+
+    expect(await screen.findByRole('heading', { name: /Samuel Personal/i })).toBeInTheDocument();
+    expect(screen.getByText(/CREF 012345-G\/SP/i)).toBeInTheDocument();
+    expect(screen.getByText('Hipertrofia')).toBeInTheDocument();
+    expect(screen.getByText('Emagrecimento')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Falar no WhatsApp/i })).toHaveAttribute(
+      'href',
+      expect.stringContaining('wa.me/5511999990000')
+    );
+    expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
+  });
+
+  it('disponibiliza catálogo expandido com pelo menos 40 exercícios em português', () => {
+    expect(BASE_EXERCISES_CATALOG.length).toBeGreaterThanOrEqual(40);
+    const ids = new Set(BASE_EXERCISES_CATALOG.map((item) => item.id));
+    expect(ids.size).toBe(BASE_EXERCISES_CATALOG.length);
   });
 });

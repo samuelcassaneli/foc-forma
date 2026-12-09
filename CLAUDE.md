@@ -15,6 +15,24 @@ avaliações; o aluno entra com o próprio login, vê os treinos com animação 
 como executar cada exercício corretamente, acompanha a própria evolução e
 recebe a avaliação física com relatório.
 
+## Modelo de Negócio e Direção de Produto (DECIDIDO — Samuel, 09/dez/2026)
+- **Cobrança:** cobrar do **PERSONAL** (B2B), com **ALUNO ILIMITADO**.
+- **Posicionamento de preço:** mais barato que os R$ 49,90/mês do PersonalFit (preço exato a definir e manter; nunca exibir preço na interface pública — regra FOC Smart).
+- **UX/UI:** padrão **FOC Smart** (`#f7f8f7` / `#16181C` / `#35C8D8`, Inter + Space Grotesk, zero emojis, zero neon) com **animação fluida**.
+- **Fase posterior (NÃO construir agora — fazer após concluir as features atuais do produto):**
+  1. Landing page de venda focada em personais.
+  2. Configuração de pagamento/assinatura do próprio personal.
+  3. Hard paywall apresentando claramente os benefícios do FOC Forma.
+  4. Fluxo de migração fácil para personais que usavam outro aplicativo (**sem mencionar o PersonalFit pelo nome** na interface pública/comercial).
+
+## Status Atual do Produto (09/dez/2026)
+- **PWA em produção:** `https://focforma.focsmart.com.br` (Cloudflare Pages, 100% instalável no Chrome/Brave/Android/iOS, ícones PNG 192/512/maskable, Service Worker Workbox ativo, offline-first).
+- **Backend live:** Supabase `sfeqenjhqnktidqnacvg` (`https://sfeqenjhqnktidqnacvg.supabase.co`), sem modo demo na interface, login real para Personal e Aluno, 14 animações HD WebP 360×360 precacheadas.
+- **Prioridade Alta (PersonalFit+): CONCLUÍDA** (commit `ec6b177` — check-in detalhado + Realtime, histórico de cargas com ajuste em 1 clique, gamificação com 8 medalhas e sequência, card compartilhável estilo Strava 1080×1920, gestão de pagamentos do personal + Pix do aluno).
+- **Prioridade Média (PersonalFit+): CONCLUÍDA** (modelos de treino reutilizáveis com aplicação em lote, biblioteca expandida com 44 exercícios pt-BR + vídeos próprios do personal, dashboard de negócio com KPIs de retenção/treinos/receita, comunidade privada da turma + grupos de desafios, treino em casa / lives, perfil público `/p/:slug` para captação sem preços públicos).
+- **Próximas etapas (na fila):** Prioridade Baixa (item 12: playlist/música durante o treino; item 13: cursos para personais se virar plataforma multi-personal) e **Fase Posterior** (landing page de venda, configuração de assinatura do personal, hard paywall com benefícios e migração fácil de outros apps).
+- **Migrações SQL pendentes de rodar no SQL Editor do Supabase:** `002_student_self_link.sql`, `003_priority_high_features.sql` e `004_priority_medium_features.sql`.
+
 ## Funcionalidades
 1. **Login do personal** — cadastro e login do personal trainer; painel com
    todos os alunos, próximos treinos e avaliações a vencer.
@@ -227,5 +245,15 @@ skill não existir nesse diretório, registrar aqui qual faltou.
   - **3) Check-in rico e evolução acumulada por dia:** volume total em kg, séries, duração e destaques de evolução por dia visíveis ao personal e ao aluno.
   - **4) Gamificação (Medalhas e Sequência):** motor puro em `src/domain/gamification.ts` (8 medalhas em SVG FOC Smart + cálculo de sequência atual/melhor sequência/volume acumulado) exibido no `GamificationBadgesPanel` na tela de Evolução e resumo de sequência no treino do aluno.
   - **5) Gestão de Pagamentos (Personal + Aluno dentro do app):** tabela `public.student_payments` com RLS estrito em `003_priority_high_features.sql` (nunca exposta em telas públicas); nova tela `src/pages/PaymentsPage.tsx` em `/personal/pagamentos` (recebido, a vencer, inadimplentes, lançamento de mensalidade com chave Pix / link de checkout e confirmação de pagamento) e `/aluno/pagamentos` (Pix Copia e Cola, link de pagamento e botão "Já paguei").
+- **09/dez/2026 — Leva PersonalFit+ — Prioridade Média (Itens 6 a 11):**
+  - **Migração SQL:** `supabase/migrations/004_priority_medium_features.sql` (`workout_templates`, `community_posts`, `community_challenges`, `challenge_participants`, `home_sessions`, função `current_trainer_scope()`, colunas públicas em `profiles` e RPC pública `get_public_trainer_profile(p_slug)` sem expor e-mail ou preços). Todas as telas tratam graciosamente a ausência temporária da migração sem erros de runtime.
+  - **6) Feed social e grupos de desafios entre alunos:** `src/pages/CommunityPage.tsx` (`/personal/comunidade` e `/aluno/comunidade`), isolado por turma do personal via RLS, com desafios (meta por treinos ou volume kg), adesão em 1 clique, publicações e aplausos.
+  - **7) Modelos de treino reutilizáveis:** seção *Modelos de Treino Reutilizáveis* em `src/pages/trainer/WorkoutsBuilderPage.tsx` — salvar ficha atual como modelo, carregar no aluno ativo ou **prescrever em lote para vários alunos** em minutos.
+  - **8) Biblioteca ampliada de exercícios + vídeos próprios:** `src/data/exercisesCatalog.ts` expandido de 14 para **44 exercícios em pt-BR** (peito, costas, pernas, glúteos, ombros, bíceps, tríceps, abdômen e funcional/em casa) + botão **Importar catálogo (44)** em `ExercisesLibraryPage.tsx` (`syncBaseExercisesCatalog`) somado ao upload de vídeos próprios MP4/WebM/GIF por exercício.
+  - **9) Treino em casa e lives:** `src/pages/HomeWorkoutsPage.tsx` (`/personal/em-casa` e `/aluno/em-casa`) com aulas gravadas (embed automático do YouTube), agendamento de lives (Google Meet / Zoom / YouTube Live) e filtros por tipo.
+  - **10) Dashboard de negócio do personal:** `src/pages/trainer/TrainerDashboardPage.tsx` ampliado com 5 KPIs de gestão (Alunos ativos + taxa de retenção %, Treinos concluídos no mês, Receita recebida no mês + inadimplentes, Avaliações a vencer e Check-ins totais).
+  - **11) Perfil público do personal para captação:** `src/pages/trainer/PublicProfileSettingsPage.tsx` (`/personal/perfil-publico`) para o personal configurar slug, CREF, cidade, especialidades, bio, Instagram e WhatsApp + página pública `src/pages/PublicTrainerProfilePage.tsx` (`/p/:slug`) no padrão FOC Smart, **sem preços públicos** e com CTA direto para WhatsApp.
+  - **Navegação mobile aprimorada:** `src/components/AppShell.tsx` mantém a barra inferior com 5 itens principais e adiciona menu superior completo (touch target >= 44px) para alcançar todas as seções em telas pequenas.
+  - **Verificação:** `npm run lint` (0 erros), `npm test` (6 arquivos, 21/21 testes aprovados), `npm run build` (PWA + Workbox precache 34 entradas), `impeccable detect --json src` (`[]`, 0 alertas), zero menções a concorrentes em `src/`, e auditoria E2E em Chromium headless (390px e 1440px) em todas as rotas de personal, aluno e perfil público com `PAGE_ERRORS: []` e `OVERFLOWS: []`.
 
 - Projeto Supabase criado 09/dez pelo Samuel: ref sfeqenjhqnktidqnacvg, URL https://sfeqenjhqnktidqnacvg.supabase.co. .env.local com VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (anon via Secure Vault; service_role nunca no frontend). Migracao 001_initial_schema.sql pronta p/ rodar no SQL Editor.

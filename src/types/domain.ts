@@ -30,6 +30,12 @@ export interface UserProfile {
   phone?: string;
   cref?: string;
   studentRecordId?: string; // quando role === 'aluno', vincula ao registro em students
+  publicSlug?: string;
+  bio?: string;
+  specialties?: string[];
+  city?: string;
+  instagram?: string;
+  publicProfileEnabled?: boolean;
 }
 
 export interface Student {
@@ -153,6 +159,67 @@ export interface StudentPayment {
   checkoutUrl?: string;
   receiptNote?: string;
   createdAt: string;
+}
+
+export interface WorkoutTemplate {
+  id: string;
+  trainerId: string;
+  title: string;
+  objective: string;
+  category: string;
+  days: WorkoutDay[];
+  createdAt: string;
+}
+
+export interface CommunityPost {
+  id: string;
+  trainerId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: UserRole;
+  category: 'treino' | 'conquista' | 'aviso' | 'desafio';
+  content: string;
+  cheersCount: number;
+  createdAt: string;
+}
+
+export interface CommunityChallenge {
+  id: string;
+  trainerId: string;
+  title: string;
+  description: string;
+  metric: 'treinos' | 'volume_kg';
+  targetValue: number;
+  startsAt: string;
+  endsAt: string;
+  participantStudentIds: string[];
+  createdAt: string;
+}
+
+export interface HomeSession {
+  id: string;
+  trainerId: string;
+  title: string;
+  description: string;
+  sessionType: 'gravado' | 'live';
+  durationMinutes: number;
+  level: string;
+  equipment: string;
+  videoUrl?: string;
+  scheduledAt?: string;
+  createdAt: string;
+}
+
+export interface PublicTrainerProfile {
+  id: string;
+  fullName: string;
+  cref?: string;
+  bio?: string;
+  specialties: string[];
+  city?: string;
+  instagram?: string;
+  phone?: string;
+  publicSlug: string;
 }
 
 export interface Anamnesis {

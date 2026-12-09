@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  CreditCard,
   Dumbbell,
   Radio,
   ShieldAlert,
@@ -20,6 +21,7 @@ import type {
   Exercise,
   PhysicalAssessment,
   Student,
+  StudentPayment,
   WorkoutCheckin,
   WorkoutPlan,
 } from '../../types/domain';
@@ -33,6 +35,7 @@ export function TrainerDashboardPage() {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [checkins, setCheckins] = useState<WorkoutCheckin[]>([]);
   const [assessments, setAssessments] = useState<PhysicalAssessment[]>([]);
+  const [payments, setPayments] = useState<StudentPayment[]>([]);
   const [feedStudentFilter, setFeedStudentFilter] = useState<string>('todos');
   const [loading, setLoading] = useState(true);
 
@@ -46,14 +49,16 @@ export function TrainerDashboardPage() {
         dataService.listExercises(user),
         dataService.listCheckins(user),
         dataService.listAssessments(user),
+        dataService.listPayments(user).catch(() => [] as StudentPayment[]),
       ])
-        .then(([st, pl, ex, ch, as]) => {
+        .then(([st, pl, ex, ch, as, pay]) => {
           if (!active) return;
           setStudents(st);
           setPlans(pl);
           setExercises(ex);
           setCheckins(ch);
           setAssessments(as);
+          setPayments(pay);
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -81,6 +86,19 @@ export function TrainerDashboardPage() {
     .sort((a, b) => (a.days ?? 999) - (b.days ?? 999));
 
   const pendingLgpd = students.filter((s) => !s.lgpdHealthConsent);
+
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const monthPaidCents = payments
+    .filter((p) => p.status === 'pago' && p.referenceMonth === currentMonth)
+    .reduce((acc, p) => acc + p.amountCents, 0);
+  const overdueCount = payments.filter((p) => p.status === 'atrasado').length;
+  const monthWorkoutDays = new Set(
+    checkins
+      .filter((c) => c.completed && c.performedDate.startsWith(currentMonth))
+      .map((c) => `${c.studentId}::${c.performedDate}`)
+  ).size;
+  const retentionPercent =
+    students.length > 0 ? Math.round((activeStudents.length / students.length) * 100) : 0;
 
   const dailyFeed = useMemo(() => {
     const all = buildDailyCheckinFeed({ checkins, students, plans, exercises });
@@ -129,10 +147,10 @@ export function TrainerDashboardPage() {
         </div>
       </div>
 
-      {/* Faixa de indicadores operacionais */}
+      {/* Faixa de indicadores do negócio e operação */}
       <section
-        aria-label="Indicadores operacionais"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+        aria-label="Indicadores do negócio e operação"
+        className="grid grid-cols-2 gap-3 lg:grid-cols-5"
       >
         <div className="rounded-xl border border-[#dce1de] bg-white p-4">
           <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
@@ -143,36 +161,65 @@ export function TrainerDashboardPage() {
             {activeStudents.length}{' '}
             <span className="text-sm font-normal text-[#4a5058]">/ {students.length}</span>
           </p>
+          {students.length > 0 && (
+            <p className="mt-0.5 text-[11px] text-[#4a5058] tabular-nums">
+              {retentionPercent}% ativos
+            </p>
+          )}
         </div>
 
         <div className="rounded-xl border border-[#dce1de] bg-white p-4">
           <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
-            <span>Fichas ativas</span>
-            <Dumbbell className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+            <span>Treinos no mês</span>
+            <CheckCircle2 className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
           </div>
           <p className="mt-2 font-display text-2xl font-bold text-[#16181C] tabular-nums">
-            {plans.filter((p) => p.active).length}
+            {monthWorkoutDays}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#4a5058] tabular-nums">
+            {plans.filter((p) => p.active).length} ficha(s) ativa(s)
           </p>
         </div>
 
+        <Link
+          to="/personal/pagamentos"
+          className="rounded-xl border border-[#dce1de] bg-white p-4 transition-colors hover:border-[#0E7482]"
+        >
+          <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
+            <span>Receita no mês</span>
+            <CreditCard className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
+          </div>
+          <p className="mt-2 font-display text-xl font-bold text-[#157F4C] tabular-nums">
+            {(monthPaidCents / 100).toLocaleString('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+            })}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#4a5058] tabular-nums">
+            {overdueCount > 0 ? `${overdueCount} inadimplente(s)` : 'Sem inadimplência'}
+          </p>
+        </Link>
+
         <div className="rounded-xl border border-[#dce1de] bg-white p-4">
           <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
-            <span>Avaliações a vencer (14d)</span>
+            <span>Avaliações a vencer</span>
             <CalendarClock className="h-4 w-4 text-[#9A5B00]" aria-hidden="true" />
           </div>
           <p className="mt-2 font-display text-2xl font-bold text-[#16181C] tabular-nums">
             {dueAssessments.length}
           </p>
+          <p className="mt-0.5 text-[11px] text-[#4a5058]">Próximos 14 dias</p>
         </div>
 
-        <div className="rounded-xl border border-[#dce1de] bg-white p-4">
+        <div className="rounded-xl border border-[#dce1de] bg-white p-4 col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
-            <span>Check-ins registrados</span>
-            <CheckCircle2 className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
+            <span>Check-ins totais</span>
+            <Dumbbell className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
           </div>
           <p className="mt-2 font-display text-2xl font-bold text-[#16181C] tabular-nums">
             {checkins.filter((c) => c.completed).length}
           </p>
+          <p className="mt-0.5 text-[11px] text-[#4a5058]">Exercícios concluídos</p>
         </div>
       </section>
 

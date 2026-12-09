@@ -1,16 +1,21 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   ClipboardCheck,
   CreditCard,
   Dumbbell,
+  Globe,
   LayoutDashboard,
   Library,
   LogOut,
+  Menu,
+  MessageSquareHeart,
+  Radio,
   ShieldCheck,
   TrendingUp,
   Users,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BrandMark } from './ui';
@@ -29,26 +34,49 @@ const TRAINER_NAV: NavItem[] = [
   { to: '/personal/exercicios', label: 'Exercícios', shortLabel: 'Exercícios', icon: Library },
   { to: '/personal/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
   { to: '/personal/evolucao', label: 'Evolução', shortLabel: 'Evolução', icon: TrendingUp },
-  { to: '/personal/pagamentos', label: 'Pagamentos', shortLabel: 'Pagamentos', icon: CreditCard },
+  { to: '/personal/comunidade', label: 'Comunidade', shortLabel: 'Turma', icon: MessageSquareHeart },
+  { to: '/personal/em-casa', label: 'Treino em Casa', shortLabel: 'Em Casa', icon: Radio },
+  { to: '/personal/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
+  { to: '/personal/perfil-publico', label: 'Perfil Público', shortLabel: 'Perfil', icon: Globe },
+];
+
+const TRAINER_MOBILE_PRIMARY = [
+  '/personal',
+  '/personal/alunos',
+  '/personal/treinos',
+  '/personal/avaliacoes',
+  '/personal/pagamentos',
 ];
 
 const STUDENT_NAV: NavItem[] = [
   { to: '/aluno', label: 'Meu Treino', shortLabel: 'Treino', icon: Dumbbell },
   { to: '/aluno/evolucao', label: 'Evolução e Medalhas', shortLabel: 'Evolução', icon: TrendingUp },
+  { to: '/aluno/em-casa', label: 'Treino em Casa', shortLabel: 'Em Casa', icon: Radio },
+  { to: '/aluno/comunidade', label: 'Comunidade', shortLabel: 'Turma', icon: MessageSquareHeart },
   { to: '/aluno/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
   { to: '/aluno/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
   { to: '/aluno/privacidade', label: 'Privacidade LGPD', shortLabel: 'LGPD', icon: ShieldCheck },
 ];
 
+const STUDENT_MOBILE_PRIMARY = [
+  '/aluno',
+  '/aluno/evolucao',
+  '/aluno/em-casa',
+  '/aluno/comunidade',
+  '/aluno/pagamentos',
+];
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, isOnline, signOut } = useAuth();
   const navigate = useNavigate();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   if (!user) return null;
 
   const isTrainer = user.role === 'personal';
   const navItems = isTrainer ? TRAINER_NAV : STUDENT_NAV;
-  const mobileNavItems = isTrainer ? TRAINER_NAV.slice(0, 5) : STUDENT_NAV;
+  const primarySet = new Set(isTrainer ? TRAINER_MOBILE_PRIMARY : STUDENT_MOBILE_PRIMARY);
+  const mobileNavItems = navItems.filter((item) => primarySet.has(item.to)).slice(0, 5);
 
   const handleLogout = async () => {
     await signOut();
@@ -120,15 +148,62 @@ export function AppShell({ children }: { children: ReactNode }) {
             <BrandMark compact />
             <span className="font-display text-base font-bold text-[#16181C]">FOC Forma</span>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            aria-label="Sair da conta"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#4a5058] hover:bg-[#eef1f0]"
-          >
-            <LogOut className="h-4 w-4" strokeWidth={1.75} />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu completo'}
+              aria-expanded={mobileMenuOpen}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#4a5058] hover:bg-[#eef1f0]"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" strokeWidth={1.75} />
+              ) : (
+                <Menu className="h-5 w-5" strokeWidth={1.75} />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Sair da conta"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#4a5058] hover:bg-[#eef1f0]"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          </div>
         </header>
+
+        {/* Menu completo mobile (acesso a todas as seções) */}
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Menu completo"
+            className="border-b border-[#dce1de] bg-white px-4 py-3 shadow-sm md:hidden"
+          >
+            <div className="grid grid-cols-2 gap-1.5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/personal' || item.to === '/aluno'}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={({ isActive }) =>
+                      `flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                        isActive
+                          ? 'bg-[#e6f7f9] text-[#0E7482]'
+                          : 'text-[#16181C] hover:bg-[#f2f4f3]'
+                      }`
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </div>
+          </nav>
+        )}
 
         {/* Faixa de status offline (útil na academia com sinal ruim) */}
         {!isOnline && (

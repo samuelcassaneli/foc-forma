@@ -3,17 +3,23 @@ import { calculateAge, calculateBodyComposition } from '../domain/assessment';
 import { isSupabaseConfigured, requireSupabaseClient } from '../lib/supabase';
 import type {
   AssessmentPhoto,
+  CommunityChallenge,
+  CommunityPost,
   Exercise,
+  HomeSession,
   PaymentMethod,
   PaymentStatus,
   PhotoAngle,
   PhysicalAssessment,
+  PublicTrainerProfile,
   Student,
   StudentPayment,
   UserProfile,
   UserRole,
   WorkoutCheckin,
+  WorkoutDay,
   WorkoutPlan,
+  WorkoutTemplate,
 } from '../types/domain';
 
 /**
@@ -88,6 +94,12 @@ export const dataService = {
       phone: profile.phone ?? undefined,
       cref: profile.cref ?? undefined,
       studentRecordId,
+      publicSlug: profile.public_slug ?? undefined,
+      bio: profile.bio ?? undefined,
+      specialties: profile.specialties ?? undefined,
+      city: profile.city ?? undefined,
+      instagram: profile.instagram ?? undefined,
+      publicProfileEnabled: Boolean(profile.public_profile_enabled),
     };
   },
 
@@ -474,6 +486,10 @@ export const dataService = {
       ])
     );
 
+    const patternByName = new Map(
+      BASE_EXERCISES_CATALOG.map((e) => [e.namePt.toLowerCase(), e.animationPattern])
+    );
+
     return data.map((row) => ({
       id: row.id,
       trainerId: row.trainer_id,
@@ -490,8 +506,49 @@ export const dataService = {
       stepsPt: row.steps_pt ?? [],
       commonMistakesPt: row.common_mistakes_pt ?? [],
       animationPattern:
-        (row.exercisedb_id && patternByExDb.get(row.exercisedb_id)) || 'press',
+        (row.exercisedb_id && patternByExDb.get(row.exercisedb_id)) ||
+        patternByName.get(String(row.name_pt ?? '').toLowerCase()) ||
+        'press',
     }));
+  },
+
+  async syncBaseExercisesCatalog(actor: UserProfile): Promise<number> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode sincronizar o catálogo base.');
+    }
+    const supabase = requireSupabaseClient();
+    const { data: existing } = await supabase
+      .from('exercises')
+      .select('name_pt')
+      .eq('trainer_id', actor.id);
+
+    const existingNames = new Set(
+      (existing ?? []).map((r) => String(r.name_pt).trim().toLowerCase())
+    );
+    const missing = BASE_EXERCISES_CATALOG.filter(
+      (ex) => !existingNames.has(ex.namePt.trim().toLowerCase())
+    );
+    if (missing.length === 0) return 0;
+
+    const { error } = await supabase.from('exercises').insert(
+      missing.map((ex) => ({
+        trainer_id: actor.id,
+        exercisedb_id: ex.exercisedbId ?? null,
+        name_pt: ex.namePt,
+        name_en: ex.nameEn ?? null,
+        muscle_group: ex.muscleGroup,
+        secondary_muscles: ex.secondaryMuscles,
+        equipment: ex.equipment,
+        media_url: ex.mediaUrl ?? null,
+        media_type: ex.mediaType,
+        is_custom_upload: false,
+        attribution: ex.attribution ?? null,
+        steps_pt: ex.stepsPt,
+        common_mistakes_pt: ex.commonMistakesPt,
+      }))
+    );
+    if (error) throw new Error(error.message);
+    return missing.length;
   },
 
   async createCustomExercise(
@@ -1200,5 +1257,389 @@ export const dataService = {
       })
       .eq('id', paymentId);
     if (error) throw new Error(error.message);
+  },
+
+  // --------------------------------------------------------------------------
+  // MODELOS DE TREINO REUTILIZÁVEIS (Prioridade Média)
+  // --------------------------------------------------------------------------
+  async listWorkoutTemplates(actor: UserProfile): Promise<WorkoutTemplate[]> {
+    if (actor.role !== 'personal') return [];
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('workout_templates')
+      .select('*')
+      .eq('trainer_id', actor.id)
+      .order('created_at', { ascending: false });
+    if (error) {
+      if (/relation .*workout_templates.* does not exist/i.test(error.message)) {
+        return [];
+      }
+      throw new Error(error.message);
+    }
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      trainerId: row.trainer_id,
+      title: row.title,
+      objective: row.objective ?? '',
+      category: row.category ?? 'Geral',
+      days: (row.days_json ?? []) as WorkoutDay[],
+      createdAt: row.created_at,
+    }));
+  },
+
+  async saveWorkoutTemplate(
+    actor: UserProfile,
+    input: { title: string; objective: string; category: string; days: WorkoutDay[] }
+  ): Promise<WorkoutTemplate> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode salvar modelos de treino.');
+    }
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('workout_templates')
+      .insert({
+        trainer_id: actor.id,
+        title: input.title.trim(),
+        objective: input.objective.trim(),
+        category: input.category.trim() || 'Geral',
+        days_json: input.days,
+      })
+      .select()
+      .single();
+    if (error || !data) {
+      if (error && /relation .*workout_templates.* does not exist/i.test(error.message)) {
+        throw new Error(
+          'Execute supabase/migrations/004_priority_medium_features.sql no SQL Editor para habilitar modelos reutilizáveis.'
+        );
+      }
+      throw new Error(error?.message || 'Erro ao salvar modelo.');
+    }
+    return {
+      id: data.id,
+      trainerId: data.trainer_id,
+      title: data.title,
+      objective: data.objective ?? '',
+      category: data.category ?? 'Geral',
+      days: (data.days_json ?? []) as WorkoutDay[],
+      createdAt: data.created_at,
+    };
+  },
+
+  async deleteWorkoutTemplate(actor: UserProfile, templateId: string): Promise<void> {
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase
+      .from('workout_templates')
+      .delete()
+      .eq('id', templateId)
+      .eq('trainer_id', actor.id);
+    if (error) throw new Error(error.message);
+  },
+
+  // --------------------------------------------------------------------------
+  // COMUNIDADE: FEED SOCIAL PRIVADO E GRUPOS DE DESAFIOS (Prioridade Média)
+  // --------------------------------------------------------------------------
+  async listCommunityPosts(): Promise<CommunityPost[]> {
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('community_posts')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error) {
+      if (/relation .*community_posts.* does not exist/i.test(error.message)) {
+        throw new Error(
+          'Execute supabase/migrations/004_priority_medium_features.sql no SQL Editor para ativar Comunidade e Desafios.'
+        );
+      }
+      throw new Error(error.message);
+    }
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      trainerId: row.trainer_id,
+      authorId: row.author_id,
+      authorName: row.author_name,
+      authorRole: row.author_role as UserRole,
+      category: row.category,
+      content: row.content,
+      cheersCount: Number(row.cheers_count ?? 0),
+      createdAt: row.created_at,
+    }));
+  },
+
+  async createCommunityPost(
+    actor: UserProfile,
+    input: { category: CommunityPost['category']; content: string }
+  ): Promise<CommunityPost> {
+    const supabase = requireSupabaseClient();
+    let trainerId = actor.id;
+    if (actor.role === 'aluno') {
+      const students = await this.listStudents(actor);
+      if (!students[0]) {
+        throw new Error('Seu cadastro precisa estar vinculado a um personal para publicar na turma.');
+      }
+      trainerId = students[0].trainerId;
+    }
+    const { data, error } = await supabase
+      .from('community_posts')
+      .insert({
+        trainer_id: trainerId,
+        author_id: actor.id,
+        author_name: actor.fullName,
+        author_role: actor.role,
+        category: input.category,
+        content: input.content.trim(),
+      })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message || 'Erro ao publicar na comunidade.');
+    return {
+      id: data.id,
+      trainerId: data.trainer_id,
+      authorId: data.author_id,
+      authorName: data.author_name,
+      authorRole: data.author_role as UserRole,
+      category: data.category,
+      content: data.content,
+      cheersCount: Number(data.cheers_count ?? 0),
+      createdAt: data.created_at,
+    };
+  },
+
+  async cheerCommunityPost(postId: string, nextCount: number): Promise<void> {
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase
+      .from('community_posts')
+      .update({ cheers_count: nextCount })
+      .eq('id', postId);
+    if (error) throw new Error(error.message);
+  },
+
+  async listChallenges(): Promise<CommunityChallenge[]> {
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('community_challenges')
+      .select('*, challenge_participants (student_id)')
+      .order('ends_at', { ascending: false });
+    if (error) {
+      if (/relation .*community_challenges.* does not exist/i.test(error.message)) {
+        return [];
+      }
+      throw new Error(error.message);
+    }
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      trainerId: row.trainer_id,
+      title: row.title,
+      description: row.description,
+      metric: row.metric,
+      targetValue: Number(row.target_value),
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      participantStudentIds: ((row.challenge_participants ?? []) as Array<{ student_id: string }>).map(
+        (p) => p.student_id
+      ),
+      createdAt: row.created_at,
+    }));
+  },
+
+  async createChallenge(
+    actor: UserProfile,
+    input: Omit<CommunityChallenge, 'id' | 'trainerId' | 'participantStudentIds' | 'createdAt'>
+  ): Promise<CommunityChallenge> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode criar desafios.');
+    }
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('community_challenges')
+      .insert({
+        trainer_id: actor.id,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        metric: input.metric,
+        target_value: input.targetValue,
+        starts_at: input.startsAt,
+        ends_at: input.endsAt,
+      })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message || 'Erro ao criar desafio.');
+    return {
+      id: data.id,
+      trainerId: data.trainer_id,
+      title: data.title,
+      description: data.description,
+      metric: data.metric,
+      targetValue: Number(data.target_value),
+      startsAt: data.starts_at,
+      endsAt: data.ends_at,
+      participantStudentIds: [],
+      createdAt: data.created_at,
+    };
+  },
+
+  async joinChallenge(challengeId: string, studentId: string): Promise<void> {
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase
+      .from('challenge_participants')
+      .upsert({ challenge_id: challengeId, student_id: studentId }, { onConflict: 'challenge_id,student_id' });
+    if (error) throw new Error(error.message);
+  },
+
+  // --------------------------------------------------------------------------
+  // TREINO EM CASA / LIVES (Prioridade Média)
+  // --------------------------------------------------------------------------
+  async listHomeSessions(): Promise<HomeSession[]> {
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('home_sessions')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) {
+      if (/relation .*home_sessions.* does not exist/i.test(error.message)) {
+        throw new Error(
+          'Execute supabase/migrations/004_priority_medium_features.sql no SQL Editor para ativar Treino em Casa e Lives.'
+        );
+      }
+      throw new Error(error.message);
+    }
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      trainerId: row.trainer_id,
+      title: row.title,
+      description: row.description,
+      sessionType: row.session_type,
+      durationMinutes: Number(row.duration_minutes ?? 30),
+      level: row.level ?? 'Todos os níveis',
+      equipment: row.equipment ?? 'Peso corporal',
+      videoUrl: row.video_url ?? undefined,
+      scheduledAt: row.scheduled_at ?? undefined,
+      createdAt: row.created_at,
+    }));
+  },
+
+  async createHomeSession(
+    actor: UserProfile,
+    input: Omit<HomeSession, 'id' | 'trainerId' | 'createdAt'>
+  ): Promise<HomeSession> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode publicar sessões de treino em casa ou lives.');
+    }
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('home_sessions')
+      .insert({
+        trainer_id: actor.id,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        session_type: input.sessionType,
+        duration_minutes: input.durationMinutes,
+        level: input.level.trim(),
+        equipment: input.equipment.trim(),
+        video_url: input.videoUrl?.trim() || null,
+        scheduled_at: input.scheduledAt || null,
+      })
+      .select()
+      .single();
+    if (error || !data) throw new Error(error?.message || 'Erro ao publicar sessão.');
+    return {
+      id: data.id,
+      trainerId: data.trainer_id,
+      title: data.title,
+      description: data.description,
+      sessionType: data.session_type,
+      durationMinutes: Number(data.duration_minutes ?? 30),
+      level: data.level,
+      equipment: data.equipment,
+      videoUrl: data.video_url ?? undefined,
+      scheduledAt: data.scheduled_at ?? undefined,
+      createdAt: data.created_at,
+    };
+  },
+
+  async deleteHomeSession(actor: UserProfile, sessionId: string): Promise<void> {
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase
+      .from('home_sessions')
+      .delete()
+      .eq('id', sessionId)
+      .eq('trainer_id', actor.id);
+    if (error) throw new Error(error.message);
+  },
+
+  // --------------------------------------------------------------------------
+  // PERFIL PÚBLICO DO PERSONAL PARA CAPTAÇÃO (Prioridade Média — sem preços)
+  // --------------------------------------------------------------------------
+  async updatePublicTrainerProfile(
+    actor: UserProfile,
+    patch: {
+      fullName: string;
+      cref?: string;
+      phone?: string;
+      publicSlug: string;
+      bio: string;
+      specialties: string[];
+      city: string;
+      instagram: string;
+      publicProfileEnabled: boolean;
+    }
+  ): Promise<void> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode editar o perfil público.');
+    }
+    const cleanSlug = patch.publicSlug
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    if (!cleanSlug) {
+      throw new Error('Informe um identificador de link válido (ex.: samuel-personal).');
+    }
+
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        full_name: patch.fullName.trim(),
+        cref: patch.cref?.trim() || null,
+        phone: patch.phone?.trim() || null,
+        public_slug: cleanSlug,
+        bio: patch.bio.trim(),
+        specialties: patch.specialties,
+        city: patch.city.trim(),
+        instagram: patch.instagram.trim().replace(/^@/, ''),
+        public_profile_enabled: patch.publicProfileEnabled,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', actor.id);
+    if (error) {
+      if (/column .* does not exist/i.test(error.message)) {
+        throw new Error(
+          'Execute supabase/migrations/004_priority_medium_features.sql no SQL Editor para ativar o Perfil Público.'
+        );
+      }
+      throw new Error(error.message);
+    }
+  },
+
+  async getPublicTrainerProfile(slug: string): Promise<PublicTrainerProfile | null> {
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('get_public_trainer_profile', {
+      p_slug: slug.trim().toLowerCase(),
+    });
+    if (error) return null;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) return null;
+    return {
+      id: row.id,
+      fullName: row.full_name,
+      cref: row.cref ?? undefined,
+      bio: row.bio ?? undefined,
+      specialties: row.specialties ?? [],
+      city: row.city ?? undefined,
+      instagram: row.instagram ?? undefined,
+      phone: row.phone ?? undefined,
+      publicSlug: row.public_slug,
+    };
   },
 };

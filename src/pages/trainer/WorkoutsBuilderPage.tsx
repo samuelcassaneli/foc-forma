@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, History, Plus, Save, Trash2 } from 'lucide-react';
+import {
+  BookmarkPlus,
+  CheckCircle2,
+  CopyPlus,
+  History,
+  Layers,
+  Plus,
+  Save,
+  Trash2,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getExerciseLoadHistory } from '../../domain/checkinStats';
 import { useToast } from '../../components/ToastProvider';
@@ -13,6 +22,7 @@ import type {
   WorkoutDay,
   WorkoutExerciseItem,
   WorkoutPlan,
+  WorkoutTemplate,
 } from '../../types/domain';
 import { ExerciseMediaPlayer } from '../../components/ExerciseMediaPlayer';
 import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
@@ -28,6 +38,10 @@ export function WorkoutsBuilderPage() {
     searchParams.get('aluno') || ''
   );
   const [plan, setPlan] = useState<WorkoutPlan | null>(null);
+  const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [batchStudentIds, setBatchStudentIds] = useState<string[]>([]);
+  const [applyingTemplateId, setApplyingTemplateId] = useState<string | null>(null);
   const [studentCheckins, setStudentCheckins] = useState<WorkoutCheckin[]>([]);
   const [activeDayId, setActiveDayId] = useState<string>('');
   const [newExerciseId, setNewExerciseId] = useState<string>('');
@@ -37,10 +51,15 @@ export function WorkoutsBuilderPage() {
 
   useEffect(() => {
     if (!user) return;
-    Promise.all([dataService.listStudents(user), dataService.listExercises(user)])
-      .then(([st, ex]) => {
+    Promise.all([
+      dataService.listStudents(user),
+      dataService.listExercises(user),
+      dataService.listWorkoutTemplates(user).catch(() => []),
+    ])
+      .then(([st, ex, tpl]) => {
         setStudents(st);
         setExercises(ex);
+        setTemplates(tpl);
         if (ex.length > 0) setNewExerciseId(ex[0].id);
         const initialStudent =
           searchParams.get('aluno') && st.some((s) => s.id === searchParams.get('aluno'))
@@ -184,6 +203,90 @@ export function WorkoutsBuilderPage() {
     }
   };
 
+  const handleSaveAsTemplate = async () => {
+    if (!user || !plan) return;
+    try {
+      const created = await dataService.saveWorkoutTemplate(user, {
+        title: plan.title,
+        objective: plan.objective,
+        category: `${plan.days.length} divisões`,
+        days: plan.days,
+      });
+      setTemplates((prev) => [created, ...prev]);
+      toast.success(
+        'Modelo reutilizável salvo',
+        `"${created.title}" agora pode ser aplicado em segundos para outros alunos.`
+      );
+    } catch (err) {
+      toast.error(
+        'Erro ao salvar modelo',
+        err instanceof Error ? err.message : 'Tente novamente.'
+      );
+    }
+  };
+
+  const handleLoadTemplateIntoCurrent = (tpl: WorkoutTemplate) => {
+    if (!plan) return;
+    const clonedDays = structuredClone(tpl.days);
+    setPlan({
+      ...plan,
+      title: tpl.title,
+      objective: tpl.objective,
+      days: clonedDays,
+    });
+    setActiveDayId(clonedDays[0]?.id ?? '');
+    toast.info('Modelo carregado', 'Ajuste cargas se necessário e clique em "Salvar ficha do aluno".');
+  };
+
+  const handleBatchApplyTemplate = async (tpl: WorkoutTemplate) => {
+    if (!user || batchStudentIds.length === 0) {
+      toast.warning(
+        'Selecione os alunos',
+        'Marque pelo menos um aluno para prescrever este modelo em lote.'
+      );
+      return;
+    }
+    setApplyingTemplateId(tpl.id);
+    try {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      for (const stId of batchStudentIds) {
+        await dataService.saveWorkoutPlan(user, {
+          id: '',
+          trainerId: user.id,
+          studentId: stId,
+          title: tpl.title,
+          objective: tpl.objective,
+          active: true,
+          startsAt: todayIso,
+          days: structuredClone(tpl.days),
+        });
+      }
+      toast.success(
+        'Modelo prescrito em lote',
+        `"${tpl.title}" foi salvo como ficha ativa para ${batchStudentIds.length} aluno(s).`
+      );
+      setBatchStudentIds([]);
+    } catch (err) {
+      toast.error(
+        'Erro ao aplicar modelo',
+        err instanceof Error ? err.message : 'Tente novamente.'
+      );
+    } finally {
+      setApplyingTemplateId(null);
+    }
+  };
+
+  const handleDeleteTemplate = async (tplId: string) => {
+    if (!user) return;
+    try {
+      await dataService.deleteWorkoutTemplate(user, tplId);
+      setTemplates((prev) => prev.filter((t) => t.id !== tplId));
+      toast.info('Modelo removido');
+    } catch (err) {
+      toast.error('Erro ao remover modelo', err instanceof Error ? err.message : 'Tente novamente.');
+    }
+  };
+
   const previewExercise = previewExerciseId ? exerciseMap.get(previewExerciseId) : null;
 
   return (
@@ -194,16 +297,145 @@ export function WorkoutsBuilderPage() {
             Montador de Treinos
           </h1>
           <p className="mt-1 text-sm text-[#4a5058]">
-            Defina divisões, exercícios com animação, séries, repetições, carga, descanso e
-            observações técnicas por aluno.
+            Monte fichas por aluno, consulte a última carga executada e reutilize modelos prontos em
+            minutos.
           </p>
         </div>
 
-        <Button type="button" variant="primary" disabled={saving || !plan} onClick={handleSave}>
-          <Save className="h-4 w-4" aria-hidden="true" />
-          {saving ? 'Salvando ficha...' : 'Salvar ficha do aluno'}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setShowTemplates((prev) => !prev)}
+          >
+            <Layers className="h-4 w-4" aria-hidden="true" />
+            Modelos ({templates.length})
+          </Button>
+          {plan && (
+            <Button type="button" variant="secondary" onClick={handleSaveAsTemplate}>
+              <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
+              Salvar como modelo
+            </Button>
+          )}
+          <Button type="button" variant="primary" disabled={saving || !plan} onClick={handleSave}>
+            <Save className="h-4 w-4" aria-hidden="true" />
+            {saving ? 'Salvando ficha...' : 'Salvar ficha do aluno'}
+          </Button>
+        </div>
       </div>
+
+      {/* Painel de Modelos de Treino Reutilizáveis */}
+      {showTemplates && (
+        <section className="rounded-xl border border-[#b7e6ec] bg-white p-5 space-y-4">
+          <div>
+            <h2 className="font-display text-lg font-bold text-[#16181C]">
+              Modelos de Treino Reutilizáveis
+            </h2>
+            <p className="text-xs text-[#4a5058]">
+              Carregue um modelo no aluno atual ou marque vários alunos abaixo para prescrever em
+              lote.
+            </p>
+          </div>
+
+          {templates.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-[#c3cbc6] p-5 text-center text-xs text-[#4a5058]">
+              Nenhum modelo salvo ainda. Monte uma ficha abaixo e clique em &quot;Salvar como
+              modelo&quot; para reutilizá-la com outros alunos.
+            </p>
+          ) : (
+            <>
+              {students.length > 0 && (
+                <div className="rounded-lg bg-[#f7f8f7] p-3 border border-[#eef1f0] space-y-2">
+                  <p className="text-xs font-semibold text-[#16181C]">
+                    Aplicação rápida em lote (selecione os alunos):
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {students.map((st) => {
+                      const checked = batchStudentIds.includes(st.id);
+                      return (
+                        <label
+                          key={st.id}
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs ${
+                            checked
+                              ? 'border-[#0E7482] bg-[#e6f7f9] font-semibold text-[#0E7482]'
+                              : 'border-[#dce1de] bg-white text-[#4a5058]'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setBatchStudentIds((prev) =>
+                                checked ? prev.filter((id) => id !== st.id) : [...prev, st.id]
+                              )
+                            }
+                            className="h-3.5 w-3.5 accent-[#0E7482]"
+                          />
+                          {st.fullName}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {templates.map((tpl) => (
+                  <article
+                    key={tpl.id}
+                    className="rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-sm font-bold text-[#16181C]">
+                          {tpl.title}
+                        </h3>
+                        <p className="text-xs text-[#4a5058]">
+                          {tpl.objective || 'Sem objetivo'} · {tpl.days.length} divisão(ões)
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTemplate(tpl.id)}
+                        aria-label={`Excluir modelo ${tpl.title}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#B92B27] hover:bg-[#fdecec]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {plan && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => handleLoadTemplateIntoCurrent(tpl)}
+                          className="min-h-9 px-3 text-xs"
+                        >
+                          Carregar na ficha atual
+                        </Button>
+                      )}
+                      {students.length > 0 && (
+                        <Button
+                          type="button"
+                          variant="dark"
+                          disabled={applyingTemplateId === tpl.id}
+                          onClick={() => handleBatchApplyTemplate(tpl)}
+                          className="min-h-9 px-3 text-xs"
+                        >
+                          <CopyPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                          {applyingTemplateId === tpl.id
+                            ? 'Aplicando...'
+                            : `Aplicar em lote (${batchStudentIds.length})`}
+                        </Button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      )}
 
       {savedMsg && (
         <div

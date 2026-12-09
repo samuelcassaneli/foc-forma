@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  DownloadCloud,
   ListOrdered,
   Plus,
   Search,
@@ -9,6 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../components/ToastProvider';
+import { BASE_EXERCISES_CATALOG } from '../../data/exercisesCatalog';
 import { dataService } from '../../services/dataService';
 import type { Exercise, MuscleGroup } from '../../types/domain';
 import { ExerciseMediaPlayer } from '../../components/ExerciseMediaPlayer';
@@ -29,7 +32,9 @@ const MUSCLE_GROUPS: MuscleGroup[] = [
 
 export function ExercisesLibraryPage() {
   const { user } = useAuth();
+  const toast = useToast();
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [syncingCatalog, setSyncingCatalog] = useState(false);
   const [selectedId, setSelectedId] = useState<string>('');
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState<'Todos' | MuscleGroup>('Todos');
@@ -121,36 +126,78 @@ export function ExercisesLibraryPage() {
     }
   };
 
+  const handleSyncCatalog = async () => {
+    if (!user) return;
+    setSyncingCatalog(true);
+    try {
+      const added = await dataService.syncBaseExercisesCatalog(user);
+      await load();
+      if (added > 0) {
+        toast.success(
+          'Catálogo atualizado',
+          `${added} novos exercícios em pt-BR adicionados à sua biblioteca.`
+        );
+      } else {
+        toast.info(
+          'Biblioteca já completa',
+          `Todos os ${BASE_EXERCISES_CATALOG.length} exercícios base já estão na sua biblioteca.`
+        );
+      }
+    } catch (err) {
+      toast.error(
+        'Erro ao sincronizar catálogo',
+        err instanceof Error ? err.message : 'Tente novamente.'
+      );
+    } finally {
+      setSyncingCatalog(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
-            Biblioteca de Exercícios
+            Biblioteca de Exercícios ({exercises.length})
           </h1>
           <p className="mt-1 text-sm text-[#4a5058]">
-            Catálogo em português com animações de execução, passo a passo, erros comuns e upload
-            de vídeo/GIF próprio do personal.
+            Catálogo em português com animações HD, guia de cadência, erros comuns e upload de
+            vídeo/GIF próprio do personal.
           </p>
         </div>
 
-        <Button
-          type="button"
-          variant={showUpload ? 'secondary' : 'dark'}
-          onClick={() => setShowUpload((prev) => !prev)}
-        >
-          {showUpload ? (
-            <>
-              <X className="h-4 w-4" aria-hidden="true" />
-              Fechar
-            </>
-          ) : (
-            <>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Subir exercício próprio
-            </>
+        <div className="flex flex-wrap gap-2">
+          {exercises.length < BASE_EXERCISES_CATALOG.length && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={syncingCatalog}
+              onClick={handleSyncCatalog}
+            >
+              <DownloadCloud className="h-4 w-4" aria-hidden="true" />
+              {syncingCatalog
+                ? 'Importando...'
+                : `Importar catálogo (${BASE_EXERCISES_CATALOG.length})`}
+            </Button>
           )}
-        </Button>
+          <Button
+            type="button"
+            variant={showUpload ? 'secondary' : 'dark'}
+            onClick={() => setShowUpload((prev) => !prev)}
+          >
+            {showUpload ? (
+              <>
+                <X className="h-4 w-4" aria-hidden="true" />
+                Fechar
+              </>
+            ) : (
+              <>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Subir vídeo / exercício próprio
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
       {feedback && (

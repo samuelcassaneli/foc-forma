@@ -12,6 +12,10 @@ import { StudentPrivacyPage } from './pages/student/StudentPrivacyPage';
 import { AssessmentsPage } from './pages/AssessmentsPage';
 import { EvolutionPage } from './pages/EvolutionPage';
 import { PaymentsPage } from './pages/PaymentsPage';
+import { CommunityPage } from './pages/CommunityPage';
+import { HomeWorkoutsPage } from './pages/HomeWorkoutsPage';
+import { PublicProfileSettingsPage } from './pages/trainer/PublicProfileSettingsPage';
+import { PublicTrainerProfilePage } from './pages/PublicTrainerProfilePage';
 import type { UserRole } from './types/domain';
 import type { ReactNode } from 'react';
 
@@ -51,6 +55,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<RootRedirect />} />
       <Route path="/entrar" element={<AuthPage />} />
+      <Route path="/p/:slug" element={<PublicTrainerProfilePage />} />
 
       {/* Rotas exclusivas do Personal Trainer */}
       <Route
@@ -109,6 +114,30 @@ export function AppRoutes() {
           </RoleRoute>
         }
       />
+      <Route
+        path="/personal/comunidade"
+        element={
+          <RoleRoute allowedRole="personal">
+            <CommunityPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/personal/em-casa"
+        element={
+          <RoleRoute allowedRole="personal">
+            <HomeWorkoutsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/personal/perfil-publico"
+        element={
+          <RoleRoute allowedRole="personal">
+            <PublicProfileSettingsPage />
+          </RoleRoute>
+        }
+      />
 
       {/* Rotas exclusivas do Aluno */}
       <Route
@@ -140,6 +169,22 @@ export function AppRoutes() {
         element={
           <RoleRoute allowedRole="aluno">
             <PaymentsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/aluno/comunidade"
+        element={
+          <RoleRoute allowedRole="aluno">
+            <CommunityPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/aluno/em-casa"
+        element={
+          <RoleRoute allowedRole="aluno">
+            <HomeWorkoutsPage />
           </RoleRoute>
         }
       />
