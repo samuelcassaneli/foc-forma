@@ -7,13 +7,21 @@ import type {
   CommunityPost,
   Exercise,
   HomeSession,
+  InviteStatus,
+  LinkedTrainerSummary,
   PaymentMethod,
   PaymentStatus,
   PhotoAngle,
   PhysicalAssessment,
   PublicTrainerProfile,
+  ServiceMode,
+  Sex,
   Student,
+  StudentInviteInfo,
+  StudentOnboardingData,
   StudentPayment,
+  TrainerReview,
+  TrainingRequest,
   UserProfile,
   UserRole,
   WorkoutCheckin,
@@ -21,6 +29,77 @@ import type {
   WorkoutPlan,
   WorkoutTemplate,
 } from '../types/domain';
+
+function generateInviteToken(): string {
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function mapStudentRow(row: Record<string, any>): Student {
+  const inviteStatus: InviteStatus =
+    row.invite_status === 'ativo' || row.invite_status === 'pendente'
+      ? row.invite_status
+      : row.user_id
+        ? 'ativo'
+        : 'pendente';
+  return {
+    id: row.id,
+    trainerId: row.trainer_id,
+    userId: row.user_id ?? undefined,
+    fullName: row.full_name,
+    email: row.email,
+    phone: row.phone ?? '',
+    birthDate: row.birth_date,
+    sex: row.sex,
+    status: row.status,
+    planName: row.plan_name,
+    frequencyPerWeek: row.frequency_per_week,
+    goal: row.goal,
+    nextAssessmentDue: row.next_assessment_due ?? '',
+    notes: row.notes ?? undefined,
+    inviteToken: row.invite_token ?? undefined,
+    inviteStatus,
+    invitedAt: row.invited_at ?? row.created_at,
+    onboardingCompleted: Boolean(row.onboarding_completed),
+    onboardingCompletedAt: row.onboarding_completed_at ?? undefined,
+    onboardingData: (row.onboarding_data as StudentOnboardingData | null) ?? undefined,
+    lgpdHealthConsent: Boolean(row.lgpd_health_consent),
+    lgpdHealthConsentAt: row.lgpd_health_consent_at ?? undefined,
+    lgpdPhotoConsent: Boolean(row.lgpd_photo_consent),
+    lgpdPhotoConsentAt: row.lgpd_photo_consent_at ?? undefined,
+    createdAt: row.created_at,
+  };
+}
+
+function mapPublicTrainerRow(row: Record<string, any>): PublicTrainerProfile {
+  return {
+    id: row.id,
+    fullName: row.full_name,
+    cref: row.cref ?? undefined,
+    bio: row.bio ?? undefined,
+    specialties: row.specialties ?? [],
+    city: row.city ?? undefined,
+    instagram: row.instagram ?? undefined,
+    phone: row.phone ?? undefined,
+    publicSlug: row.public_slug,
+    serviceMode: (row.service_mode as ServiceMode) || 'hibrido',
+    monthlyPriceCents:
+      row.monthly_price_cents !== null && row.monthly_price_cents !== undefined
+        ? Number(row.monthly_price_cents)
+        : null,
+    discoverableInDirectory: Boolean(row.discoverable_in_directory),
+    avatarUrl: row.avatar_url ?? undefined,
+    plansSummary: row.plans_summary ?? undefined,
+    serviceLocation: row.service_location ?? undefined,
+    ratingAvg: Number(row.rating_avg ?? 0),
+    ratingCount: Number(row.rating_count ?? 0),
+  };
+}
 
 /**
  * Camada de dados exclusivamente integrada ao Supabase (Auth + Postgres + RLS + Storage).
@@ -100,6 +179,20 @@ export const dataService = {
       city: profile.city ?? undefined,
       instagram: profile.instagram ?? undefined,
       publicProfileEnabled: Boolean(profile.public_profile_enabled),
+      discoverableInDirectory: Boolean(profile.discoverable_in_directory),
+      serviceMode: (profile.service_mode as ServiceMode | null) ?? 'hibrido',
+      monthlyPriceCents:
+        profile.monthly_price_cents !== null && profile.monthly_price_cents !== undefined
+          ? Number(profile.monthly_price_cents)
+          : null,
+      avatarUrl: profile.avatar_url ?? undefined,
+      pixKey: profile.pix_key ?? undefined,
+      plansSummary: profile.plans_summary ?? undefined,
+      serviceLocation: profile.service_location ?? undefined,
+      trainerOnboardingCompleted:
+        Boolean(profile.trainer_onboarding_completed) ||
+        (typeof window !== 'undefined' &&
+          window.localStorage.getItem(`foc_trainer_onboarding_done_${profile.id}`) === '1'),
     };
   },
 
@@ -182,15 +275,55 @@ export const dataService = {
     };
   },
 
-  async signUpStudent(input: {
-    fullName: string;
-    email: string;
+  async getStudentInvite(token: string): Promise<StudentInviteInfo | null> {
+    const cleanToken = token.trim();
+    if (!cleanToken) return null;
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('get_student_invite', {
+      p_token: cleanToken,
+    });
+    if (error) {
+      if (/function .*get_student_invite.* does not exist/i.test(error.message)) {
+        throw new Error(
+          'Migração de convites pendente no Supabase. Execute supabase/migrations/005_invites_discovery_onboarding.sql no SQL Editor.'
+        );
+      }
+      return null;
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) return null;
+    return {
+      studentId: row.student_id,
+      studentName: row.student_name,
+      studentEmail: row.student_email,
+      goal: row.goal,
+      planName: row.plan_name,
+      inviteStatus: row.invite_status === 'ativo' ? 'ativo' : 'pendente',
+      trainerId: row.trainer_id,
+      trainerName: row.trainer_name,
+      trainerCref: row.trainer_cref ?? undefined,
+      trainerCity: row.trainer_city ?? undefined,
+      trainerSpecialties: row.trainer_specialties ?? [],
+    };
+  },
+
+  async acceptStudentInviteSignUp(input: {
+    inviteToken: string;
     password: string;
   }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
-    const cleanEmail = input.email.trim().toLowerCase();
+    const invite = await this.getStudentInvite(input.inviteToken);
+    if (!invite) {
+      throw new Error(
+        'Convite inválido ou expirado. Peça ao seu personal trainer um novo link de convite.'
+      );
+    }
+
+    const cleanEmail = invite.studentEmail.trim().toLowerCase();
     const supabase = requireSupabaseClient();
     const redirectUrl =
-      typeof window !== 'undefined' ? `${window.location.origin}/entrar` : undefined;
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/convite/${input.inviteToken}`
+        : undefined;
 
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
@@ -199,32 +332,56 @@ export const dataService = {
         emailRedirectTo: redirectUrl,
         data: {
           role: 'aluno',
-          full_name: input.fullName.trim(),
+          full_name: invite.studentName,
+          invite_token: input.inviteToken,
         },
       },
     });
     if (error || !data.user) {
+      if (error?.message?.toLowerCase().includes('already registered')) {
+        throw new Error(
+          'Este e-mail já possui conta. Faça login abaixo com sua senha para vincular o convite.'
+        );
+      }
       if (error?.message?.toLowerCase().includes('rate limit')) {
         throw new Error(
           'Limite temporário de envio de e-mails atingido. Aguarde alguns minutos e tente novamente.'
         );
       }
-      throw new Error(error?.message || 'Não foi possível ativar sua conta de aluno.');
+      throw new Error(error?.message || 'Não foi possível criar seu acesso pelo convite.');
     }
 
     if (!data.session) {
       return { user: null, emailConfirmationRequired: true };
     }
 
+    await supabase.rpc('accept_student_invite', { p_token: input.inviteToken });
     const profile = await this.getSessionUser();
     return { user: profile, emailConfirmationRequired: false };
   },
 
-  async sendStudentActivationEmail(email: string, fullName: string): Promise<void> {
+  async acceptStudentInviteExistingSession(inviteToken: string): Promise<string | null> {
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('accept_student_invite', {
+      p_token: inviteToken.trim(),
+    });
+    if (error) return null;
+    return typeof data === 'string' ? data : null;
+  },
+
+  async sendStudentActivationEmail(
+    email: string,
+    fullName: string,
+    inviteToken?: string
+  ): Promise<void> {
     const cleanEmail = email.trim().toLowerCase();
     const supabase = requireSupabaseClient();
     const redirectUrl =
-      typeof window !== 'undefined' ? `${window.location.origin}/aluno` : undefined;
+      typeof window !== 'undefined'
+        ? inviteToken
+          ? `${window.location.origin}/convite/${inviteToken}`
+          : `${window.location.origin}/aluno`
+        : undefined;
 
     const { error } = await supabase.auth.signInWithOtp({
       email: cleanEmail,
@@ -234,13 +391,14 @@ export const dataService = {
         data: {
           role: 'aluno',
           full_name: fullName.trim(),
+          invite_token: inviteToken ?? null,
         },
       },
     });
     if (error) {
       if (error.message.toLowerCase().includes('rate limit')) {
         throw new Error(
-          'Limite de envio de e-mails do Supabase Free atingido (2 e-mails/hora sem SMTP próprio). Use o botão "Copiar convite" para enviar o link direto pelo WhatsApp.'
+          'Limite de envio de e-mails do Supabase Free atingido (2 e-mails/hora sem SMTP próprio). Use o link ou QR Code do convite para enviar direto pelo WhatsApp.'
         );
       }
       throw new Error(error.message);
@@ -264,27 +422,7 @@ export const dataService = {
         ? await query.eq('trainer_id', actor.id)
         : await query.eq('user_id', actor.id);
     if (error) throw new Error(error.message);
-    return (data ?? []).map((row) => ({
-      id: row.id,
-      trainerId: row.trainer_id,
-      userId: row.user_id ?? undefined,
-      fullName: row.full_name,
-      email: row.email,
-      phone: row.phone ?? '',
-      birthDate: row.birth_date,
-      sex: row.sex,
-      status: row.status,
-      planName: row.plan_name,
-      frequencyPerWeek: row.frequency_per_week,
-      goal: row.goal,
-      nextAssessmentDue: row.next_assessment_due ?? '',
-      notes: row.notes ?? undefined,
-      lgpdHealthConsent: row.lgpd_health_consent,
-      lgpdHealthConsentAt: row.lgpd_health_consent_at ?? undefined,
-      lgpdPhotoConsent: row.lgpd_photo_consent,
-      lgpdPhotoConsentAt: row.lgpd_photo_consent_at ?? undefined,
-      createdAt: row.created_at,
-    }));
+    return (data ?? []).map((row) => mapStudentRow(row));
   },
 
   async getStudentById(actor: UserProfile, studentId: string): Promise<Student | null> {
@@ -309,43 +447,147 @@ export const dataService = {
     }
 
     const supabase = requireSupabaseClient();
-    const { data, error } = await supabase
+    const inviteToken = generateInviteToken();
+    const basePayload = {
+      trainer_id: actor.id,
+      full_name: input.fullName.trim(),
+      email: input.email.trim().toLowerCase(),
+      phone: input.phone.trim(),
+      birth_date: input.birthDate,
+      sex: input.sex,
+      status: input.status,
+      plan_name: input.planName.trim(),
+      frequency_per_week: input.frequencyPerWeek,
+      goal: input.goal.trim(),
+      next_assessment_due: input.nextAssessmentDue || null,
+      notes: input.notes?.trim() || null,
+      is_demo: false,
+    };
+
+    let { data, error } = await supabase
       .from('students')
       .insert({
-        trainer_id: actor.id,
-        full_name: input.fullName.trim(),
-        email: input.email.trim().toLowerCase(),
-        phone: input.phone.trim(),
-        birth_date: input.birthDate,
-        sex: input.sex,
-        status: input.status,
-        plan_name: input.planName.trim(),
-        frequency_per_week: input.frequencyPerWeek,
-        goal: input.goal.trim(),
-        next_assessment_due: input.nextAssessmentDue || null,
-        notes: input.notes?.trim() || null,
-        is_demo: false,
+        ...basePayload,
+        invite_token: inviteToken,
+        invite_status: 'pendente',
+        invited_at: new Date().toISOString(),
       })
       .select()
       .single();
+
+    if (error && /column .* does not exist/i.test(error.message)) {
+      const retry = await supabase.from('students').insert(basePayload).select().single();
+      data = retry.data;
+      error = retry.error;
+    }
+
     if (error || !data) throw new Error(error?.message || 'Erro ao salvar aluno.');
+    return mapStudentRow(data);
+  },
+
+  async removeStudent(actor: UserProfile, studentId: string): Promise<void> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode desvincular alunos.');
+    }
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase
+      .from('students')
+      .delete()
+      .eq('id', studentId)
+      .eq('trainer_id', actor.id);
+    if (error) throw new Error(error.message);
+  },
+
+  async completeStudentOnboarding(
+    actor: UserProfile,
+    studentId: string,
+    input: {
+      phone: string;
+      birthDate: string;
+      sex: Sex;
+      goal: string;
+      onboardingData: StudentOnboardingData;
+      healthConsent: boolean;
+      photoConsent: boolean;
+    }
+  ): Promise<Student> {
+    if (actor.role !== 'aluno') {
+      throw new Error('Apenas o aluno pode completar o próprio onboarding.');
+    }
+    if (!input.healthConsent) {
+      throw new Error('O consentimento LGPD para dados de saúde é obrigatório para iniciar.');
+    }
+    const supabase = requireSupabaseClient();
+    const now = new Date().toISOString();
+
+    const fullPayload = {
+      phone: input.phone.trim(),
+      birth_date: input.birthDate,
+      sex: input.sex,
+      goal: input.goal.trim(),
+      onboarding_completed: true,
+      onboarding_completed_at: now,
+      onboarding_data: input.onboardingData,
+      invite_status: 'ativo',
+      lgpd_health_consent: true,
+      lgpd_health_consent_at: now,
+      lgpd_photo_consent: input.photoConsent,
+      lgpd_photo_consent_at: input.photoConsent ? now : null,
+    };
+
+    let { data, error } = await supabase
+      .from('students')
+      .update(fullPayload)
+      .eq('id', studentId)
+      .eq('user_id', actor.id)
+      .select()
+      .single();
+
+    if (error && /column .* does not exist/i.test(error.message)) {
+      const retry = await supabase
+        .from('students')
+        .update({
+          phone: input.phone.trim(),
+          birth_date: input.birthDate,
+          sex: input.sex,
+          goal: input.goal.trim(),
+          lgpd_health_consent: true,
+          lgpd_health_consent_at: now,
+          lgpd_photo_consent: input.photoConsent,
+          lgpd_photo_consent_at: input.photoConsent ? now : null,
+        })
+        .eq('id', studentId)
+        .eq('user_id', actor.id)
+        .select()
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
+
+    if (error || !data) {
+      throw new Error(error?.message || 'Não foi possível concluir seu onboarding.');
+    }
+
+    await supabase.from('lgpd_consents').insert([
+      {
+        student_id: studentId,
+        consent_type: 'health_data',
+        granted: true,
+        policy_version: 'v1.0-lgpd',
+      },
+      {
+        student_id: studentId,
+        consent_type: 'evolution_photos',
+        granted: input.photoConsent,
+        policy_version: 'v1.0-lgpd',
+      },
+    ]);
+
     return {
-      id: data.id,
-      trainerId: data.trainer_id,
-      fullName: data.full_name,
-      email: data.email,
-      phone: data.phone ?? '',
-      birthDate: data.birth_date,
-      sex: data.sex,
-      status: data.status,
-      planName: data.plan_name,
-      frequencyPerWeek: data.frequency_per_week,
-      goal: data.goal,
-      nextAssessmentDue: data.next_assessment_due ?? '',
-      notes: data.notes ?? undefined,
-      lgpdHealthConsent: data.lgpd_health_consent,
-      lgpdPhotoConsent: data.lgpd_photo_consent,
-      createdAt: data.created_at,
+      ...mapStudentRow(data),
+      onboardingCompleted: true,
+      onboardingCompletedAt: now,
+      onboardingData: input.onboardingData,
     };
   },
 
@@ -1568,7 +1810,7 @@ export const dataService = {
   },
 
   // --------------------------------------------------------------------------
-  // PERFIL PÚBLICO DO PERSONAL PARA CAPTAÇÃO (Prioridade Média — sem preços)
+  // PERFIL PÚBLICO, DIRETÓRIO "ENCONTRE SEU PERSONAL", AVALIAÇÕES E SOLICITAÇÕES
   // --------------------------------------------------------------------------
   async updatePublicTrainerProfile(
     actor: UserProfile,
@@ -1582,6 +1824,9 @@ export const dataService = {
       city: string;
       instagram: string;
       publicProfileEnabled: boolean;
+      discoverableInDirectory: boolean;
+      serviceMode: ServiceMode;
+      monthlyPriceCents?: number | null;
     }
   ): Promise<void> {
     if (actor.role !== 'personal') {
@@ -1597,25 +1842,41 @@ export const dataService = {
     }
 
     const supabase = requireSupabaseClient();
-    const { error } = await supabase
+    const baseUpdate = {
+      full_name: patch.fullName.trim(),
+      cref: patch.cref?.trim() || null,
+      phone: patch.phone?.trim() || null,
+      public_slug: cleanSlug,
+      bio: patch.bio.trim(),
+      specialties: patch.specialties,
+      city: patch.city.trim(),
+      instagram: patch.instagram.trim().replace(/^@/, ''),
+      public_profile_enabled: patch.publicProfileEnabled,
+      updated_at: new Date().toISOString(),
+    };
+
+    let { error } = await supabase
       .from('profiles')
       .update({
-        full_name: patch.fullName.trim(),
-        cref: patch.cref?.trim() || null,
-        phone: patch.phone?.trim() || null,
-        public_slug: cleanSlug,
-        bio: patch.bio.trim(),
-        specialties: patch.specialties,
-        city: patch.city.trim(),
-        instagram: patch.instagram.trim().replace(/^@/, ''),
-        public_profile_enabled: patch.publicProfileEnabled,
-        updated_at: new Date().toISOString(),
+        ...baseUpdate,
+        discoverable_in_directory: patch.publicProfileEnabled && patch.discoverableInDirectory,
+        service_mode: patch.serviceMode,
+        monthly_price_cents:
+          patch.monthlyPriceCents !== undefined && patch.monthlyPriceCents !== null
+            ? Math.max(0, Math.round(patch.monthlyPriceCents))
+            : null,
       })
       .eq('id', actor.id);
+
+    if (error && /column .*discoverable_in_directory|service_mode|monthly_price_cents/i.test(error.message)) {
+      const retry = await supabase.from('profiles').update(baseUpdate).eq('id', actor.id);
+      error = retry.error;
+    }
+
     if (error) {
       if (/column .* does not exist/i.test(error.message)) {
         throw new Error(
-          'Execute supabase/migrations/004_priority_medium_features.sql no SQL Editor para ativar o Perfil Público.'
+          'Execute supabase/migrations/004_priority_medium_features.sql e 005_invites_discovery_onboarding.sql no SQL Editor.'
         );
       }
       throw new Error(error.message);
@@ -1630,16 +1891,302 @@ export const dataService = {
     if (error) return null;
     const row = Array.isArray(data) ? data[0] : data;
     if (!row) return null;
+    return mapPublicTrainerRow(row);
+  },
+
+  async listPublicTrainers(): Promise<PublicTrainerProfile[]> {
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('list_public_trainers');
+    if (error) {
+      if (/function .*list_public_trainers.* does not exist/i.test(error.message)) {
+        return [];
+      }
+      throw new Error(error.message);
+    }
+    return (Array.isArray(data) ? data : []).map((row) => mapPublicTrainerRow(row));
+  },
+
+  async listPublicTrainerReviews(trainerId: string): Promise<TrainerReview[]> {
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('list_public_trainer_reviews', {
+      p_trainer_id: trainerId,
+    });
+    if (error) return [];
+    return (Array.isArray(data) ? data : []).map((row) => ({
+      id: row.id,
+      studentName: row.student_name,
+      rating: Number(row.rating),
+      comment: row.comment ?? undefined,
+      createdAt: row.created_at,
+    }));
+  },
+
+  async submitTrainerReview(
+    actor: UserProfile,
+    input: { trainerId: string; studentId: string; rating: number; comment?: string }
+  ): Promise<void> {
+    if (actor.role !== 'aluno') {
+      throw new Error('Apenas alunos vinculados podem avaliar seu personal.');
+    }
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase.from('trainer_reviews').upsert(
+      {
+        trainer_id: input.trainerId,
+        student_id: input.studentId,
+        student_name: actor.fullName,
+        rating: Math.min(5, Math.max(1, Math.round(input.rating))),
+        comment: input.comment?.trim() || null,
+      },
+      { onConflict: 'trainer_id,student_id' }
+    );
+    if (error) throw new Error(error.message);
+  },
+
+  async submitTrainingRequest(input: {
+    trainerId: string;
+    requesterName: string;
+    requesterEmail: string;
+    requesterPhone: string;
+    goal: string;
+    availability?: string;
+    message?: string;
+  }): Promise<string> {
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('submit_training_request', {
+      p_trainer_id: input.trainerId,
+      p_requester_name: input.requesterName.trim(),
+      p_requester_email: input.requesterEmail.trim().toLowerCase(),
+      p_requester_phone: input.requesterPhone.trim(),
+      p_goal: input.goal.trim(),
+      p_availability: input.availability?.trim() || null,
+      p_message: input.message?.trim() || null,
+    });
+    if (error) {
+      if (/function .*submit_training_request.* does not exist/i.test(error.message)) {
+        throw new Error(
+          'Solicitações ainda não ativadas no banco. Execute supabase/migrations/005_invites_discovery_onboarding.sql no SQL Editor.'
+        );
+      }
+      throw new Error(error.message);
+    }
+    return String(data ?? '');
+  },
+
+  async listTrainingRequests(actor: UserProfile): Promise<TrainingRequest[]> {
+    if (actor.role !== 'personal') return [];
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('training_requests')
+      .select('*')
+      .eq('trainer_id', actor.id)
+      .order('created_at', { ascending: false });
+    if (error) {
+      if (
+        /relation .*training_requests.* does not exist/i.test(error.message) ||
+        /Could not find the table .*training_requests/i.test(error.message)
+      ) {
+        return [];
+      }
+      throw new Error(error.message);
+    }
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      trainerId: row.trainer_id,
+      requesterName: row.requester_name,
+      requesterEmail: row.requester_email,
+      requesterPhone: row.requester_phone,
+      goal: row.goal,
+      availability: row.availability ?? undefined,
+      message: row.message ?? undefined,
+      status: row.status,
+      studentId: row.student_id ?? undefined,
+      createdAt: row.created_at,
+      reviewedAt: row.reviewed_at ?? undefined,
+    }));
+  },
+
+  async approveTrainingRequest(
+    actor: UserProfile,
+    req: TrainingRequest
+  ): Promise<{ student: Student; emailSent: boolean; emailWarning?: string }> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode aprovar solicitações.');
+    }
+    const nextDue = new Date();
+    nextDue.setDate(nextDue.getDate() + 30);
+
+    const createdStudent = await this.createStudent(actor, {
+      fullName: req.requesterName,
+      email: req.requesterEmail,
+      phone: req.requesterPhone,
+      birthDate: '1995-01-01',
+      sex: 'F',
+      status: 'ativo',
+      planName: 'Acompanhamento Personalizado',
+      frequencyPerWeek: 3,
+      goal: req.goal,
+      nextAssessmentDue: nextDue.toISOString().slice(0, 10),
+      notes: [req.availability && `Disponibilidade: ${req.availability}`, req.message]
+        .filter(Boolean)
+        .join(' · '),
+    });
+
+    const supabase = requireSupabaseClient();
+    await supabase
+      .from('training_requests')
+      .update({
+        status: 'aprovada',
+        student_id: createdStudent.id,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq('id', req.id)
+      .eq('trainer_id', actor.id);
+
+    let emailSent = false;
+    let emailWarning: string | undefined;
+    try {
+      await this.sendStudentActivationEmail(
+        createdStudent.email,
+        createdStudent.fullName,
+        createdStudent.inviteToken
+      );
+      emailSent = true;
+    } catch (err) {
+      emailWarning = err instanceof Error ? err.message : undefined;
+    }
+
+    return { student: createdStudent, emailSent, emailWarning };
+  },
+
+  async rejectTrainingRequest(actor: UserProfile, requestId: string): Promise<void> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode recusar solicitações.');
+    }
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase
+      .from('training_requests')
+      .update({
+        status: 'recusada',
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq('id', requestId)
+      .eq('trainer_id', actor.id);
+    if (error) throw new Error(error.message);
+  },
+
+  async completeTrainerOnboarding(
+    actor: UserProfile,
+    input: {
+      fullName: string;
+      cref?: string;
+      phone?: string;
+      bio: string;
+      avatarFile?: File | null;
+      avatarUrl?: string;
+      specialties: string[];
+      monthlyPriceCents?: number | null;
+      plansSummary?: string;
+      pixKey?: string;
+      serviceMode: ServiceMode;
+      city: string;
+      serviceLocation?: string;
+      publicSlug: string;
+      publicProfileEnabled: boolean;
+      discoverableInDirectory: boolean;
+    }
+  ): Promise<void> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode concluir o onboarding profissional.');
+    }
+    const supabase = requireSupabaseClient();
+    let finalAvatarUrl = input.avatarUrl?.trim() || null;
+
+    if (input.avatarFile) {
+      const ext = input.avatarFile.name.split('.').pop() || 'jpg';
+      const path = `${actor.id}/avatar-${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from('exercise-media')
+        .upload(path, input.avatarFile, { upsert: true });
+      if (!upErr) {
+        const { data: pub } = supabase.storage.from('exercise-media').getPublicUrl(path);
+        finalAvatarUrl = pub.publicUrl;
+      }
+    }
+
+    const cleanSlug = input.publicSlug
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+
+    const corePayload = {
+      full_name: input.fullName.trim(),
+      cref: input.cref?.trim() || null,
+      phone: input.phone?.trim() || null,
+      updated_at: new Date().toISOString(),
+    };
+
+    const fullPayload = {
+      ...corePayload,
+      bio: input.bio.trim(),
+      specialties: input.specialties,
+      city: input.city.trim(),
+      public_slug: cleanSlug || null,
+      public_profile_enabled: input.publicProfileEnabled,
+      discoverable_in_directory: input.publicProfileEnabled && input.discoverableInDirectory,
+      service_mode: input.serviceMode,
+      monthly_price_cents:
+        input.monthlyPriceCents !== undefined && input.monthlyPriceCents !== null
+          ? Math.max(0, Math.round(input.monthlyPriceCents))
+          : null,
+      avatar_url: finalAvatarUrl,
+      pix_key: input.pixKey?.trim() || null,
+      plans_summary: input.plansSummary?.trim() || null,
+      service_location: input.serviceLocation?.trim() || null,
+      trainer_onboarding_completed: true,
+    };
+
+    let { error } = await supabase.from('profiles').update(fullPayload).eq('id', actor.id);
+    if (error && /column .* does not exist/i.test(error.message)) {
+      const retry = await supabase.from('profiles').update(corePayload).eq('id', actor.id);
+      error = retry.error;
+    }
+    if (error) throw new Error(error.message);
+
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(`foc_trainer_onboarding_done_${actor.id}`, '1');
+    }
+  },
+
+  async markTrainerOnboardingDone(actor: UserProfile): Promise<void> {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(`foc_trainer_onboarding_done_${actor.id}`, '1');
+    }
+    if (!isSupabaseConfigured) return;
+    const supabase = requireSupabaseClient();
+    await supabase
+      .from('profiles')
+      .update({ trainer_onboarding_completed: true, updated_at: new Date().toISOString() })
+      .eq('id', actor.id);
+  },
+
+  async getMyTrainerSummary(actor: UserProfile): Promise<LinkedTrainerSummary | null> {
+    if (actor.role !== 'aluno') return null;
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('get_my_trainer_summary');
+    if (error) return null;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) return null;
     return {
       id: row.id,
       fullName: row.full_name,
       cref: row.cref ?? undefined,
-      bio: row.bio ?? undefined,
-      specialties: row.specialties ?? [],
       city: row.city ?? undefined,
-      instagram: row.instagram ?? undefined,
-      phone: row.phone ?? undefined,
-      publicSlug: row.public_slug,
+      avatarUrl: row.avatar_url ?? undefined,
+      specialties: row.specialties ?? [],
+      serviceLocation: row.service_location ?? undefined,
     };
   },
 };

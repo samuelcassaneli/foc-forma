@@ -1,28 +1,111 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   CheckCircle2,
   ClipboardCheck,
   Dumbbell,
   MapPin,
   MessageCircle,
+  Send,
+  Star,
   TrendingUp,
+  UserPlus,
 } from 'lucide-react';
 import { dataService } from '../services/dataService';
-import type { PublicTrainerProfile } from '../types/domain';
-import { BrandMark, Button, StatusBadge } from '../components/ui';
+import type { PublicTrainerProfile, ServiceMode, TrainerReview } from '../types/domain';
+import {
+  BrandMark,
+  Button,
+  Field,
+  formatDatePtBr,
+  StatusBadge,
+  TextInput,
+} from '../components/ui';
+import { useToast } from '../components/ToastProvider';
+
+function formatPriceMonthly(cents?: number | null): string {
+  if (cents === null || cents === undefined || cents <= 0) return 'Sob consulta';
+  return `${(cents / 100).toLocaleString('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+    maximumFractionDigits: 0,
+  })}/mês`;
+}
+
+function formatServiceMode(mode: ServiceMode): string {
+  if (mode === 'online') return 'Atendimento Online';
+  if (mode === 'presencial') return 'Atendimento Presencial';
+  return 'Presencial e Online';
+}
 
 export function PublicTrainerProfilePage() {
   const { slug = '' } = useParams();
+  const toast = useToast();
   const [profile, setProfile] = useState<PublicTrainerProfile | null>(null);
+  const [reviews, setReviews] = useState<TrainerReview[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Formulário "Quero treinar com ele"
+  const [showRequestForm, setShowRequestForm] = useState(false);
+  const [reqName, setReqName] = useState('');
+  const [reqEmail, setReqEmail] = useState('');
+  const [reqPhone, setReqPhone] = useState('');
+  const [reqGoal, setReqGoal] = useState('');
+  const [reqAvailability, setReqAvailability] = useState('');
+  const [reqMessage, setReqMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [requestSent, setRequestSent] = useState(false);
+
   useEffect(() => {
+    let active = true;
     dataService
       .getPublicTrainerProfile(slug)
-      .then(setProfile)
-      .finally(() => setLoading(false));
+      .then(async (prof) => {
+        if (!active) return;
+        setProfile(prof);
+        if (prof) {
+          const rev = await dataService.listPublicTrainerReviews(prof.id);
+          if (active) setReviews(rev);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [slug]);
+
+  const handleSubmitRequest = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!profile) return;
+    setSubmitting(true);
+    try {
+      await dataService.submitTrainingRequest({
+        trainerId: profile.id,
+        requesterName: reqName,
+        requesterEmail: reqEmail,
+        requesterPhone: reqPhone,
+        goal: reqGoal,
+        availability: reqAvailability,
+        message: reqMessage,
+      });
+      setRequestSent(true);
+      setShowRequestForm(false);
+      toast.success(
+        'Solicitação enviada',
+        `${profile.fullName} recebeu seu pedido e enviará o convite assim que aprovar.`
+      );
+    } catch (err) {
+      toast.error(
+        'Não foi possível enviar solicitação',
+        err instanceof Error ? err.message : 'Tente novamente em instantes.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -42,9 +125,14 @@ export function PublicTrainerProfilePage() {
         <p className="mt-2 max-w-md text-sm text-[#4a5058]">
           Este link pode estar incorreto ou o personal ainda não ativou a página pública.
         </p>
-        <Link to="/entrar" className="mt-6">
-          <Button variant="dark">Acessar FOC Forma</Button>
-        </Link>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link to="/personais">
+            <Button variant="primary">Encontre seu personal</Button>
+          </Link>
+          <Link to="/entrar">
+            <Button variant="dark">Acessar FOC Forma</Button>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -61,17 +149,26 @@ export function PublicTrainerProfilePage() {
       <header className="bg-[#16181C] text-[#f7f8f7] border-b border-[#272b33]">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-8">
           <BrandMark />
-          <Link
-            to="/entrar"
-            className="text-xs font-semibold text-[#35C8D8] hover:underline"
-          >
-            Já sou aluno · Entrar
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              to="/personais"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#c9cfd8] hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Diretório
+            </Link>
+            <Link to="/entrar" className="text-xs font-semibold text-[#35C8D8] hover:underline">
+              Já sou aluno · Entrar
+            </Link>
+          </div>
         </div>
 
-        <div className="mx-auto max-w-4xl px-4 py-12 sm:px-8 sm:py-16">
+        <div className="mx-auto max-w-4xl px-4 py-10 sm:px-8 sm:py-14">
           <div className="flex flex-wrap items-center gap-2">
             {profile.cref && <StatusBadge tone="brand">CREF {profile.cref}</StatusBadge>}
+            <span className="rounded-md border border-[#2c313b] bg-[#20242b] px-2.5 py-0.5 text-xs font-medium text-[#d6dce5]">
+              {formatServiceMode(profile.serviceMode)}
+            </span>
             {profile.city && (
               <span className="inline-flex items-center gap-1 text-xs text-[#c9cfd8]">
                 <MapPin className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
@@ -80,12 +177,47 @@ export function PublicTrainerProfilePage() {
             )}
           </div>
 
-          <h1 className="mt-4 font-display text-3xl font-bold text-[#f7f8f7] sm:text-4xl">
-            {profile.fullName}
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#c9cfd8]">
-            {profile.bio}
-          </p>
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              {profile.avatarUrl && (
+                <img
+                  src={profile.avatarUrl}
+                  alt={profile.fullName}
+                  className="h-16 w-16 shrink-0 rounded-full border-2 border-[#35C8D8] object-cover"
+                />
+              )}
+              <div className="min-w-0">
+                <h1 className="font-display text-3xl font-bold text-[#f7f8f7] sm:text-4xl">
+                  {profile.fullName}
+                </h1>
+                {profile.serviceLocation && (
+                  <p className="mt-1 text-xs text-[#9ea6b2]">{profile.serviceLocation}</p>
+                )}
+              </div>
+            </div>
+            <div className="rounded-xl border border-[#2c313b] bg-[#20242b] px-4 py-2.5 text-right">
+              <p className="text-[11px] text-[#9ea6b2]">Acompanhamento</p>
+              <p className="font-display text-lg font-bold text-[#35C8D8] tabular-nums">
+                {formatPriceMonthly(profile.monthlyPriceCents)}
+              </p>
+              {profile.plansSummary && (
+                <p className="mt-0.5 max-w-[220px] text-[11px] text-[#c9cfd8]">
+                  {profile.plansSummary}
+                </p>
+              )}
+              {profile.ratingCount > 0 && (
+                <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[#f7f8f7] tabular-nums">
+                  <Star className="h-3.5 w-3.5 fill-[#35C8D8] text-[#35C8D8]" aria-hidden="true" />
+                  {profile.ratingAvg.toFixed(1)} ({profile.ratingCount}{' '}
+                  {profile.ratingCount === 1 ? 'avaliação' : 'avaliações'})
+                </p>
+              )}
+            </div>
+          </div>
+
+          {profile.bio && (
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#c9cfd8]">{profile.bio}</p>
+          )}
 
           {profile.specialties.length > 0 && (
             <div className="mt-6 flex flex-wrap gap-2">
@@ -101,15 +233,28 @@ export function PublicTrainerProfilePage() {
           )}
 
           <div className="mt-8 flex flex-wrap gap-3">
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                setShowRequestForm(true);
+                setRequestSent(false);
+              }}
+              className="min-h-12 px-6 text-sm"
+            >
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              Quero treinar com ele
+            </Button>
+
             {whatsappUrl && (
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#35C8D8] px-6 text-sm font-bold text-[#16181C] transition-colors hover:bg-[#29b4c4]"
+                className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#323844] bg-[#20242b] px-5 text-sm font-medium text-[#f7f8f7] hover:bg-[#282e38]"
               >
-                <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                Falar no WhatsApp e agendar avaliação
+                <MessageCircle className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+                Falar no WhatsApp
               </a>
             )}
             {profile.instagram && (
@@ -126,7 +271,115 @@ export function PublicTrainerProfilePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-12 sm:px-8 space-y-10">
+      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-8 space-y-10">
+        {requestSent && (
+          <section
+            role="status"
+            className="rounded-xl border border-[#bde4d0] bg-[#e7f5ee] p-5 text-[#157F4C] space-y-1.5"
+          >
+            <h2 className="font-display text-base font-bold flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+              Solicitação enviada para {profile.fullName}
+            </h2>
+            <p className="text-sm">
+              Assim que o personal aprovar sua solicitação, você receberá seu link exclusivo de
+              convite por e-mail ou WhatsApp para criar sua senha e iniciar o onboarding.
+            </p>
+          </section>
+        )}
+
+        {showRequestForm && (
+          <form
+            onSubmit={handleSubmitRequest}
+            className="rounded-xl border border-[#b7e6ec] bg-white p-6 space-y-5 shadow-xs"
+          >
+            <div>
+              <h2 className="font-display text-xl font-bold text-[#16181C]">
+                Solicitar acompanhamento com {profile.fullName}
+              </h2>
+              <p className="mt-1 text-xs text-[#4a5058]">
+                Preencha seus dados para o personal avaliar sua disponibilidade e enviar seu convite
+                oficial no FOC Forma.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Seu nome completo" htmlFor="req-name">
+                <TextInput
+                  id="req-name"
+                  required
+                  value={reqName}
+                  onChange={(e) => setReqName(e.target.value)}
+                  placeholder="Ex.: Mariana Souza"
+                />
+              </Field>
+              <Field label="Seu e-mail" htmlFor="req-email">
+                <TextInput
+                  id="req-email"
+                  type="email"
+                  required
+                  value={reqEmail}
+                  onChange={(e) => setReqEmail(e.target.value)}
+                  placeholder="mariana@exemplo.com"
+                />
+              </Field>
+              <Field label="WhatsApp / Telefone" htmlFor="req-phone">
+                <TextInput
+                  id="req-phone"
+                  required
+                  value={reqPhone}
+                  onChange={(e) => setReqPhone(e.target.value)}
+                  placeholder="(11) 99999-9999"
+                />
+              </Field>
+              <Field label="Objetivo principal" htmlFor="req-goal">
+                <TextInput
+                  id="req-goal"
+                  required
+                  value={reqGoal}
+                  onChange={(e) => setReqGoal(e.target.value)}
+                  placeholder="Hipertrofia, emagrecimento, condicionamento..."
+                />
+              </Field>
+            </div>
+
+            <Field label="Disponibilidade (dias, horários e presencial/online)" htmlFor="req-avail">
+              <TextInput
+                id="req-avail"
+                value={reqAvailability}
+                onChange={(e) => setReqAvailability(e.target.value)}
+                placeholder="Ex.: Seg, Qua e Sex às 19h · Academia perto de casa"
+              />
+            </Field>
+
+            <Field label="Mensagem adicional (opcional)" htmlFor="req-msg">
+              <textarea
+                id="req-msg"
+                rows={3}
+                value={reqMessage}
+                onChange={(e) => setReqMessage(e.target.value)}
+                placeholder="Conte brevemente sobre sua rotina ou experiência com treinos..."
+                className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2.5 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
+              />
+            </Field>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setShowRequestForm(false)}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" variant="primary" disabled={submitting}>
+                <Send className="h-4 w-4" aria-hidden="true" />
+                {submitting ? 'Enviando...' : 'Enviar solicitação'}
+              </Button>
+            </div>
+          </form>
+        )}
+
+        {/* Como funciona */}
         <section className="space-y-4">
           <h2 className="font-display text-2xl font-bold text-[#16181C]">
             Como funciona o acompanhamento no FOC Forma
@@ -165,30 +418,45 @@ export function PublicTrainerProfilePage() {
           </div>
         </section>
 
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#dce1de] bg-white p-6">
-          <div className="space-y-1">
-            <h2 className="font-display text-lg font-bold text-[#16181C]">
-              Quer começar seu acompanhamento?
+        {/* Avaliações de alunos */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-bold text-[#16181C]">
+              Avaliações de alunos
             </h2>
-            <p className="flex items-center gap-1.5 text-xs text-[#4a5058]">
-              <CheckCircle2 className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
-              Planos e horários personalizados combinados diretamente no atendimento.
-            </p>
+            {profile.ratingCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#9A5B00] tabular-nums">
+                <Star className="h-4 w-4 fill-current" aria-hidden="true" />
+                {profile.ratingAvg.toFixed(1)} de 5 ({profile.ratingCount})
+              </span>
+            )}
           </div>
-          {whatsappUrl ? (
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#16181C] px-5 text-sm font-semibold text-white hover:bg-[#262a31]"
-            >
-              <MessageCircle className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
-              Chamar no WhatsApp
-            </a>
+
+          {reviews.length === 0 ? (
+            <div className="rounded-xl border border-[#dce1de] bg-white p-6 text-sm text-[#4a5058]">
+              Ainda não há avaliações públicas registradas para este personal.
+            </div>
           ) : (
-            <Link to="/entrar">
-              <Button variant="dark">Acessar plataforma</Button>
-            </Link>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {reviews.map((rev) => (
+                <article
+                  key={rev.id}
+                  className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-[#16181C]">{rev.studentName}</p>
+                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#9A5B00] tabular-nums">
+                      <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                      {rev.rating}.0
+                    </span>
+                  </div>
+                  {rev.comment && (
+                    <p className="text-xs leading-relaxed text-[#4a5058]">{rev.comment}</p>
+                  )}
+                  <p className="text-[11px] text-[#646c75]">{formatDatePtBr(rev.createdAt)}</p>
+                </article>
+              ))}
+            </div>
           )}
         </section>
       </main>

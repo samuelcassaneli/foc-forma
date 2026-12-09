@@ -1,15 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   Camera,
+  Check,
   ClipboardCheck,
-  Copy,
   Dumbbell,
+  Inbox,
   Mail,
   Phone,
   Plus,
+  QrCode,
   Search,
   ShieldCheck,
+  Trash2,
   TrendingUp,
   UserCheck,
   UserMinus,
@@ -17,26 +21,37 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ToastProvider';
+import { InviteQrPanel } from '../../components/InviteQrPanel';
 import { calculateAge } from '../../domain/assessment';
 import { dataService } from '../../services/dataService';
-import type { Sex, Student, StudentStatus } from '../../types/domain';
+import type { Sex, Student, StudentStatus, TrainingRequest } from '../../types/domain';
 import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
+
+type StudentsTab = 'alunos' | 'convites' | 'solicitacoes';
 
 export function StudentsPage() {
   const { user } = useAuth();
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const initialTab = (searchParams.get('aba') as StudentsTab | null) ?? 'alunos';
+  const [activeTab, setActiveTab] = useState<StudentsTab>(
+    initialTab === 'convites' || initialTab === 'solicitacoes' ? initialTab : 'alunos'
+  );
   const [students, setStudents] = useState<Student[]>([]);
+  const [requests, setRequests] = useState<TrainingRequest[]>([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'todos' | StudentStatus>('todos');
   const [showForm, setShowForm] = useState(() => searchParams.get('novo') === '1');
   const [sendInviteOnCreate, setSendInviteOnCreate] = useState(true);
   const [sendingInviteId, setSendingInviteId] = useState<string | null>(null);
+  const [qrStudent, setQrStudent] = useState<Student | null>(null);
+  const [processingReqId, setProcessingReqId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Campos de novo aluno
+  // Campos de novo aluno (convite)
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -44,21 +59,34 @@ export function StudentsPage() {
   const [sex, setSex] = useState<Sex>('F');
   const [planName, setPlanName] = useState('Presencial 3x/semana');
   const [frequencyPerWeek, setFrequencyPerWeek] = useState(3);
-  const [goal, setGoal] = useState('');
-  const [nextAssessmentDue, setNextAssessmentDue] = useState('2027-01-20');
+  const [goal, setGoal] = useState('Hipertrofia e condicionamento');
+  const [nextAssessmentDue, setNextAssessmentDue] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d.toISOString().slice(0, 10);
+  });
   const [notes, setNotes] = useState('');
 
-  const loadStudents = async () => {
+  const loadAll = async () => {
     if (!user) return;
-    const list = await dataService.listStudents(user);
+    const [list, reqList] = await Promise.all([
+      dataService.listStudents(user),
+      dataService.listTrainingRequests(user).catch(() => []),
+    ]);
     setStudents(list);
+    setRequests(reqList);
   };
 
   useEffect(() => {
-    loadStudents();
+    loadAll();
   }, [user]);
 
-  const filtered = students.filter((s) => {
+  const pendingInvites = students.filter(
+    (s) => s.inviteStatus === 'pendente' || !s.userId
+  );
+  const pendingRequests = requests.filter((r) => r.status === 'pendente');
+
+  const filteredStudents = students.filter((s) => {
     const matchesStatus = statusFilter === 'todos' || s.status === statusFilter;
     const q = search.trim().toLowerCase();
     const matchesQuery =
@@ -69,42 +97,20 @@ export function StudentsPage() {
     return matchesStatus && matchesQuery;
   });
 
-  const buildActivationLink = (st: { email: string; fullName: string }) => {
-    const base = typeof window !== 'undefined' ? window.location.origin : 'https://focforma.focsmart.com.br';
-    const params = new URLSearchParams({
-      ativar: '1',
-      email: st.email,
-      nome: st.fullName,
-    });
-    return `${base}/entrar?${params.toString()}`;
-  };
-
-  const handleCopyInvite = async (st: { email: string; fullName: string }) => {
-    const link = buildActivationLink(st);
-    const text = `Olá ${st.fullName}! Seu cadastro no FOC Forma está pronto. Acesse o link abaixo com o e-mail ${st.email} para criar sua senha e ver seus treinos:\n${link}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(
-        'Convite copiado',
-        'Cole no WhatsApp do aluno para ele ativar o acesso.'
-      );
-    } catch {
-      toast.info('Link de ativação', link);
-    }
-  };
-
   const handleSendInviteEmail = async (st: Student) => {
     setSendingInviteId(st.id);
     try {
-      await dataService.sendStudentActivationEmail(st.email, st.fullName);
+      await dataService.sendStudentActivationEmail(st.email, st.fullName, st.inviteToken);
       toast.success(
-        'E-mail de ativação enviado',
+        'E-mail de convite enviado',
         `Oriente ${st.fullName} a verificar a caixa de entrada (ou spam) de ${st.email}.`
       );
     } catch (err) {
       toast.warning(
         'Aviso no envio de e-mail',
-        err instanceof Error ? err.message : 'Use "Copiar convite" para enviar pelo WhatsApp.'
+        err instanceof Error
+          ? err.message
+          : 'Use o link ou QR Code do convite para enviar pelo WhatsApp.'
       );
     } finally {
       setSendingInviteId(null);
@@ -132,33 +138,37 @@ export function StudentsPage() {
         notes,
       });
 
-      let inviteNote = 'Use "Copiar convite" para enviar o link de primeiro acesso no WhatsApp.';
+      let inviteNote = 'Link único e QR Code prontos abaixo para enviar no WhatsApp.';
       if (sendInviteOnCreate) {
         try {
-          await dataService.sendStudentActivationEmail(created.email, created.fullName);
-          inviteNote = `E-mail de ativação disparado para ${created.email}.`;
+          await dataService.sendStudentActivationEmail(
+            created.email,
+            created.fullName,
+            created.inviteToken
+          );
+          inviteNote = `E-mail de convite enviado para ${created.email}. Link e QR Code também disponíveis abaixo.`;
         } catch (invErr) {
           inviteNote =
             invErr instanceof Error
-              ? `Aluno salvo, mas o envio de e-mail retornou aviso: ${invErr.message}`
+              ? `Convite criado! Aviso no e-mail: ${invErr.message}`
               : inviteNote;
         }
       }
 
-      await loadStudents();
+      await loadAll();
+      setQrStudent(created);
       setFullName('');
       setEmail('');
       setPhone('');
-      setGoal('');
       setNotes('');
       setShowForm(false);
       if (searchParams.get('novo')) {
         setSearchParams({});
       }
-      setFeedback(`Aluno ${created.fullName} cadastrado! ${inviteNote}`);
-      toast.success('Aluno cadastrado', inviteNote);
+      setFeedback(`Convite criado para ${created.fullName}! ${inviteNote}`);
+      toast.success('Convite de aluno criado', inviteNote);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erro ao cadastrar aluno.';
+      const msg = err instanceof Error ? err.message : 'Erro ao criar convite.';
       setError(msg);
       toast.error('Erro ao cadastrar aluno', msg);
     } finally {
@@ -170,10 +180,76 @@ export function StudentsPage() {
     if (!user) return;
     const nextStatus: StudentStatus = student.status === 'ativo' ? 'pausado' : 'ativo';
     await dataService.updateStudent(user, student.id, { status: nextStatus });
-    await loadStudents();
+    await loadAll();
     const msg = `Status de ${student.fullName} atualizado para ${nextStatus === 'ativo' ? 'Ativo' : 'Pausado'}.`;
     setFeedback(msg);
     toast.info('Status atualizado', msg);
+  };
+
+  const handleRemoveStudent = async (student: Student) => {
+    if (!user) return;
+    const confirmed = window.confirm(
+      `Desvincular ${student.fullName} da sua lista?\n\nNenhum aluno fica sem acompanhamento: ao entrar no app, ele será orientado a escolher outro personal no diretório FOC Forma.`
+    );
+    if (!confirmed) return;
+    try {
+      await dataService.removeStudent(user, student.id);
+      if (qrStudent?.id === student.id) setQrStudent(null);
+      await loadAll();
+      toast.info(
+        'Aluno desvinculado',
+        `${student.fullName} foi removido da sua lista e será orientado a escolher outro personal.`
+      );
+    } catch (err) {
+      toast.error(
+        'Não foi possível desvincular',
+        err instanceof Error ? err.message : 'Tente novamente.'
+      );
+    }
+  };
+
+  const handleApproveRequest = async (req: TrainingRequest) => {
+    if (!user) return;
+    setProcessingReqId(req.id);
+    try {
+      const { student, emailSent, emailWarning } = await dataService.approveTrainingRequest(
+        user,
+        req
+      );
+      await loadAll();
+      setQrStudent(student);
+      setActiveTab('convites');
+      toast.success(
+        'Solicitação aprovada',
+        emailSent
+          ? `Convite enviado por e-mail para ${req.requesterEmail} e QR Code liberado abaixo.`
+          : emailWarning || `Convite criado! Envie o link/QR Code abaixo pelo WhatsApp.`
+      );
+    } catch (err) {
+      toast.error(
+        'Erro ao aprovar solicitação',
+        err instanceof Error ? err.message : 'Tente novamente.'
+      );
+    } finally {
+      setProcessingReqId(null);
+    }
+  };
+
+  const handleRejectRequest = async (req: TrainingRequest) => {
+    if (!user) return;
+    setProcessingReqId(req.id);
+    try {
+      await dataService.rejectTrainingRequest(user, req.id);
+      await loadAll();
+      toast.info('Solicitação recusada', `Pedido de ${req.requesterName} arquivado.`);
+    } catch (err) {
+      toast.error(
+        'Erro ao recusar solicitação',
+        err instanceof Error ? err.message : 'Tente novamente.'
+      );
+    } finally {
+      setProcessingReqId(null);
+    }
   };
 
   return (
@@ -181,10 +257,11 @@ export function StudentsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
-            Gestão de Alunos
+            Gestão de Alunos e Convites
           </h1>
           <p className="mt-1 text-sm text-[#4a5058]">
-            Cadastre alunos, controle status ativo/pausado, frequência do plano e consentimento LGPD.
+            Convide alunos com link/QR exclusivo, aprove solicitações do diretório e acompanhe o
+            onboarding.
           </p>
         </div>
 
@@ -204,10 +281,40 @@ export function StudentsPage() {
           ) : (
             <>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Novo aluno
+              Convidar aluno
             </>
           )}
         </Button>
+      </div>
+
+      {/* Abas: Alunos / Convites pendentes / Solicitações */}
+      <div
+        role="tablist"
+        aria-label="Seções de gestão de alunos"
+        className="flex flex-wrap gap-2 border-b border-[#dce1de] pb-2"
+      >
+        {(
+          [
+            ['alunos', `Todos os alunos (${students.length})`],
+            ['convites', `Convites pendentes (${pendingInvites.length})`],
+            ['solicitacoes', `Solicitações (${pendingRequests.length})`],
+          ] as Array<[StudentsTab, string]>
+        ).map(([tabId, label]) => (
+          <button
+            key={tabId}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tabId}
+            onClick={() => setActiveTab(tabId)}
+            className={`min-h-10 rounded-lg px-4 text-xs sm:text-sm font-medium transition-colors ${
+              activeTab === tabId
+                ? 'bg-[#16181C] text-white'
+                : 'bg-white text-[#4a5058] border border-[#dce1de] hover:text-[#16181C]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {feedback && (
@@ -219,7 +326,20 @@ export function StudentsPage() {
         </div>
       )}
 
-      {/* Formulário Inline Progressivo (sem modal desnecessário) */}
+      {/* Painel QR Code + Link de convite exclusivo */}
+      {qrStudent && user && (
+        <InviteQrPanel
+          studentName={qrStudent.fullName}
+          studentEmail={qrStudent.email}
+          studentPhone={qrStudent.phone}
+          trainerName={user.fullName}
+          inviteToken={qrStudent.inviteToken}
+          onResendEmail={() => handleSendInviteEmail(qrStudent)}
+          onClose={() => setQrStudent(null)}
+        />
+      )}
+
+      {/* Formulário Inline de Novo Convite de Aluno */}
       {showForm && (
         <form
           onSubmit={handleCreate}
@@ -227,10 +347,11 @@ export function StudentsPage() {
         >
           <div>
             <h2 className="font-display text-lg font-bold text-[#16181C]">
-              Cadastrar novo aluno
+              Convidar novo aluno
             </h2>
             <p className="text-xs text-[#4a5058]">
-              Solicite ao aluno confirmar o termo LGPD no primeiro acesso antes de registrar fotos.
+              O aluno nasce como <strong>convite pendente</strong> já vinculado a você, com link
+              único e QR Code para criar a senha e preencher o onboarding completo.
             </p>
           </div>
 
@@ -244,7 +365,7 @@ export function StudentsPage() {
                 placeholder="Ex.: Bruno Almeida"
               />
             </Field>
-            <Field label="E-mail de acesso do aluno" htmlFor="st-email">
+            <Field label="E-mail do convite" htmlFor="st-email">
               <TextInput
                 id="st-email"
                 type="email"
@@ -263,25 +384,14 @@ export function StudentsPage() {
                 placeholder="(11) 99999-0000"
               />
             </Field>
-            <Field label="Data de nascimento" htmlFor="st-birth">
+            <Field label="Objetivo inicial" htmlFor="st-goal">
               <TextInput
-                id="st-birth"
-                type="date"
+                id="st-goal"
                 required
-                value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                placeholder="Hipertrofia, emagrecimento, mobilidade..."
               />
-            </Field>
-            <Field label="Sexo biológico (protocolo Pollock)" htmlFor="st-sex">
-              <select
-                id="st-sex"
-                value={sex}
-                onChange={(e) => setSex(e.target.value as Sex)}
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
-              >
-                <option value="F">Feminino</option>
-                <option value="M">Masculino</option>
-              </select>
             </Field>
             <Field label="Modalidade / Plano" htmlFor="st-plan">
               <TextInput
@@ -303,7 +413,27 @@ export function StudentsPage() {
                 onChange={(e) => setFrequencyPerWeek(Number(e.target.value))}
               />
             </Field>
-            <Field label="Próxima avaliação física" htmlFor="st-due">
+            <Field label="Data de nascimento (editável no onboarding)" htmlFor="st-birth">
+              <TextInput
+                id="st-birth"
+                type="date"
+                required
+                value={birthDate}
+                onChange={(e) => setBirthDate(e.target.value)}
+              />
+            </Field>
+            <Field label="Sexo biológico (protocolo Pollock)" htmlFor="st-sex">
+              <select
+                id="st-sex"
+                value={sex}
+                onChange={(e) => setSex(e.target.value as Sex)}
+                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
+              >
+                <option value="F">Feminino</option>
+                <option value="M">Masculino</option>
+              </select>
+            </Field>
+            <Field label="Previsão da 1ª avaliação" htmlFor="st-due">
               <TextInput
                 id="st-due"
                 type="date"
@@ -312,18 +442,9 @@ export function StudentsPage() {
                 onChange={(e) => setNextAssessmentDue(e.target.value)}
               />
             </Field>
-            <Field label="Objetivo principal" htmlFor="st-goal">
-              <TextInput
-                id="st-goal"
-                required
-                value={goal}
-                onChange={(e) => setGoal(e.target.value)}
-                placeholder="Hipertrofia, emagrecimento, mobilidade..."
-              />
-            </Field>
           </div>
 
-          <Field label="Observações clínicas / preferência de horário" htmlFor="st-notes">
+          <Field label="Observações iniciais (opcional)" htmlFor="st-notes">
             <TextInput
               id="st-notes"
               value={notes}
@@ -339,7 +460,7 @@ export function StudentsPage() {
               onChange={(e) => setSendInviteOnCreate(e.target.checked)}
               className="h-4 w-4 accent-[#0E7482]"
             />
-            Enviar e-mail de ativação de acesso para o aluno ao salvar
+            Enviar e-mail com o link de convite automaticamente ao salvar
           </label>
 
           {error && (
@@ -353,104 +474,145 @@ export function StudentsPage() {
               Cancelar
             </Button>
             <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Salvando...' : 'Salvar aluno'}
+              {saving ? 'Gerando convite...' : 'Criar convite e gerar QR Code'}
             </Button>
           </div>
         </form>
       )}
 
-      {/* Filtros e Busca */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[220px] max-w-md">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#646c75]"
-            aria-hidden="true"
-          />
-          <TextInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar aluno por nome, e-mail ou objetivo..."
-            aria-label="Buscar aluno"
-            className="pl-10"
-          />
-        </div>
+      {/* ABA 3: SOLICITAÇÕES DO DIRETÓRIO ("Quero treinar com ele") */}
+      {activeTab === 'solicitacoes' && (
+        <section aria-label="Caixa de solicitações de novos alunos" className="space-y-4">
+          {requests.length === 0 ? (
+            <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center space-y-2">
+              <Inbox className="mx-auto h-7 w-7 text-[#0E7482]" aria-hidden="true" />
+              <p className="text-sm font-semibold text-[#16181C]">
+                Nenhuma solicitação recebida ainda
+              </p>
+              <p className="mx-auto max-w-md text-xs text-[#4a5058]">
+                Ative seu Perfil Público e a visibilidade na busca em{' '}
+                <Link to="/personal/perfil-publico" className="font-semibold text-[#0E7482] underline">
+                  Perfil Público
+                </Link>{' '}
+                para receber pedidos de alunos pelo botão &quot;Quero treinar com ele&quot;.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+              {requests.map((req) => (
+                <article
+                  key={req.id}
+                  className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between"
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-base font-bold text-[#16181C]">
+                        {req.requesterName}
+                      </h2>
+                      <StatusBadge
+                        tone={
+                          req.status === 'pendente'
+                            ? 'warning'
+                            : req.status === 'aprovada'
+                              ? 'success'
+                              : 'neutral'
+                        }
+                      >
+                        {req.status === 'pendente'
+                          ? 'Aguardando aprovação'
+                          : req.status === 'aprovada'
+                            ? 'Aprovada · Convite criado'
+                            : 'Recusada'}
+                      </StatusBadge>
+                    </div>
+                    <p className="text-sm text-[#16181C]">Objetivo: {req.goal}</p>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#4a5058]">
+                      <span>{req.requesterEmail}</span>
+                      <span>{req.requesterPhone}</span>
+                      {req.availability && <span>Disponibilidade: {req.availability}</span>}
+                      <span>Recebida em {formatDatePtBr(req.createdAt)}</span>
+                    </div>
+                    {req.message && (
+                      <p className="rounded-lg bg-[#f7f8f7] px-3 py-2 text-xs text-[#4a5058]">
+                        &ldquo;{req.message}&rdquo;
+                      </p>
+                    )}
+                  </div>
 
-        <div className="inline-flex rounded-lg border border-[#dce1de] bg-white p-1">
-          {(['todos', 'ativo', 'pausado'] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`min-h-9 rounded-md px-3 text-xs font-medium capitalize transition-colors ${
-                statusFilter === st
-                  ? 'bg-[#16181C] text-white'
-                  : 'text-[#4a5058] hover:text-[#16181C]'
-              }`}
-            >
-              {st === 'todos' ? `Todos (${students.length})` : st === 'ativo' ? 'Ativos' : 'Pausados'}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Lista estruturada de alunos */}
-      {filtered.length === 0 ? (
-        <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
-          <p className="text-sm font-semibold text-[#16181C]">Nenhum aluno encontrado</p>
-          <p className="mt-1 text-xs text-[#4a5058]">
-            Ajuste a busca ou clique em &quot;Novo aluno&quot; para iniciar o acompanhamento.
-          </p>
-        </div>
-      ) : (
-        <div className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
-          {filtered.map((student) => (
-            <article
-              key={student.id}
-              className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-display text-base font-bold text-[#16181C]">
-                    {student.fullName}
-                  </h2>
-                  <StatusBadge tone={student.status === 'ativo' ? 'success' : 'neutral'}>
-                    {student.status === 'ativo' ? 'Ativo' : 'Pausado'}
-                  </StatusBadge>
-                  <StatusBadge tone={student.lgpdHealthConsent ? 'brand' : 'warning'}>
-                    <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                    {student.lgpdHealthConsent ? 'LGPD ok' : 'LGPD pendente'}
-                  </StatusBadge>
-                  {student.lgpdPhotoConsent && (
-                    <StatusBadge tone="brand">
-                      <Camera className="h-3 w-3" aria-hidden="true" />
-                      Fotos autorizadas
-                    </StatusBadge>
+                  {req.status === 'pendente' && (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={processingReqId === req.id}
+                        onClick={() => handleApproveRequest(req)}
+                        className="min-h-10 px-3.5 text-xs"
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        {processingReqId === req.id ? 'Aprovando...' : 'Aprovar e convidar'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={processingReqId === req.id}
+                        onClick={() => handleRejectRequest(req)}
+                        className="min-h-10 px-3 text-xs"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        Recusar
+                      </Button>
+                    </div>
                   )}
-                </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
-                <p className="text-sm text-[#16181C]">{student.goal}</p>
+      {/* ABA 2: CONVITES PENDENTES */}
+      {activeTab === 'convites' && (
+        <section aria-label="Convites pendentes de aceitação" className="space-y-4">
+          {pendingInvites.length === 0 ? (
+            <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
+              <p className="text-sm font-semibold text-[#16181C]">Nenhum convite pendente</p>
+              <p className="mt-1 text-xs text-[#4a5058]">
+                Todos os alunos convidados já aceitaram o acesso ou você ainda não enviou convites.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+              {pendingInvites.map((student) => (
+                <article
+                  key={student.id}
+                  className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-base font-bold text-[#16181C]">
+                        {student.fullName}
+                      </h2>
+                      <StatusBadge tone="warning">Convite pendente</StatusBadge>
+                    </div>
+                    <p className="text-xs text-[#4a5058]">
+                      {student.email} · {student.phone} · {student.planName}
+                    </p>
+                    <p className="text-xs text-[#4a5058]">
+                      Convidado em {formatDatePtBr(student.invitedAt || student.createdAt)} ·
+                      Objetivo: {student.goal}
+                    </p>
+                  </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#4a5058]">
-                  <span>
-                    {calculateAge(student.birthDate)} anos · {student.sex === 'F' ? 'Feminino' : 'Masculino'}
-                  </span>
-                  <span>
-                    {student.planName} ({student.frequencyPerWeek}x/sem)
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Phone className="h-3 w-3" aria-hidden="true" />
-                    {student.phone}
-                  </span>
-                  <span>Próx. avaliação: {formatDatePtBr(student.nextAssessmentDue)}</span>
-                </div>
-                {student.notes && (
-                  <p className="text-xs text-[#4a5058] italic">Obs.: {student.notes}</p>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {!student.userId && (
-                  <>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="dark"
+                      onClick={() => setQrStudent(student)}
+                      className="min-h-10 px-3 text-xs"
+                    >
+                      <QrCode className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+                      Link / QR WhatsApp
+                    </Button>
                     <Button
                       type="button"
                       variant="primary"
@@ -459,59 +621,250 @@ export function StudentsPage() {
                       className="min-h-10 px-3 text-xs"
                     >
                       <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                      {sendingInviteId === student.id ? 'Enviando...' : 'Enviar e-mail'}
+                      {sendingInviteId === student.id ? 'Enviando...' : 'Reenviar e-mail'}
                     </Button>
                     <Button
                       type="button"
-                      variant="secondary"
-                      onClick={() => handleCopyInvite(student)}
+                      variant="ghost"
+                      onClick={() => handleRemoveStudent(student)}
+                      className="min-h-10 px-3 text-xs text-[#B92B27]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Cancelar convite
+                    </Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ABA 1: TODOS OS ALUNOS */}
+      {activeTab === 'alunos' && (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[220px] max-w-md">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#646c75]"
+                aria-hidden="true"
+              />
+              <TextInput
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar aluno por nome, e-mail ou objetivo..."
+                aria-label="Buscar aluno"
+                className="pl-10"
+              />
+            </div>
+
+            <div className="inline-flex rounded-lg border border-[#dce1de] bg-white p-1">
+              {(['todos', 'ativo', 'pausado'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`min-h-9 rounded-md px-3 text-xs font-medium capitalize transition-colors ${
+                    statusFilter === st
+                      ? 'bg-[#16181C] text-white'
+                      : 'text-[#4a5058] hover:text-[#16181C]'
+                  }`}
+                >
+                  {st === 'todos'
+                    ? `Todos (${students.length})`
+                    : st === 'ativo'
+                      ? 'Ativos'
+                      : 'Pausados'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredStudents.length === 0 ? (
+            <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
+              <p className="text-sm font-semibold text-[#16181C]">Nenhum aluno encontrado</p>
+              <p className="mt-1 text-xs text-[#4a5058]">
+                Ajuste a busca ou clique em &quot;Convidar aluno&quot; para gerar um link/QR
+                exclusivo.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+              {filteredStudents.map((student) => (
+                <article
+                  key={student.id}
+                  className="flex flex-col gap-4 p-5 lg:flex-row lg:items-start lg:justify-between"
+                >
+                  <div className="space-y-2 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-base font-bold text-[#16181C]">
+                        {student.fullName}
+                      </h2>
+                      <StatusBadge tone={student.status === 'ativo' ? 'success' : 'neutral'}>
+                        {student.status === 'ativo' ? 'Ativo' : 'Pausado'}
+                      </StatusBadge>
+                      {!student.userId ? (
+                        <StatusBadge tone="warning">Convite pendente</StatusBadge>
+                      ) : student.onboardingCompleted ? (
+                        <StatusBadge tone="brand">Onboarding concluído</StatusBadge>
+                      ) : (
+                        <StatusBadge tone="warning">Onboarding pendente</StatusBadge>
+                      )}
+                      <StatusBadge tone={student.lgpdHealthConsent ? 'brand' : 'warning'}>
+                        <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                        {student.lgpdHealthConsent ? 'LGPD ok' : 'LGPD pendente'}
+                      </StatusBadge>
+                      {student.lgpdPhotoConsent && (
+                        <StatusBadge tone="brand">
+                          <Camera className="h-3 w-3" aria-hidden="true" />
+                          Fotos autorizadas
+                        </StatusBadge>
+                      )}
+                    </div>
+
+                    <p className="text-sm text-[#16181C]">{student.goal}</p>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#4a5058]">
+                      <span>
+                        {calculateAge(student.birthDate)} anos ·{' '}
+                        {student.sex === 'F' ? 'Feminino' : 'Masculino'}
+                      </span>
+                      <span>
+                        {student.planName} ({student.frequencyPerWeek}x/sem)
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Phone className="h-3 w-3" aria-hidden="true" />
+                        {student.phone}
+                      </span>
+                      <span>Próx. avaliação: {formatDatePtBr(student.nextAssessmentDue)}</span>
+                    </div>
+
+                    {/* Resumo de Onboarding para o personal prescrever o 1º treino e 1ª avaliação */}
+                    {student.onboardingCompleted && student.onboardingData && (
+                      <div className="rounded-lg border border-[#b7e6ec] bg-[#f2fafb] p-3 text-xs text-[#16181C] space-y-1">
+                        <p className="font-semibold text-[#0E7482]">
+                          Resumo do Onboarding · Pronto para prescrever
+                        </p>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[#4a5058]">
+                          <span>
+                            Nível: <strong>{student.onboardingData.experienceLevel}</strong>
+                          </span>
+                          <span>
+                            Dias:{' '}
+                            <strong>
+                              {student.onboardingData.availableDays.join(', ') || 'A combinar'}
+                            </strong>
+                          </span>
+                          <span>
+                            Turno: <strong>{student.onboardingData.preferredTime}</strong>
+                          </span>
+                          <span>
+                            Local: <strong>{student.onboardingData.trainingLocation}</strong>
+                          </span>
+                        </div>
+                        {(student.onboardingData.injuries ||
+                          student.onboardingData.medicalRestrictions ||
+                          !student.onboardingData.parqCleared) && (
+                          <p className="flex items-start gap-1.5 text-[#9A5B00] font-medium pt-0.5">
+                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>
+                              Saúde/PAR-Q:{' '}
+                              {[
+                                student.onboardingData.injuries &&
+                                  `Lesões: ${student.onboardingData.injuries}`,
+                                student.onboardingData.medicalRestrictions &&
+                                  `Restrições: ${student.onboardingData.medicalRestrictions}`,
+                                !student.onboardingData.parqCleared &&
+                                  'Requer atenção médica (PAR-Q)',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {student.notes && (
+                      <p className="text-xs text-[#4a5058] italic">Obs.: {student.notes}</p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {!student.userId && (
+                      <>
+                        <Button
+                          type="button"
+                          variant="dark"
+                          onClick={() => setQrStudent(student)}
+                          className="min-h-10 px-3 text-xs"
+                        >
+                          <QrCode className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+                          Link / QR
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          disabled={sendingInviteId === student.id}
+                          onClick={() => handleSendInviteEmail(student)}
+                          className="min-h-10 px-3 text-xs"
+                        >
+                          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                          {sendingInviteId === student.id ? 'Enviando...' : 'Enviar e-mail'}
+                        </Button>
+                      </>
+                    )}
+                    <Link to={`/personal/treinos?aluno=${student.id}`}>
+                      <Button type="button" variant="secondary" className="min-h-10 px-3 text-xs">
+                        <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" />
+                        Treinos
+                      </Button>
+                    </Link>
+                    <Link to={`/personal/avaliacoes?aluno=${student.id}`}>
+                      <Button type="button" variant="secondary" className="min-h-10 px-3 text-xs">
+                        <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        Avaliação
+                      </Button>
+                    </Link>
+                    <Link to={`/personal/evolucao?aluno=${student.id}`}>
+                      <Button type="button" variant="secondary" className="min-h-10 px-3 text-xs">
+                        <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        Evolução
+                      </Button>
+                    </Link>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => toggleStatus(student)}
                       className="min-h-10 px-3 text-xs"
                     >
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      Copiar convite
+                      {student.status === 'ativo' ? (
+                        <>
+                          <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
+                          Pausar
+                        </>
+                      ) : (
+                        <>
+                          <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          Reativar
+                        </>
+                      )}
                     </Button>
-                  </>
-                )}
-                <Link to={`/personal/treinos?aluno=${student.id}`}>
-                  <Button type="button" variant="secondary" className="min-h-10 px-3 text-xs">
-                    <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" />
-                    Treinos
-                  </Button>
-                </Link>
-                <Link to={`/personal/avaliacoes?aluno=${student.id}`}>
-                  <Button type="button" variant="secondary" className="min-h-10 px-3 text-xs">
-                    <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                    Avaliação
-                  </Button>
-                </Link>
-                <Link to={`/personal/evolucao?aluno=${student.id}`}>
-                  <Button type="button" variant="secondary" className="min-h-10 px-3 text-xs">
-                    <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
-                    Evolução
-                  </Button>
-                </Link>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => toggleStatus(student)}
-                  className="min-h-10 px-3 text-xs"
-                >
-                  {student.status === 'ativo' ? (
-                    <>
-                      <UserMinus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Pausar
-                    </>
-                  ) : (
-                    <>
-                      <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                      Reativar
-                    </>
-                  )}
-                </Button>
-              </div>
-            </article>
-          ))}
-        </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => handleRemoveStudent(student)}
+                      aria-label={`Desvincular ${student.fullName}`}
+                      className="min-h-10 px-2.5 text-xs text-[#B92B27]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

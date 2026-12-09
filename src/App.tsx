@@ -3,6 +3,8 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './components/ToastProvider';
 import { AppShell } from './components/AppShell';
 import { AuthPage } from './pages/AuthPage';
+import { StudentInvitePage } from './pages/StudentInvitePage';
+import { FindTrainerDirectoryPage } from './pages/FindTrainerDirectoryPage';
 import { TrainerDashboardPage } from './pages/trainer/TrainerDashboardPage';
 import { StudentsPage } from './pages/trainer/StudentsPage';
 import { WorkoutsBuilderPage } from './pages/trainer/WorkoutsBuilderPage';
@@ -55,6 +57,8 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<RootRedirect />} />
       <Route path="/entrar" element={<AuthPage />} />
+      <Route path="/convite/:token" element={<StudentInvitePage />} />
+      <Route path="/personais" element={<FindTrainerDirectoryPage />} />
       <Route path="/p/:slug" element={<PublicTrainerProfilePage />} />
 
       {/* Rotas exclusivas do Personal Trainer */}

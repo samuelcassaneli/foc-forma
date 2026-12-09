@@ -2,45 +2,54 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ToastProvider } from './components/ToastProvider';
 import { AppRoutes } from './App';
 import { dataService } from './services/dataService';
 import { BASE_EXERCISES_CATALOG } from './data/exercisesCatalog';
 
 function renderAt(path: string) {
   return render(
-    <AuthProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <AppRoutes />
-      </MemoryRouter>
-    </AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    </ToastProvider>
   );
 }
 
-describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
+describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(dataService, 'getSessionUser').mockResolvedValue(null);
     vi.spyOn(dataService, 'isSupabaseReady').mockReturnValue(true);
   });
 
-  it('exibe tela de login limpa sem contas demo, sem pré-preenchimento e sem preços públicos', async () => {
+  it('exibe login limpo SEM aba aberta Ativar Aluno, SEM modo demo e COM link para Encontre seu personal', async () => {
     renderAt('/personal');
 
     expect(await screen.findByText(/Entrar no FOC Forma/i)).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Ativar Aluno/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/Contas de demonstração/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Modo Demo/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
 
     expect(screen.getByLabelText(/E-mail/i)).toHaveValue('');
     expect(screen.getByLabelText(/Senha/i)).toHaveValue('');
+    expect(screen.getByRole('link', { name: /Encontre seu personal trainer/i })).toHaveAttribute(
+      'href',
+      '/personais'
+    );
   });
 
-  it('autentica personal trainer e direciona para /personal', async () => {
+  it('autentica personal trainer (onboarding já concluído) e direciona para /personal', async () => {
     vi.spyOn(dataService, 'signIn').mockResolvedValue({
       id: 'trainer-1',
       role: 'personal',
       fullName: 'Personal Real',
       email: 'personal@real.com',
+      trainerOnboardingCompleted: true,
     });
     vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
     vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
@@ -48,6 +57,7 @@ describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
     vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
     vi.spyOn(dataService, 'listAssessments').mockResolvedValue([]);
     vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
 
     renderAt('/entrar');
     fireEvent.change(await screen.findByLabelText(/E-mail/i), {
@@ -62,7 +72,158 @@ describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
     expect(screen.queryByText(/Modo Demo/i)).not.toBeInTheDocument();
   });
 
-  it('autentica aluno, bloqueia /personal e exibe tela do aluno com gate LGPD quando pendente', async () => {
+  it('exibe onboarding do Personal (perfil, planos/Pix, diretório e passo de instalar PWA com aviso do Brave)', async () => {
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'trainer-new',
+      role: 'personal',
+      fullName: 'Novo Personal',
+      email: 'novo@personal.com',
+      trainerOnboardingCompleted: false,
+    });
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listAssessments').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
+    vi.spyOn(dataService, 'completeTrainerOnboarding').mockResolvedValue();
+
+    renderAt('/personal');
+
+    expect(
+      await screen.findByText(/Bem-vindo\(a\) ao FOC Forma, Novo Personal/i)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Continuar para especialidades e Pix/i }));
+    expect(screen.getByLabelText(/Chave Pix padrão/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Continuar para local e busca/i }));
+    expect(screen.getByText(/Aparecer no diretório "Encontre seu personal"/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Salvar e ir para instalar app/i }));
+    expect(
+      await screen.findByText(/Instale o FOC Forma no seu dispositivo/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Usando Brave no Android\?/i)).toBeInTheDocument();
+    expect(screen.getByText(/Adicionar à Tela de Início/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Já instalei/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Pular por agora/i })).toBeInTheDocument();
+  });
+
+  it('exibe página de convite único /convite/:token com personal identificado e e-mail travado', async () => {
+    vi.spyOn(dataService, 'getStudentInvite').mockResolvedValue({
+      studentId: 'st-inv-1',
+      studentName: 'João Convidado',
+      studentEmail: 'joao@exemplo.com',
+      goal: 'Hipertrofia',
+      planName: 'Presencial 3x/semana',
+      inviteStatus: 'pendente',
+      trainerId: 'trainer-1',
+      trainerName: 'Samuel Personal',
+      trainerCref: '012345-G/SP',
+      trainerCity: 'São Paulo - SP',
+      trainerSpecialties: ['Hipertrofia', 'Avaliação Física'],
+    });
+    vi.spyOn(dataService, 'acceptStudentInviteSignUp').mockResolvedValue({
+      user: null,
+      emailConfirmationRequired: true,
+    });
+
+    renderAt('/convite/tok-abc123');
+
+    expect(
+      await screen.findByText(/Samuel Personal convidou você para treinar no FOC Forma/i)
+    ).toBeInTheDocument();
+    const emailInput = screen.getByLabelText(/E-mail vinculado ao convite/i);
+    expect(emailInput).toHaveValue('joao@exemplo.com');
+    expect(emailInput).toHaveAttribute('readonly');
+
+    fireEvent.change(screen.getByLabelText(/Crie sua senha/i), {
+      target: { value: 'senha123' },
+    });
+    fireEvent.change(screen.getByLabelText(/Confirme sua senha/i), {
+      target: { value: 'senha123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Aceitar convite e criar acesso/i }));
+
+    expect(
+      await screen.findByText(/Confirme seu e-mail para liberar o onboarding/i)
+    ).toBeInTheDocument();
+  });
+
+  it('exibe diretório público Encontre seu personal em /personais e perfil /p/:slug com Quero treinar com ele', async () => {
+    const trainer = {
+      id: 'trainer-1',
+      fullName: 'Samuel Personal',
+      cref: '012345-G/SP',
+      phone: '11999990000',
+      publicSlug: 'samuel-personal',
+      bio: 'Especialista em hipertrofia e acompanhamento presencial e online.',
+      specialties: ['Hipertrofia', 'Emagrecimento'],
+      city: 'São Paulo, SP',
+      instagram: 'samuelpersonal',
+      serviceMode: 'hibrido' as const,
+      monthlyPriceCents: 25000,
+      discoverableInDirectory: true,
+      ratingAvg: 4.9,
+      ratingCount: 12,
+    };
+
+    vi.spyOn(dataService, 'listPublicTrainers').mockResolvedValue([trainer]);
+    vi.spyOn(dataService, 'getPublicTrainerProfile').mockResolvedValue(trainer);
+    vi.spyOn(dataService, 'listPublicTrainerReviews').mockResolvedValue([
+      {
+        id: 'rev-1',
+        studentName: 'Ana Clara',
+        rating: 5,
+        comment: 'Excelente acompanhamento!',
+        createdAt: '2026-12-01T10:00:00Z',
+      },
+    ]);
+
+    renderAt('/personais');
+
+    expect(
+      await screen.findByRole('heading', { name: /Encontre seu personal trainer/i })
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/Samuel Personal/i)).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*250\/mês/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Ver perfil e solicitar treino/i })
+    ).toHaveAttribute('href', '/p/samuel-personal');
+  });
+
+  it('exibe perfil público em /p/:slug com avaliações e formulário Quero treinar com ele', async () => {
+    vi.spyOn(dataService, 'getPublicTrainerProfile').mockResolvedValue({
+      id: 'trainer-1',
+      fullName: 'Samuel Personal',
+      cref: '012345-G/SP',
+      phone: '11999990000',
+      publicSlug: 'samuel-personal',
+      bio: 'Especialista em hipertrofia e acompanhamento presencial e online.',
+      specialties: ['Hipertrofia', 'Emagrecimento'],
+      city: 'São Paulo, SP',
+      instagram: 'samuelpersonal',
+      serviceMode: 'hibrido',
+      monthlyPriceCents: null,
+      discoverableInDirectory: true,
+      ratingAvg: 5,
+      ratingCount: 3,
+    });
+    vi.spyOn(dataService, 'listPublicTrainerReviews').mockResolvedValue([]);
+    vi.spyOn(dataService, 'submitTrainingRequest').mockResolvedValue('req-1');
+
+    renderAt('/p/samuel-personal');
+
+    expect(await screen.findByRole('heading', { name: /Samuel Personal/i })).toBeInTheDocument();
+    expect(screen.getByText(/Sob consulta/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Quero treinar com ele/i }));
+    expect(
+      await screen.findByText(/Solicitar acompanhamento com Samuel Personal/i)
+    ).toBeInTheDocument();
+  });
+
+  it('autentica aluno com onboarding/LGPD pendente e exibe o wizard de onboarding completo', async () => {
     vi.spyOn(dataService, 'signIn').mockResolvedValue({
       id: 'student-user-1',
       role: 'aluno',
@@ -85,6 +246,8 @@ describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
         frequencyPerWeek: 3,
         goal: 'Hipertrofia',
         nextAssessmentDue: '2027-02-01',
+        inviteStatus: 'ativo',
+        onboardingCompleted: false,
         lgpdHealthConsent: false,
         lgpdPhotoConsent: false,
         createdAt: '2026-12-09T10:00:00Z',
@@ -93,6 +256,13 @@ describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
     vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
     vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
     vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+    vi.spyOn(dataService, 'getMyTrainerSummary').mockResolvedValue({
+      id: 'trainer-1',
+      fullName: 'Samuel Personal',
+      cref: '012345-G/SP',
+      city: 'São Paulo - SP',
+      specialties: ['Hipertrofia'],
+    });
 
     renderAt('/entrar');
     fireEvent.change(await screen.findByLabelText(/E-mail/i), {
@@ -103,12 +273,38 @@ describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Acessar plataforma/i }));
 
+    expect(await screen.findByText(/Dados pessoais e objetivo principal/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Samuel Personal/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /3\. Saúde e LGPD/i }));
     expect(
       await screen.findByText(/Termo de Consentimento LGPD — Dados de Saúde/i)
     ).toBeInTheDocument();
   });
 
-  it('mostra orientação clara ao acessar Avaliações sem aluno vinculado e clicar em Nova avaliação', async () => {
+  it('orienta aluno sem personal vinculado a escolher um profissional em /personais', async () => {
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'student-orphan',
+      role: 'aluno',
+      fullName: 'Aluno Sem Personal',
+      email: 'orfao@real.com',
+    });
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+
+    renderAt('/aluno');
+
+    expect(
+      await screen.findByText(/Você ainda não está vinculado a um personal trainer/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Encontre seu personal trainer/i })).toHaveAttribute(
+      'href',
+      '/personais'
+    );
+  });
+
+  it('mostra orientação clara ao acessar Avaliações sem aluno vinculado', async () => {
     vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
       id: 'trainer-1',
       role: 'personal',
@@ -123,54 +319,6 @@ describe('Fluxos Integrados — FOC Forma (Sem modo demo)', () => {
       'href',
       '/personal/alunos?novo=1'
     );
-  });
-
-  it('permite primeiro acesso do aluno pela aba Ativar Aluno com aviso de confirmação por e-mail', async () => {
-    vi.spyOn(dataService, 'signUpStudent').mockResolvedValue({
-      user: null,
-      emailConfirmationRequired: true,
-    });
-
-    renderAt('/entrar');
-    fireEvent.click(await screen.findByRole('tab', { name: /Ativar Aluno/i }));
-    fireEvent.change(screen.getByLabelText(/Nome completo/i), {
-      target: { value: 'João Aluno' },
-    });
-    fireEvent.change(screen.getByLabelText(/E-mail/i), {
-      target: { value: 'joao@exemplo.com' },
-    });
-    fireEvent.change(screen.getByLabelText(/Crie sua senha/i), {
-      target: { value: 'senha123' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Ativar minha conta de aluno/i }));
-
-    expect(await screen.findByText(/E-mail de confirmação enviado/i)).toBeInTheDocument();
-  });
-
-  it('exibe perfil público do personal em /p/:slug sem exigir login e sem exibir preços', async () => {
-    vi.spyOn(dataService, 'getPublicTrainerProfile').mockResolvedValue({
-      id: 'trainer-1',
-      fullName: 'Samuel Personal',
-      cref: '012345-G/SP',
-      phone: '11999990000',
-      publicSlug: 'samuel-personal',
-      bio: 'Especialista em hipertrofia e acompanhamento presencial e online.',
-      specialties: ['Hipertrofia', 'Emagrecimento'],
-      city: 'São Paulo, SP',
-      instagram: '@samuelpersonal',
-    });
-
-    renderAt('/p/samuel-personal');
-
-    expect(await screen.findByRole('heading', { name: /Samuel Personal/i })).toBeInTheDocument();
-    expect(screen.getByText(/CREF 012345-G\/SP/i)).toBeInTheDocument();
-    expect(screen.getByText('Hipertrofia')).toBeInTheDocument();
-    expect(screen.getByText('Emagrecimento')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Falar no WhatsApp/i })).toHaveAttribute(
-      'href',
-      expect.stringContaining('wa.me/5511999990000')
-    );
-    expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
   });
 
   it('disponibiliza catálogo expandido com pelo menos 40 exercícios em português', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowRight,
@@ -9,9 +9,12 @@ import {
   Clock,
   CreditCard,
   Dumbbell,
+  Inbox,
+  Mail,
   Radio,
   ShieldAlert,
   TrendingUp,
+  UserCheck,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -22,20 +25,26 @@ import type {
   PhysicalAssessment,
   Student,
   StudentPayment,
+  TrainingRequest,
   WorkoutCheckin,
   WorkoutPlan,
 } from '../../types/domain';
 import { EmptyStudentState } from '../../components/EmptyStudentState';
+import { TrainerOnboardingWizard } from '../../components/TrainerOnboardingWizard';
 import { Button, daysUntil, formatDatePtBr, StatusBadge } from '../../components/ui';
 
 export function TrainerDashboardPage() {
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const forceOnboarding = searchParams.get('onboarding') === '1';
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [checkins, setCheckins] = useState<WorkoutCheckin[]>([]);
   const [assessments, setAssessments] = useState<PhysicalAssessment[]>([]);
   const [payments, setPayments] = useState<StudentPayment[]>([]);
+  const [requests, setRequests] = useState<TrainingRequest[]>([]);
   const [feedStudentFilter, setFeedStudentFilter] = useState<string>('todos');
   const [loading, setLoading] = useState(true);
 
@@ -50,8 +59,9 @@ export function TrainerDashboardPage() {
         dataService.listCheckins(user),
         dataService.listAssessments(user),
         dataService.listPayments(user).catch(() => [] as StudentPayment[]),
+        dataService.listTrainingRequests(user).catch(() => [] as TrainingRequest[]),
       ])
-        .then(([st, pl, ex, ch, as, pay]) => {
+        .then(([st, pl, ex, ch, as, pay, reqs]) => {
           if (!active) return;
           setStudents(st);
           setPlans(pl);
@@ -59,6 +69,7 @@ export function TrainerDashboardPage() {
           setCheckins(ch);
           setAssessments(as);
           setPayments(pay);
+          setRequests(reqs);
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -86,6 +97,11 @@ export function TrainerDashboardPage() {
     .sort((a, b) => (a.days ?? 999) - (b.days ?? 999));
 
   const pendingLgpd = students.filter((s) => !s.lgpdHealthConsent);
+  const pendingInvites = students.filter((s) => s.inviteStatus === 'pendente' || !s.userId);
+  const pendingRequests = requests.filter((r) => r.status === 'pendente');
+  const newlyOnboardedWithoutPlan = students.filter(
+    (s) => s.onboardingCompleted && !plans.some((p) => p.studentId === s.id && p.active)
+  );
 
   const currentMonth = new Date().toISOString().slice(0, 7);
   const monthPaidCents = payments
@@ -119,6 +135,24 @@ export function TrainerDashboardPage() {
     );
   }
 
+  if (
+    user &&
+    user.role === 'personal' &&
+    !onboardingDismissed &&
+    (forceOnboarding || !user.trainerOnboardingCompleted)
+  ) {
+    return (
+      <TrainerOnboardingWizard
+        user={user}
+        onFinished={async () => {
+          setOnboardingDismissed(true);
+          if (forceOnboarding) setSearchParams({});
+          await refreshSession();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -146,6 +180,124 @@ export function TrainerDashboardPage() {
           </Link>
         </div>
       </div>
+
+      {/* Alertas de Solicitações de Novos Alunos e Convites Pendentes */}
+      {(pendingRequests.length > 0 || pendingInvites.length > 0) && (
+        <section
+          aria-label="Ações de entrada de alunos"
+          className="grid grid-cols-1 gap-3 md:grid-cols-2"
+        >
+          {pendingRequests.length > 0 && (
+            <Link
+              to="/personal/alunos?aba=solicitacoes"
+              className="flex items-center justify-between gap-3 rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-4 transition-colors hover:border-[#0E7482]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Inbox className="h-5 w-5 shrink-0 text-[#0E7482]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#16181C]">
+                    {pendingRequests.length}{' '}
+                    {pendingRequests.length === 1
+                      ? 'nova solicitação de aluno'
+                      : 'novas solicitações de alunos'}
+                  </p>
+                  <p className="text-xs text-[#4a5058]">
+                    Revise os pedidos de &quot;Quero treinar com ele&quot; para aprovar e enviar
+                    convite.
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#0E7482]" aria-hidden="true" />
+            </Link>
+          )}
+
+          {pendingInvites.length > 0 && (
+            <Link
+              to="/personal/alunos?aba=convites"
+              className="flex items-center justify-between gap-3 rounded-xl border border-[#f2d6a6] bg-[#fef4e4] p-4 transition-colors hover:border-[#9A5B00]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Mail className="h-5 w-5 shrink-0 text-[#9A5B00]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#16181C]">
+                    {pendingInvites.length}{' '}
+                    {pendingInvites.length === 1
+                      ? 'convite pendente de aceitação'
+                      : 'convites pendentes de aceitação'}
+                  </p>
+                  <p className="text-xs text-[#4a5058]">
+                    Reenvie o e-mail ou compartilhe o link/QR Code no WhatsApp.
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#9A5B00]" aria-hidden="true" />
+            </Link>
+          )}
+        </section>
+      )}
+
+      {/* Novos alunos com onboarding concluído (prontos para 1º treino e 1ª avaliação) */}
+      {newlyOnboardedWithoutPlan.length > 0 && (
+        <section
+          aria-label="Novos alunos prontos para prescrição inicial"
+          className="rounded-xl border border-[#b7e6ec] bg-white p-5 space-y-3"
+        >
+          <div className="flex items-center gap-2">
+            <UserCheck className="h-5 w-5 text-[#0E7482]" aria-hidden="true" />
+            <div>
+              <h2 className="font-display text-base font-bold text-[#16181C]">
+                Novos alunos prontos para o 1º treino e 1ª avaliação
+              </h2>
+              <p className="text-xs text-[#4a5058]">
+                Estes alunos finalizaram o onboarding (rotina, experiência, PAR-Q e LGPD).
+              </p>
+            </div>
+          </div>
+
+          <div className="divide-y divide-[#eef1f0]">
+            {newlyOnboardedWithoutPlan.map((st) => (
+              <div
+                key={st.id}
+                className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-[#16181C]">{st.fullName}</p>
+                  <p className="text-xs text-[#4a5058]">
+                    Objetivo: <strong>{st.goal}</strong>
+                    {st.onboardingData && (
+                      <>
+                        {' · '}
+                        {st.onboardingData.experienceLevel} ·{' '}
+                        {st.onboardingData.availableDays.join(', ')} ({st.onboardingData.preferredTime}) ·{' '}
+                        {st.onboardingData.trainingLocation}
+                      </>
+                    )}
+                  </p>
+                  {st.onboardingData?.injuries && (
+                    <p className="text-xs font-medium text-[#9A5B00]">
+                      Atenção PAR-Q/Lesões: {st.onboardingData.injuries}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <Link to={`/personal/treinos?aluno=${st.id}`}>
+                    <Button variant="primary" className="min-h-9 px-3 text-xs">
+                      <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" />
+                      Prescrever 1º treino
+                    </Button>
+                  </Link>
+                  <Link to={`/personal/avaliacoes?aluno=${st.id}`}>
+                    <Button variant="secondary" className="min-h-9 px-3 text-xs">
+                      <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      1ª avaliação
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Faixa de indicadores do negócio e operação */}
       <section

@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
-import { Copy, ExternalLink, Globe, Save } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Compass, Copy, ExternalLink, Globe, Save } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ToastProvider';
 import { dataService } from '../../services/dataService';
+import type { ServiceMode } from '../../types/domain';
 import { Button, Field, StatusBadge, TextInput } from '../../components/ui';
 
 export function PublicProfileSettingsPage() {
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
   const toast = useToast();
 
   const defaultSlug = (user?.publicSlug || user?.fullName || 'meu-perfil')
@@ -22,6 +24,10 @@ export function PublicProfileSettingsPage() {
   const [publicSlug, setPublicSlug] = useState(defaultSlug);
   const [city, setCity] = useState(user?.city ?? '');
   const [instagram, setInstagram] = useState(user?.instagram ?? '');
+  const [serviceMode, setServiceMode] = useState<ServiceMode>(user?.serviceMode ?? 'hibrido');
+  const [monthlyPriceReais, setMonthlyPriceReais] = useState(
+    user?.monthlyPriceCents ? String(Math.round(user.monthlyPriceCents / 100)) : ''
+  );
   const [specialtiesRaw, setSpecialtiesRaw] = useState(
     (user?.specialties ?? ['Hipertrofia', 'Emagrecimento', 'Avaliação Física']).join(', ')
   );
@@ -30,6 +36,7 @@ export function PublicProfileSettingsPage() {
       'Treinos personalizados com acompanhamento pelo aplicativo FOC Forma, avaliações físicas periódicas com relatório PDF e progressão orientada de cargas.'
   );
   const [enabled, setEnabled] = useState(Boolean(user?.publicProfileEnabled));
+  const [discoverable, setDiscoverable] = useState(Boolean(user?.discoverableInDirectory));
   const [saving, setSaving] = useState(false);
 
   const origin =
@@ -45,6 +52,10 @@ export function PublicProfileSettingsPage() {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
+      const parsedPrice = monthlyPriceReais.trim()
+        ? Math.round(Number(monthlyPriceReais.replace(',', '.')) * 100)
+        : null;
+
       await dataService.updatePublicTrainerProfile(user, {
         fullName,
         cref,
@@ -55,11 +66,17 @@ export function PublicProfileSettingsPage() {
         city,
         instagram,
         publicProfileEnabled: enabled,
+        discoverableInDirectory: enabled && discoverable,
+        serviceMode,
+        monthlyPriceCents: Number.isFinite(parsedPrice) && (parsedPrice ?? 0) > 0 ? parsedPrice : null,
       });
+      await refreshSession();
       toast.success(
         'Perfil público salvo',
         enabled
-          ? 'Sua página de captação já está publicada no link compartilhável.'
+          ? discoverable
+            ? 'Seu perfil está publicado e visível no diretório "Encontre seu personal".'
+            : 'Seu perfil está publicado apenas para quem tiver o link direto (oculto da busca).'
           : 'Alterações salvas (página pública desativada no momento).'
       );
     } catch (err) {
@@ -86,17 +103,25 @@ export function PublicProfileSettingsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
-            Perfil Público para Captação
+            Perfil Público e Diretório
           </h1>
           <p className="mt-1 text-sm text-[#4a5058]">
-            Sua página profissional para colocar na bio do Instagram e captar novos alunos (sem
-            exibir valores — atendimento direto no WhatsApp).
+            Configure sua vitrine profissional, escolha se quer aparecer na busca &quot;Encontre seu
+            personal&quot; e receba solicitações de novos alunos.
           </p>
         </div>
-        <StatusBadge tone={enabled ? 'success' : 'neutral'}>
-          <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-          {enabled ? 'Perfil público ativo' : 'Perfil oculto'}
-        </StatusBadge>
+        <div className="flex flex-wrap gap-2">
+          <StatusBadge tone={enabled ? 'success' : 'neutral'}>
+            <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+            {enabled ? 'Link público ativo' : 'Perfil oculto'}
+          </StatusBadge>
+          {enabled && (
+            <StatusBadge tone={discoverable ? 'brand' : 'neutral'}>
+              <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+              {discoverable ? 'Visível na busca' : 'Oculto da busca'}
+            </StatusBadge>
+          )}
+        </div>
       </div>
 
       {/* Link compartilhável */}
@@ -106,7 +131,12 @@ export function PublicProfileSettingsPage() {
           <p className="truncate font-mono text-sm text-[#16181C]">{publicUrl}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" onClick={handleCopyLink} className="min-h-10 text-xs">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={handleCopyLink}
+            className="min-h-10 text-xs"
+          >
             <Copy className="h-3.5 w-3.5" aria-hidden="true" />
             Copiar link
           </Button>
@@ -119,6 +149,19 @@ export function PublicProfileSettingsPage() {
             <ExternalLink className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
             Abrir página
           </a>
+          <Link
+            to="/personais"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#c3cbc6] bg-white px-3.5 text-xs font-medium text-[#16181C] hover:bg-[#eef1f0]"
+          >
+            <Compass className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
+            Ver diretório
+          </Link>
+          <Link
+            to="/personal?onboarding=1"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#c3cbc6] bg-white px-3.5 text-xs font-medium text-[#16181C] hover:bg-[#eef1f0]"
+          >
+            Reabrir onboarding / instalar app
+          </Link>
         </div>
       </section>
 
@@ -126,15 +169,49 @@ export function PublicProfileSettingsPage() {
         onSubmit={handleSave}
         className="rounded-xl border border-[#dce1de] bg-white p-6 space-y-5"
       >
-        <label className="flex items-center gap-3 rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-4 text-sm font-medium text-[#16181C]">
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-            className="h-5 w-5 accent-[#0E7482]"
-          />
-          Publicar minha página profissional neste link (visível para novos interessados)
-        </label>
+        <div className="space-y-3">
+          <label className="flex items-start gap-3 rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-4 text-sm font-medium text-[#16181C]">
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => {
+                setEnabled(e.target.checked);
+                if (!e.target.checked) setDiscoverable(false);
+              }}
+              className="mt-0.5 h-5 w-5 accent-[#0E7482]"
+            />
+            <span>
+              Publicar minha página profissional neste link
+              <span className="block text-xs font-normal text-[#4a5058]">
+                Permite compartilhar seu perfil no Instagram/WhatsApp e receber pedidos pelo botão
+                &quot;Quero treinar com ele&quot;.
+              </span>
+            </span>
+          </label>
+
+          <label
+            className={`flex items-start gap-3 rounded-lg border p-4 text-sm font-medium ${
+              enabled
+                ? 'border-[#b7e6ec] bg-[#f2fafb] text-[#16181C]'
+                : 'border-[#dce1de] bg-[#f7f8f7] text-[#646c75] opacity-70'
+            }`}
+          >
+            <input
+              type="checkbox"
+              disabled={!enabled}
+              checked={enabled && discoverable}
+              onChange={(e) => setDiscoverable(e.target.checked)}
+              className="mt-0.5 h-5 w-5 accent-[#0E7482]"
+            />
+            <span>
+              Aparecer na busca pública &quot;Encontre seu personal&quot;
+              <span className="block text-xs font-normal text-[#4a5058]">
+                Desmarque se quiser atender apenas quem receber seu link direto, sem aparecer no
+                diretório aberto.
+              </span>
+            </span>
+          </label>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Nome profissional" htmlFor="pp-name">
@@ -162,6 +239,33 @@ export function PublicProfileSettingsPage() {
               placeholder="000000-G/SP"
             />
           </Field>
+          <Field label="Modalidade de atendimento" htmlFor="pp-mode">
+            <select
+              id="pp-mode"
+              value={serviceMode}
+              onChange={(e) => setServiceMode(e.target.value as ServiceMode)}
+              className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
+            >
+              <option value="hibrido">Presencial e Online</option>
+              <option value="presencial">Somente Presencial</option>
+              <option value="online">Somente Online</option>
+            </select>
+          </Field>
+          <Field
+            label="Valor mensal do seu acompanhamento (R$)"
+            htmlFor="pp-price"
+            helper="Opcional. Deixe em branco para exibir 'Sob consulta'."
+          >
+            <TextInput
+              id="pp-price"
+              type="number"
+              min={0}
+              step={10}
+              value={monthlyPriceReais}
+              onChange={(e) => setMonthlyPriceReais(e.target.value)}
+              placeholder="Ex.: 250 (ou vazio)"
+            />
+          </Field>
           <Field label="WhatsApp para novos alunos" htmlFor="pp-phone">
             <TextInput
               id="pp-phone"
@@ -175,7 +279,7 @@ export function PublicProfileSettingsPage() {
               id="pp-city"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              placeholder="São Paulo - SP · Online para todo o Brasil"
+              placeholder="São Paulo - SP"
             />
           </Field>
           <Field label="Instagram (sem @)" htmlFor="pp-ig">
@@ -188,10 +292,7 @@ export function PublicProfileSettingsPage() {
           </Field>
         </div>
 
-        <Field
-          label="Especialidades (separadas por vírgula)"
-          htmlFor="pp-spec"
-        >
+        <Field label="Especialidades (separadas por vírgula)" htmlFor="pp-spec">
           <TextInput
             id="pp-spec"
             value={specialtiesRaw}

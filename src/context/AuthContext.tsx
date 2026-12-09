@@ -15,11 +15,11 @@ interface AuthContextValue {
     cref?: string;
     phone?: string;
   }) => Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }>;
-  signUpStudent: (input: {
-    fullName: string;
-    email: string;
+  acceptStudentInviteSignUp: (input: {
+    inviteToken: string;
     password: string;
   }) => Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }>;
+  refreshSession: () => Promise<UserProfile | null>;
   signOut: () => Promise<void>;
 }
 
@@ -77,9 +77,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const signUpStudent = useCallback(
-    async (input: { fullName: string; email: string; password: string }) => {
-      const result = await dataService.signUpStudent(input);
+  const acceptStudentInviteSignUp = useCallback(
+    async (input: { inviteToken: string; password: string }) => {
+      const result = await dataService.acceptStudentInviteSignUp(input);
       if (result.user) {
         setUser(result.user);
       }
@@ -87,6 +87,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     []
   );
+
+  const refreshSession = useCallback(async () => {
+    const refreshed = await dataService.getSessionUser();
+    setUser(refreshed);
+    return refreshed;
+  }, []);
 
   const signOut = useCallback(async () => {
     await dataService.signOut();
@@ -102,7 +108,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isOnline,
         signIn,
         signUpPersonal,
-        signUpStudent,
+        acceptStudentInviteSignUp,
+        refreshSession,
         signOut,
       }}
     >

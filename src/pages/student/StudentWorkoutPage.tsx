@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
   ChevronDown,
   ChevronUp,
   Clock,
+  Compass,
   ListOrdered,
   Play,
   RotateCcw,
   Share2,
   Square,
+  Star,
   Timer,
   TrendingUp,
 } from 'lucide-react';
@@ -28,7 +31,7 @@ import type {
   WorkoutPlan,
 } from '../../types/domain';
 import { ExerciseMediaPlayer } from '../../components/ExerciseMediaPlayer';
-import { LgpdPrivacyPanel } from '../../components/LgpdPrivacyPanel';
+import { StudentOnboardingWizard } from '../../components/StudentOnboardingWizard';
 import { WorkoutSharePanel } from '../../components/WorkoutSharePanel';
 import { useToast } from '../../components/ToastProvider';
 import { Button, formatDatePtBr, StatusBadge } from '../../components/ui';
@@ -53,6 +56,10 @@ export function StudentWorkoutPage() {
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [completedSetsMap, setCompletedSetsMap] = useState<Record<string, number[]>>({});
   const [showSharePanel, setShowSharePanel] = useState(false);
+  const [showReviewBox, setShowReviewBox] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [savingReview, setSavingReview] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Cronômetro da sessão de treino na academia
@@ -233,29 +240,32 @@ export function StudentWorkoutPage() {
 
   if (!student || !user) {
     return (
-      <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
-        <h1 className="font-display text-xl font-bold text-[#16181C]">Cadastro não vinculado</h1>
-        <p className="mt-2 text-sm text-[#4a5058]">
-          Peça ao seu personal trainer para vincular seu e-mail ao cadastro de aluno.
+      <div className="mx-auto max-w-xl rounded-xl border border-[#dce1de] bg-white p-8 text-center space-y-4">
+        <Compass className="mx-auto h-9 w-9 text-[#0E7482]" aria-hidden="true" />
+        <h1 className="font-display text-xl font-bold text-[#16181C]">
+          Você ainda não está vinculado a um personal trainer
+        </h1>
+        <p className="text-sm leading-relaxed text-[#4a5058]">
+          No FOC Forma, todo aluno treina acompanhado por um personal trainer. Se você trocou de
+          profissional ou ainda está procurando um, escolha seu personal no diretório oficial ou
+          abra o link de convite enviado pelo seu treinador.
         </p>
+        <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <Link to="/personais">
+            <Button variant="primary">
+              <Compass className="h-4 w-4" aria-hidden="true" />
+              Encontre seu personal trainer
+            </Button>
+          </Link>
+        </div>
       </div>
     );
   }
 
-  // Gate de consentimento LGPD antes de exibir dados sensíveis / treinos
+  // Gate de Onboarding completo (dados, objetivo, experiência, disponibilidade, PAR-Q e LGPD)
   if (!student.lgpdHealthConsent) {
     return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C]">
-            Bem-vindo(a), {student.fullName}
-          </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
-            Antes de liberar seus treinos e avaliações físicas, confirme suas preferências LGPD.
-          </p>
-        </div>
-        <LgpdPrivacyPanel actor={user} student={student} onUpdated={setStudent} blocking />
-      </div>
+      <StudentOnboardingWizard actor={user} student={student} onCompleted={setStudent} />
     );
   }
 
@@ -842,6 +852,95 @@ export function StudentWorkoutPage() {
           </div>
         </section>
       )}
+
+      {/* Avaliação do personal trainer (alimenta o perfil público / diretório) */}
+      <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-bold text-[#16181C]">
+              Avaliar meu personal trainer
+            </h2>
+            <p className="text-xs text-[#4a5058]">
+              Sua avaliação ajuda outros alunos a encontrarem um bom profissional no diretório FOC
+              Forma.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setShowReviewBox((prev) => !prev)}
+            className="min-h-10 text-xs"
+          >
+            <Star className="h-3.5 w-3.5 text-[#9A5B00]" aria-hidden="true" />
+            {showReviewBox ? 'Fechar avaliação' : 'Deixar avaliação'}
+          </Button>
+        </div>
+
+        {showReviewBox && (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSavingReview(true);
+              try {
+                await dataService.submitTrainerReview(user, {
+                  trainerId: student.trainerId,
+                  studentId: student.id,
+                  rating: reviewRating,
+                  comment: reviewComment,
+                });
+                toast.success('Avaliação enviada', 'Obrigado pelo feedback sobre seu personal!');
+                setShowReviewBox(false);
+                setReviewComment('');
+              } catch (err) {
+                toast.error(
+                  'Não foi possível salvar avaliação',
+                  err instanceof Error ? err.message : 'Tente novamente.'
+                );
+              } finally {
+                setSavingReview(false);
+              }
+            }}
+            className="space-y-3 border-t border-[#eef1f0] pt-3"
+          >
+            <div className="flex items-center gap-1.5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setReviewRating(star)}
+                  aria-label={`Nota ${star} de 5`}
+                  className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-colors ${
+                    star <= reviewRating
+                      ? 'border-[#f2d6a6] bg-[#fef4e4] text-[#9A5B00]'
+                      : 'border-[#dce1de] bg-white text-[#9ea6b2]'
+                  }`}
+                >
+                  <Star
+                    className={`h-4 w-4 ${star <= reviewRating ? 'fill-current' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
+              <span className="ml-2 text-xs font-semibold text-[#16181C] tabular-nums">
+                {reviewRating}.0 / 5
+              </span>
+            </div>
+
+            <textarea
+              rows={2}
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+              placeholder="Conte como está sendo o acompanhamento (opcional)..."
+              className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-xs text-[#16181C] focus:border-[#0E7482] focus:outline-none"
+            />
+            <div className="flex justify-end">
+              <Button type="submit" variant="primary" disabled={savingReview} className="min-h-10 text-xs">
+                {savingReview ? 'Enviando...' : 'Publicar avaliação'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </section>
     </div>
   );
 }

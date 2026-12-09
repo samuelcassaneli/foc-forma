@@ -1,23 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Lock, MailCheck, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, CheckCircle2, Compass, Lock, MailCheck, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BrandMark, Button, Field, TextInput } from '../components/ui';
 
-type AuthMode = 'login' | 'ativar_aluno' | 'cadastro_personal';
+type AuthMode = 'login' | 'cadastro_personal';
 
 export function AuthPage() {
-  const { signIn, signUpPersonal, signUpStudent, isSupabaseReady } = useAuth();
+  const { signIn, signUpPersonal, isSupabaseReady } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
 
-  const initialMode: AuthMode =
-    searchParams.get('ativar') === '1' ? 'ativar_aluno' : 'login';
-
-  const [mode, setMode] = useState<AuthMode>(initialMode);
-  const [email, setEmail] = useState(searchParams.get('email') || '');
+  const [mode, setMode] = useState<AuthMode>('login');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState(searchParams.get('nome') || '');
+  const [fullName, setFullName] = useState('');
   const [cref, setCref] = useState('');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -33,25 +29,15 @@ export function AuthPage() {
       if (mode === 'login') {
         const profile = await signIn(email, password);
         navigate(profile.role === 'personal' ? '/personal' : '/aluno', { replace: true });
-      } else if (mode === 'ativar_aluno') {
-        const result = await signUpStudent({ fullName, email, password });
-        if (result.emailConfirmationRequired) {
-          setInfoMessage(
-            'E-mail de confirmação enviado! Abra sua caixa de entrada (ou spam), clique no link de confirmação e depois entre com seu e-mail e senha.'
-          );
-          setMode('login');
-        } else if (result.user) {
-          navigate('/aluno', { replace: true });
-        }
       } else {
         const result = await signUpPersonal({ fullName, email, password, cref, phone });
         if (result.emailConfirmationRequired) {
           setInfoMessage(
-            'Conta criada! Verifique sua caixa de entrada (ou spam), confirme o link de ativação e depois faça login.'
+            'Conta de personal criada! Verifique sua caixa de entrada (ou spam), confirme o link de ativação e depois faça login.'
           );
           setMode('login');
         } else if (result.user) {
-          navigate(result.user.role === 'personal' ? '/personal' : '/aluno', { replace: true });
+          navigate('/personal', { replace: true });
         }
       }
     } catch (err) {
@@ -72,7 +58,7 @@ export function AuthPage() {
           </h1>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-[#b8c0cc]">
             O personal organiza alunos, monta fichas com animações de execução e gera relatórios de
-            avaliação física em PDF. O aluno acessa apenas os próprios treinos, dá check-in na
+            avaliação física em PDF. O aluno entra por convite do seu personal, dá check-in na
             academia mesmo offline e acompanha sua evolução.
           </p>
 
@@ -112,18 +98,12 @@ export function AuthPage() {
         <div className="w-full max-w-md space-y-6">
           <div>
             <h2 className="font-display text-2xl font-bold text-[#16181C]">
-              {mode === 'login'
-                ? 'Entrar no FOC Forma'
-                : mode === 'ativar_aluno'
-                  ? 'Primeiro acesso do Aluno'
-                  : 'Criar conta de Personal Trainer'}
+              {mode === 'login' ? 'Entrar no FOC Forma' : 'Criar conta de Personal Trainer'}
             </h2>
             <p className="mt-1 text-sm text-[#4a5058]">
               {mode === 'login'
-                ? 'Personal trainers e alunos acessam com e-mail e senha cadastrados.'
-                : mode === 'ativar_aluno'
-                  ? 'Use o mesmo e-mail cadastrado pelo seu personal para criar sua senha e confirmar o acesso.'
-                  : 'Cadastre seu perfil profissional para gerenciar alunos, treinos e avaliações.'}
+                ? 'Personal trainers e alunos convidados acessam com e-mail e senha.'
+                : 'Cadastre seu perfil profissional para convidar alunos, prescrever treinos e gerar avaliações.'}
             </p>
           </div>
 
@@ -139,13 +119,12 @@ export function AuthPage() {
           <div
             role="tablist"
             aria-label="Tipo de acesso"
-            className="grid grid-cols-3 rounded-lg bg-[#eef1f0] p-1 border border-[#dce1de]"
+            className="grid grid-cols-2 rounded-lg border border-[#dce1de] bg-[#eef1f0] p-1"
           >
             {(
               [
                 ['login', 'Entrar'],
-                ['ativar_aluno', 'Ativar Aluno'],
-                ['cadastro_personal', 'Personal'],
+                ['cadastro_personal', 'Sou Personal Trainer'],
               ] as Array<[AuthMode, string]>
             ).map(([tabMode, label]) => (
               <button
@@ -170,39 +149,38 @@ export function AuthPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode !== 'login' && (
-              <Field label="Nome completo" htmlFor="signup-name">
-                <TextInput
-                  id="signup-name"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Seu nome completo"
-                  autoComplete="name"
-                />
-              </Field>
-            )}
-
             {mode === 'cadastro_personal' && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field label="Registro CREF" htmlFor="signup-cref">
+              <>
+                <Field label="Nome completo" htmlFor="signup-name">
                   <TextInput
-                    id="signup-cref"
-                    value={cref}
-                    onChange={(e) => setCref(e.target.value)}
-                    placeholder="000000-G/UF"
+                    id="signup-name"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Seu nome completo"
+                    autoComplete="name"
                   />
                 </Field>
-                <Field label="Telefone / WhatsApp" htmlFor="signup-phone">
-                  <TextInput
-                    id="signup-phone"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="(11) 99999-9999"
-                    autoComplete="tel"
-                  />
-                </Field>
-              </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="Registro CREF" htmlFor="signup-cref">
+                    <TextInput
+                      id="signup-cref"
+                      value={cref}
+                      onChange={(e) => setCref(e.target.value)}
+                      placeholder="000000-G/UF"
+                    />
+                  </Field>
+                  <Field label="Telefone / WhatsApp" htmlFor="signup-phone">
+                    <TextInput
+                      id="signup-phone"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="(11) 99999-9999"
+                      autoComplete="tel"
+                    />
+                  </Field>
+                </div>
+              </>
             )}
 
             <Field label="E-mail" htmlFor="auth-email">
@@ -221,7 +199,7 @@ export function AuthPage() {
               label={mode === 'login' ? 'Senha' : 'Crie sua senha'}
               htmlFor="auth-password"
               helper={
-                mode !== 'login'
+                mode === 'cadastro_personal'
                   ? 'Mínimo de 6 caracteres. Você receberá um e-mail de confirmação para liberar o acesso.'
                   : undefined
               }
@@ -264,13 +242,29 @@ export function AuthPage() {
                   ? 'Processando...'
                   : mode === 'login'
                     ? 'Acessar plataforma'
-                    : mode === 'ativar_aluno'
-                      ? 'Ativar minha conta de aluno'
-                      : 'Criar conta de Personal'}
+                    : 'Criar conta de Personal'}
               </span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </form>
+
+          {/* Orientação clara para alunos: entrada exclusiva por convite ou diretório de personais */}
+          <div className="rounded-xl border border-[#dce1de] bg-white p-4 space-y-2.5">
+            <p className="text-xs font-semibold text-[#16181C]">É aluno e quer começar a treinar?</p>
+            <p className="text-xs leading-relaxed text-[#4a5058]">
+              O acesso de aluno no FOC Forma é exclusivo por <strong>convite do seu personal</strong>.
+              Se você já recebeu um link ou QR Code, abra-o para criar sua senha. Ainda não tem
+              personal?
+            </p>
+            <Link
+              to="/personais"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#b7e6ec] bg-[#f2fafb] px-3.5 text-xs font-semibold text-[#0E7482] transition-colors hover:bg-[#e6f7f9]"
+            >
+              <Compass className="h-4 w-4" aria-hidden="true" />
+              Encontre seu personal trainer
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </section>
     </div>

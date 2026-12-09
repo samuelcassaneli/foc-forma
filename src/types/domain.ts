@@ -4,6 +4,12 @@ export type Sex = 'M' | 'F';
 
 export type StudentStatus = 'ativo' | 'pausado';
 
+export type InviteStatus = 'pendente' | 'ativo';
+
+export type ServiceMode = 'presencial' | 'online' | 'hibrido';
+
+export type TrainingRequestStatus = 'pendente' | 'aprovada' | 'recusada';
+
 export type AssessmentProtocol = 'pollock_3' | 'pollock_7';
 
 export type PhotoAngle = 'frente' | 'lateral' | 'costas';
@@ -36,6 +42,38 @@ export interface UserProfile {
   city?: string;
   instagram?: string;
   publicProfileEnabled?: boolean;
+  discoverableInDirectory?: boolean;
+  serviceMode?: ServiceMode;
+  monthlyPriceCents?: number | null;
+  avatarUrl?: string;
+  pixKey?: string;
+  plansSummary?: string;
+  serviceLocation?: string;
+  trainerOnboardingCompleted?: boolean;
+}
+
+export interface LinkedTrainerSummary {
+  id: string;
+  fullName: string;
+  cref?: string;
+  city?: string;
+  avatarUrl?: string;
+  specialties: string[];
+  serviceLocation?: string;
+}
+
+export interface StudentOnboardingData {
+  experienceLevel: 'Iniciante' | 'Intermediário' | 'Avançado';
+  availableDays: string[]; // Ex.: ['Seg', 'Qua', 'Sex']
+  preferredTime: 'Manhã' | 'Tarde' | 'Noite' | 'Flexível';
+  trainingLocation: 'Academia' | 'Em casa' | 'Condomínio' | 'Híbrido';
+  weightKg?: number;
+  heightCm?: number;
+  injuries: string;
+  medications: string;
+  medicalRestrictions: string;
+  parqCleared: boolean;
+  notes?: string;
 }
 
 export interface Student {
@@ -48,15 +86,58 @@ export interface Student {
   birthDate: string; // YYYY-MM-DD
   sex: Sex;
   status: StudentStatus;
-  planName: string; // Ex.: "Presencial 3x/semana", "Consultoria Híbrida" (sem valores monetários públicos)
+  planName: string; // Ex.: "Presencial 3x/semana", "Consultoria Híbrida"
   frequencyPerWeek: number;
   goal: string;
   nextAssessmentDue: string; // YYYY-MM-DD
   notes?: string;
+  inviteToken?: string;
+  inviteStatus?: InviteStatus;
+  invitedAt?: string;
+  onboardingCompleted?: boolean;
+  onboardingCompletedAt?: string;
+  onboardingData?: StudentOnboardingData;
   lgpdHealthConsent: boolean;
   lgpdHealthConsentAt?: string;
   lgpdPhotoConsent: boolean;
   lgpdPhotoConsentAt?: string;
+  createdAt: string;
+}
+
+export interface StudentInviteInfo {
+  studentId: string;
+  studentName: string;
+  studentEmail: string;
+  goal: string;
+  planName: string;
+  inviteStatus: InviteStatus;
+  trainerId: string;
+  trainerName: string;
+  trainerCref?: string;
+  trainerCity?: string;
+  trainerSpecialties: string[];
+}
+
+export interface TrainingRequest {
+  id: string;
+  trainerId: string;
+  requesterName: string;
+  requesterEmail: string;
+  requesterPhone: string;
+  goal: string;
+  availability?: string;
+  message?: string;
+  status: TrainingRequestStatus;
+  studentId?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
+export interface TrainerReview {
+  id: string;
+  studentName: string;
+  rating: number;
+  comment?: string;
   createdAt: string;
 }
 
@@ -220,6 +301,14 @@ export interface PublicTrainerProfile {
   instagram?: string;
   phone?: string;
   publicSlug: string;
+  serviceMode: ServiceMode;
+  monthlyPriceCents?: number | null;
+  discoverableInDirectory?: boolean;
+  avatarUrl?: string;
+  plansSummary?: string;
+  serviceLocation?: string;
+  ratingAvg: number;
+  ratingCount: number;
 }
 
 export interface Anamnesis {
