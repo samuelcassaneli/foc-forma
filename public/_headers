@@ -16,6 +16,10 @@
   Content-Type: image/gif
   Cache-Control: public, max-age=2592000
 
+/icons/*.png
+  Content-Type: image/png
+  Cache-Control: public, max-age=2592000
+
 /icons/*.svg
   Content-Type: image/svg+xml
 
