@@ -86,6 +86,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       fullName: 'Novo Personal',
       email: 'novo@personal.com',
       trainerOnboardingCompleted: false,
+      cpfRegistered: false,
     });
     vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
     vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
@@ -101,7 +102,18 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     expect(
       await screen.findByText(/Bem-vindo\(a\) ao FOC Forma, Novo Personal/i)
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Continuar para especialidades e Pix/i }));
+    // Personal sem CPF (cadastro antigo): não pode pular, precisa de CREF válido e CPF
+    expect(screen.queryByRole('button', { name: /Pular configuração inicial/i })).toBeNull();
+    const next = screen.getByRole('button', { name: /Continuar para especialidades e Pix/i });
+    fireEvent.click(next);
+    expect(await screen.findByText(/CREF com formato inválido/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Registro CREF/i), { target: { value: '012345-G/SP' } });
+    fireEvent.change(screen.getByLabelText(/^CPF$/i), { target: { value: '111.111.111-11' } });
+    fireEvent.click(next);
+    expect(await screen.findByText(/Informe um CPF válido/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^CPF$/i), { target: { value: '529.982.247-25' } });
+    fireEvent.click(screen.getByLabelText(/Autorizo o FOC Forma a tratar meu CPF/i));
+    fireEvent.click(next);
     expect(screen.getByLabelText(/Chave Pix padrão/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Continuar para local e busca/i }));

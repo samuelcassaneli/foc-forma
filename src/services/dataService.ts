@@ -5,6 +5,7 @@ import { appAbsoluteUrl } from '../lib/appBase';
 import { isOwnerExempt } from '../lib/ownerBypass';
 import { BILLING_CONFIG } from '../lib/billingConfig';
 import { cleanCpf, isValidCpf } from '../domain/cpf';
+import { CREF_FORMAT_ERROR, normalizeCref } from '../domain/cref';
 import { isTurnstileEnabled } from '../lib/turnstile';
 import type {
   ActivityEventType,
@@ -204,10 +205,22 @@ export const dataService = {
       }
     }
 
+    // CPF do personal (migração 009): só se sabe SE existe; o número nunca sai do banco aqui
+    let cpfRegistered: boolean | undefined;
+    if (profile.role === 'personal') {
+      const { data: sens, error: sensErr } = await supabase
+        .from('profile_sensitive')
+        .select('user_id')
+        .eq('user_id', data.user.id)
+        .maybeSingle();
+      cpfRegistered = sensErr ? undefined : Boolean(sens);
+    }
+
     return {
       id: profile.id,
       role: profile.role as UserRole,
       fullName: profile.full_name,
+      cpfRegistered,
       // E-mail do Auth (confirmado), não o de profiles — base do bypass do dono no frontend
       email: (data.user.email ?? profile.email ?? '').toLowerCase(),
       phone: profile.phone ?? undefined,
@@ -260,10 +273,28 @@ export const dataService = {
     fullName: string;
     email: string;
     password: string;
-    cref?: string;
+    cref: string;
     phone?: string;
+    cpf: string;
+    cpfConsent: boolean;
     captchaToken?: string;
   }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
+    const cpf = cleanCpf(input.cpf);
+    if (!isValidCpf(cpf)) {
+      throw new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+    }
+    if (!input.cpfConsent) {
+      throw new Error(
+        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.'
+      );
+    }
+    // Só formato: não comprova que o CREF é real (os CREFs não têm API pública de consulta)
+    const cref = normalizeCref(input.cref);
+    if (!cref) throw new Error(CREF_FORMAT_ERROR);
+    if (isTurnstileEnabled() && !input.captchaToken) {
+      throw new Error('Conclua a verificação anti-robô antes de criar a conta.');
+    }
+
     const cleanEmail = input.email.trim().toLowerCase();
     const supabase = requireSupabaseClient();
     const redirectUrl = typeof window !== 'undefined' ? appAbsoluteUrl('/entrar') : undefined;
@@ -278,17 +309,19 @@ export const dataService = {
           role: 'personal',
           full_name: input.fullName.trim(),
           phone: input.phone?.trim() || null,
-          cref: input.cref?.trim() || null,
+          cref,
+          cpf,
+          cpf_consent: true,
         },
       },
     });
     if (error || !data.user) {
-      if (error?.message?.toLowerCase().includes('rate limit')) {
+      if (error?.message?.toLowerCase().includes('email rate limit')) {
         throw new Error(
           'Limite temporário de envio de e-mails atingido no servidor de autenticação. Aguarde alguns minutos ou configure um SMTP próprio no Supabase.'
         );
       }
-      throw new Error(error?.message || 'Não foi possível criar sua conta.');
+      throw this.mapSignupError(error?.message, 'Não foi possível criar sua conta.');
     }
 
     if (!data.session) {
@@ -302,7 +335,7 @@ export const dataService = {
         full_name: input.fullName.trim(),
         email: cleanEmail,
         phone: input.phone?.trim() || null,
-        cref: input.cref?.trim() || null,
+        cref,
       },
       { onConflict: 'id' }
     );
@@ -315,10 +348,54 @@ export const dataService = {
         fullName: input.fullName.trim(),
         email: cleanEmail,
         phone: input.phone?.trim(),
-        cref: input.cref?.trim(),
+        cref,
+        cpfRegistered: true,
       },
       emailConfirmationRequired: false,
     };
+  },
+
+  /**
+   * Personal antigo (sem CPF) registra o CPF no onboarding. 1 CPF = 1 conta; o banco limita
+   * tentativas para impedir enumeração de CPFs (RPC register_my_cpf, migração 009).
+   */
+  async registerMyCpf(actor: UserProfile, rawCpf: string, consent: boolean): Promise<void> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer registra CPF por aqui.');
+    }
+    const cpf = cleanCpf(rawCpf);
+    if (!isValidCpf(cpf)) {
+      throw new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+    }
+    if (!consent) {
+      throw new Error(
+        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.'
+      );
+    }
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('register_my_cpf', {
+      p_cpf: cpf,
+      p_consent: true,
+    });
+    if (error) {
+      if (/register_my_cpf/i.test(error.message)) {
+        throw new Error(
+          'Migração pendente no Supabase. Execute supabase/migrations/009_trainer_identity_cpf_cref.sql no SQL Editor.'
+        );
+      }
+      throw new Error(error.message);
+    }
+    const messages: Record<string, string> = {
+      invalido: 'CPF inválido. Confira os 11 dígitos e tente novamente.',
+      consentimento:
+        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.',
+      duplicado:
+        'Este CPF já está em uso em outra conta do FOC Forma. Cada CPF pode ter apenas uma conta.',
+      limite: 'Muitas tentativas de CPF. Aguarde 24 horas ou fale com o suporte.',
+      nao_permitido: 'Apenas o personal trainer registra CPF por aqui.',
+    };
+    if (data === 'ok' || data === 'ja_registrado') return;
+    throw new Error(messages[String(data)] ?? 'Não foi possível registrar o CPF.');
   },
 
   async getStudentInvite(token: string): Promise<StudentInviteInfo | null> {
@@ -364,6 +441,9 @@ export const dataService = {
     }
     if (msg.includes('CPF_INVALIDO')) {
       return new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+    }
+    if (msg.includes('CREF_INVALIDO')) {
+      return new Error(CREF_FORMAT_ERROR);
     }
     if (msg.includes('CPF_CONSENTIMENTO')) {
       return new Error(
@@ -418,7 +498,6 @@ export const dataService = {
       throw new Error('Conclua a verificação anti-robô antes de criar a conta.');
     }
 
-
     const cleanEmail = input.email.trim().toLowerCase();
     const supabase = requireSupabaseClient();
     const { data, error } = await supabase.auth.signUp({
@@ -458,7 +537,9 @@ export const dataService = {
       throw new Error(error.message);
     }
     if (error) {
-      throw new Error('Muitas solicitações de recuperação. Aguarde alguns minutos e tente novamente.');
+      throw new Error(
+        'Muitas solicitações de recuperação. Aguarde alguns minutos e tente novamente.'
+      );
     }
   },
 
@@ -551,7 +632,9 @@ export const dataService = {
       body: {
         email: email.trim().toLowerCase(),
         fullName: fullName.trim(),
-        inviteUrl: inviteToken ? appAbsoluteUrl(`/convite/${inviteToken}`) : appAbsoluteUrl('/entrar'),
+        inviteUrl: inviteToken
+          ? appAbsoluteUrl(`/convite/${inviteToken}`)
+          : appAbsoluteUrl('/entrar'),
       },
     });
     if (error || data?.sent === false) {
@@ -592,12 +675,7 @@ export const dataService = {
     actor: UserProfile,
     input: Omit<
       Student,
-      | 'id'
-      | 'trainerId'
-      | 'userId'
-      | 'createdAt'
-      | 'lgpdHealthConsent'
-      | 'lgpdPhotoConsent'
+      'id' | 'trainerId' | 'userId' | 'createdAt' | 'lgpdHealthConsent' | 'lgpdPhotoConsent'
     >
   ): Promise<Student> {
     if (actor.role !== 'personal') {
@@ -869,11 +947,7 @@ export const dataService = {
         steps_pt: ex.stepsPt,
         common_mistakes_pt: ex.commonMistakesPt,
       }));
-      const seeded = await supabase
-        .from('exercises')
-        .insert(seedRows)
-        .select('*')
-        .order('name_pt');
+      const seeded = await supabase.from('exercises').insert(seedRows).select('*').order('name_pt');
       if (!seeded.error && seeded.data) {
         data = seeded.data;
       }
@@ -976,9 +1050,7 @@ export const dataService = {
         .from('exercise-media')
         .upload(storagePath, input.mediaFile, { upsert: true });
       if (uploadErr) throw new Error(uploadErr.message);
-      const { data: pub } = supabase.storage
-        .from('exercise-media')
-        .getPublicUrl(storagePath);
+      const { data: pub } = supabase.storage.from('exercise-media').getPublicUrl(storagePath);
       finalMediaUrl = pub.publicUrl;
       finalMediaType = input.mediaFile.type.startsWith('video/') ? 'video' : 'gif';
     }
@@ -1211,13 +1283,9 @@ export const dataService = {
     const supabase = requireSupabaseClient();
     const channel = supabase
       .channel('foc-forma-checkins-live')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'workout_checkins' },
-        () => {
-          onChange();
-        }
-      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'workout_checkins' }, () => {
+        onChange();
+      })
       .subscribe();
 
     return () => {
@@ -1295,10 +1363,7 @@ export const dataService = {
   // --------------------------------------------------------------------------
   // AVALIAÇÕES FÍSICAS E FOTOS DE EVOLUÇÃO (COM GUARDA LGPD)
   // --------------------------------------------------------------------------
-  async listAssessments(
-    actor: UserProfile,
-    studentId?: string
-  ): Promise<PhysicalAssessment[]> {
+  async listAssessments(actor: UserProfile, studentId?: string): Promise<PhysicalAssessment[]> {
     const supabase = requireSupabaseClient();
     let query = supabase
       .from('assessments')
@@ -1791,7 +1856,9 @@ export const dataService = {
     if (actor.role === 'aluno') {
       const students = await this.listStudents(actor);
       if (!students[0]) {
-        throw new Error('Seu cadastro precisa estar vinculado a um personal para publicar na turma.');
+        throw new Error(
+          'Seu cadastro precisa estar vinculado a um personal para publicar na turma.'
+        );
       }
       trainerId = students[0].trainerId;
     }
@@ -1851,9 +1918,9 @@ export const dataService = {
       targetValue: Number(row.target_value),
       startsAt: row.starts_at,
       endsAt: row.ends_at,
-      participantStudentIds: ((row.challenge_participants ?? []) as Array<{ student_id: string }>).map(
-        (p) => p.student_id
-      ),
+      participantStudentIds: (
+        (row.challenge_participants ?? []) as Array<{ student_id: string }>
+      ).map((p) => p.student_id),
       createdAt: row.created_at,
     }));
   },
@@ -1898,7 +1965,10 @@ export const dataService = {
     const supabase = requireSupabaseClient();
     const { error } = await supabase
       .from('challenge_participants')
-      .upsert({ challenge_id: challengeId, student_id: studentId }, { onConflict: 'challenge_id,student_id' });
+      .upsert(
+        { challenge_id: challengeId, student_id: studentId },
+        { onConflict: 'challenge_id,student_id' }
+      );
     if (error) throw new Error(error.message);
   },
 
@@ -1939,7 +2009,9 @@ export const dataService = {
     input: Omit<HomeSession, 'id' | 'trainerId' | 'createdAt'>
   ): Promise<HomeSession> {
     if (actor.role !== 'personal') {
-      throw new Error('Apenas o personal trainer pode publicar sessões de treino em casa ou lives.');
+      throw new Error(
+        'Apenas o personal trainer pode publicar sessões de treino em casa ou lives.'
+      );
     }
     const supabase = requireSupabaseClient();
     const { data, error } = await supabase
@@ -2017,11 +2089,13 @@ export const dataService = {
     if (!cleanSlug) {
       throw new Error('Informe um identificador de link válido (ex.: samuel-personal).');
     }
+    const cref = normalizeCref(patch.cref ?? '');
+    if (!cref) throw new Error(CREF_FORMAT_ERROR);
 
     const supabase = requireSupabaseClient();
     const baseUpdate = {
       full_name: patch.fullName.trim(),
-      cref: patch.cref?.trim() || null,
+      cref,
       phone: patch.phone?.trim() || null,
       public_slug: cleanSlug,
       bio: patch.bio.trim(),
@@ -2060,9 +2134,7 @@ export const dataService = {
 
     if (error) {
       if (/column .* does not exist/i.test(error.message)) {
-        throw new Error(
-          'Execute as migrações 004, 005 e 007 (supabase/migrations) no SQL Editor.'
-        );
+        throw new Error('Execute as migrações 004, 005 e 007 (supabase/migrations) no SQL Editor.');
       }
       throw new Error(error.message);
     }
@@ -2281,10 +2353,18 @@ export const dataService = {
       publicSlug: string;
       publicProfileEnabled: boolean;
       discoverableInDirectory: boolean;
+      /** Só para personal antigo sem CPF registrado (migração 009). */
+      cpf?: string;
+      cpfConsent?: boolean;
     }
   ): Promise<void> {
     if (actor.role !== 'personal') {
       throw new Error('Apenas o personal trainer pode concluir o onboarding profissional.');
+    }
+    const cref = normalizeCref(input.cref ?? '');
+    if (!cref) throw new Error(CREF_FORMAT_ERROR);
+    if (input.cpf !== undefined) {
+      await this.registerMyCpf(actor, input.cpf, Boolean(input.cpfConsent));
     }
     const supabase = requireSupabaseClient();
     let finalAvatarUrl = input.avatarUrl?.trim() || null;
@@ -2311,7 +2391,7 @@ export const dataService = {
 
     const corePayload = {
       full_name: input.fullName.trim(),
-      cref: input.cref?.trim() || null,
+      cref,
       phone: input.phone?.trim() || null,
       updated_at: new Date().toISOString(),
     };

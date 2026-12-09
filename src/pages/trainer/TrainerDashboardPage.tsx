@@ -31,6 +31,7 @@ import type {
 } from '../../types/domain';
 import { EmptyStudentState } from '../../components/EmptyStudentState';
 import { TrainerOnboardingWizard } from '../../components/TrainerOnboardingWizard';
+import { isOwnerExempt } from '../../lib/ownerBypass';
 import { Button, daysUntil, formatDatePtBr, StatusBadge } from '../../components/ui';
 
 export function TrainerDashboardPage() {
@@ -138,8 +139,9 @@ export function TrainerDashboardPage() {
   if (
     user &&
     user.role === 'personal' &&
-    !onboardingDismissed &&
-    (forceOnboarding || !user.trainerOnboardingCompleted)
+    ((!onboardingDismissed && (forceOnboarding || !user.trainerOnboardingCompleted)) ||
+      // Personal sem CPF (cadastro anterior à migração 009) precisa registrar antes de seguir
+      (user.cpfRegistered === false && !isOwnerExempt(user)))
   ) {
     return (
       <TrainerOnboardingWizard
@@ -268,8 +270,8 @@ export function TrainerDashboardPage() {
                       <>
                         {' · '}
                         {st.onboardingData.experienceLevel} ·{' '}
-                        {st.onboardingData.availableDays.join(', ')} ({st.onboardingData.preferredTime}) ·{' '}
-                        {st.onboardingData.trainingLocation}
+                        {st.onboardingData.availableDays.join(', ')} (
+                        {st.onboardingData.preferredTime}) · {st.onboardingData.trainingLocation}
                       </>
                     )}
                   </p>
@@ -463,8 +465,8 @@ export function TrainerDashboardPage() {
                             key={h.exerciseName}
                             className="inline-flex items-center gap-1 rounded-md border border-[#bde4d0] bg-[#e7f5ee] px-2.5 py-1 text-xs font-semibold text-[#157F4C] tabular-nums"
                           >
-                            <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />+{h.deltaKg}{' '}
-                            kg em {h.exerciseName} ({h.loadKg} kg)
+                            <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />+{h.deltaKg} kg
+                            em {h.exerciseName} ({h.loadKg} kg)
                           </span>
                         ))}
                       </div>

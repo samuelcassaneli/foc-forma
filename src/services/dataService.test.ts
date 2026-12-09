@@ -85,13 +85,83 @@ describe('DataService — Ações do Admin bloqueadas para personal e aluno', ()
     const denied = /administrador/i;
     await expect(dataService.getAdminOverview(actor)).rejects.toThrow(denied);
     await expect(dataService.listUserActivityLogs(actor, { userId: 'x' })).rejects.toThrow(denied);
-    await expect(dataService.adminUpdateUser(actor, 'x', { role: 'admin' })).rejects.toThrow(denied);
-    await expect(dataService.adminUpdateStudentRecord(actor, 'x', 'pausado')).rejects.toThrow(denied);
-    await expect(
-      dataService.adminUpdateSubscription(actor, actor.id, 'cortesia')
-    ).rejects.toThrow(denied);
+    await expect(dataService.adminUpdateUser(actor, 'x', { role: 'admin' })).rejects.toThrow(
+      denied
+    );
+    await expect(dataService.adminUpdateStudentRecord(actor, 'x', 'pausado')).rejects.toThrow(
+      denied
+    );
+    await expect(dataService.adminUpdateSubscription(actor, actor.id, 'cortesia')).rejects.toThrow(
+      denied
+    );
     await expect(dataService.adminDeleteSubscription(actor, 'x')).rejects.toThrow(denied);
     await expect(dataService.adminDeleteUser(actor, 'x')).rejects.toThrow(denied);
     await expect(dataService.adminDeleteStudentRecord(actor, 'x')).rejects.toThrow(denied);
+  });
+});
+
+describe('Cadastro do personal — CPF e CREF (migração 009)', () => {
+  const base = {
+    fullName: 'Personal Teste',
+    email: 'personal@exemplo.com',
+    password: 'senha-segura-1',
+    cref: '012345-G/SP',
+    cpf: '529.982.247-25',
+    cpfConsent: true,
+  };
+
+  it('rejeita CPF inválido antes de chamar o servidor', async () => {
+    await expect(dataService.signUpPersonal({ ...base, cpf: '111.111.111-11' })).rejects.toThrow(
+      /CPF inválido/i
+    );
+    await expect(dataService.signUpPersonal({ ...base, cpf: '529.982.247-24' })).rejects.toThrow(
+      /CPF inválido/i
+    );
+  });
+
+  it('exige consentimento LGPD do CPF', async () => {
+    await expect(dataService.signUpPersonal({ ...base, cpfConsent: false })).rejects.toThrow(
+      /autorizar o uso do CPF/i
+    );
+  });
+
+  it('rejeita CREF vazio ou com formato inválido', async () => {
+    for (const cref of ['', 'abc', '000000-G/SP', '12345-X/SP', '12345-G/XX', '1234567']) {
+      await expect(dataService.signUpPersonal({ ...base, cref })).rejects.toThrow(/CREF/);
+    }
+  });
+
+  it('traduz CPF duplicado e CREF inválido vindos do banco', () => {
+    expect(
+      dataService.mapSignupError('CPF_DUPLICADO: este CPF já possui uma conta.', 'x').message
+    ).toMatch(/já possui uma conta/i);
+    expect(dataService.mapSignupError('CREF_INVALIDO: formato', 'x').message).toMatch(
+      /CREF com formato inválido/
+    );
+  });
+
+  it('onboarding recusa CREF inválido e CPF inválido do personal antigo', async () => {
+    const trainer: UserProfile = {
+      id: 'tr-1',
+      role: 'personal',
+      fullName: 'Personal',
+      email: 'p@exemplo.com',
+    };
+    const input = {
+      fullName: 'Personal',
+      bio: '',
+      specialties: [],
+      serviceMode: 'online' as const,
+      city: 'São Paulo',
+      publicSlug: 'personal',
+      publicProfileEnabled: true,
+      discoverableInDirectory: true,
+    };
+    await expect(
+      dataService.completeTrainerOnboarding(trainer, { ...input, cref: 'lixo' })
+    ).rejects.toThrow(/CREF/);
+    await expect(dataService.registerMyCpf(trainer, '123.456.789-00', true)).rejects.toThrow(
+      /CPF inválido/i
+    );
   });
 });

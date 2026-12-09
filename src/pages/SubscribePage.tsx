@@ -6,6 +6,8 @@ import { dataService } from '../services/dataService';
 import { BILLING_CONFIG, formatBrlFromCents } from '../lib/billingConfig';
 import { appPath } from '../lib/appBase';
 import { BrandMark, Button, Field, TextInput } from '../components/ui';
+import { CpfConsentFields } from '../components/CpfConsentFields';
+import { isValidCrefFormat } from '../domain/cref';
 
 export function SubscribePage() {
   const { user, signUpPersonal } = useAuth();
@@ -16,6 +18,9 @@ export function SubscribePage() {
   const [phone, setPhone] = useState(user?.phone || '');
   const [email, setEmail] = useState(user?.email || '');
   const [password, setPassword] = useState('');
+  const [cpf, setCpf] = useState('');
+  const [cpfConsent, setCpfConsent] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -50,7 +55,16 @@ export function SubscribePage() {
         return;
       }
 
-      const result = await signUpPersonal({ fullName, email, password, cref, phone });
+      const result = await signUpPersonal({
+        fullName,
+        email,
+        password,
+        cref,
+        phone,
+        cpf,
+        cpfConsent,
+        captchaToken: captchaToken ?? undefined,
+      });
       if (result.emailConfirmationRequired) {
         setInfoMessage(
           'Conta criada. Confirme o link enviado ao seu e-mail e entre no app: você será levado ao pagamento seguro do Mercado Pago para começar os 7 dias grátis.',
@@ -142,9 +156,18 @@ export function SubscribePage() {
                   />
                 </Field>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field label="CREF" htmlFor="sub-cref">
+                  <Field
+                    label="CREF"
+                    htmlFor="sub-cref"
+                    error={
+                      cref.trim() && !isValidCrefFormat(cref)
+                        ? 'Formato inválido. Ex.: 012345-G/SP'
+                        : undefined
+                    }
+                  >
                     <TextInput
                       id="sub-cref"
+                      required
                       value={cref}
                       onChange={(e) => setCref(e.target.value)}
                       placeholder="000000-G/UF"
@@ -172,6 +195,14 @@ export function SubscribePage() {
                     autoComplete="email"
                   />
                 </Field>
+                <CpfConsentFields
+                  idPrefix="sub"
+                  cpf={cpf}
+                  onCpfChange={setCpf}
+                  consent={cpfConsent}
+                  onConsentChange={setCpfConsent}
+                  onCaptchaToken={setCaptchaToken}
+                />
                 <Field
                   label="Crie sua senha de acesso"
                   htmlFor="sub-pass"

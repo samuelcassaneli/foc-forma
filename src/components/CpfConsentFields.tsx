@@ -8,7 +8,8 @@ interface CpfConsentFieldsProps {
   onCpfChange: (value: string) => void;
   consent: boolean;
   onConsentChange: (value: boolean) => void;
-  onCaptchaToken: (token: string | null) => void;
+  /** Omitir quando já há sessão (ex.: onboarding): não renderiza o anti-robô. */
+  onCaptchaToken?: (token: string | null) => void;
 }
 
 /**
@@ -65,7 +66,7 @@ export function CpfConsentFields({
         </span>
       </label>
 
-      <TurnstileWidget onToken={onCaptchaToken} />
+      {onCaptchaToken && <TurnstileWidget onToken={onCaptchaToken} />}
     </div>
   );
 }

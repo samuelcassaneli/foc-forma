@@ -45,6 +45,8 @@ export interface UserProfile {
   email: string;
   phone?: string;
   cref?: string;
+  /** Personal: CPF já registrado em profile_sensitive (o número nunca vem ao cliente). */
+  cpfRegistered?: boolean;
   createdAt?: string;
   studentRecordId?: string; // quando role === 'aluno', vincula ao registro em students
   publicSlug?: string;

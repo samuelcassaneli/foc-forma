@@ -17,6 +17,10 @@ import { Button, Field, TextInput } from './ui';
 import { PwaInstallStep } from './PwaInstallStep';
 import { TrainerLocationField } from './TrainerLocationField';
 import { useToast } from './ToastProvider';
+import { CpfConsentFields } from './CpfConsentFields';
+import { isValidCpf } from '../domain/cpf';
+import { CREF_FORMAT_ERROR, isValidCrefFormat } from '../domain/cref';
+import { isOwnerExempt } from '../lib/ownerBypass';
 
 const SUGGESTED_SPECIALTIES = [
   'Hipertrofia',
@@ -84,8 +88,27 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
     user.discoverableInDirectory ?? true
   );
 
+  // Personal antigo sem CPF registra aqui (migração 009); o dono isento não precisa
+  const needsCpf = user.cpfRegistered === false && !isOwnerExempt(user);
+  const [cpf, setCpf] = useState('');
+  const [cpfConsent, setCpfConsent] = useState(false);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const goToStep2 = () => {
+    // Formato do CREF apenas: não comprova que o registro é real (sem API pública dos CREFs)
+    if (!isValidCrefFormat(cref)) {
+      setError(CREF_FORMAT_ERROR);
+      return;
+    }
+    if (needsCpf && (!isValidCpf(cpf) || !cpfConsent)) {
+      setError('Informe um CPF válido e autorize o uso para verificação de identidade.');
+      return;
+    }
+    setError(null);
+    setStep(2);
+  };
 
   const toggleSpecialty = (spec: string) => {
     setSelectedSpecs((prev) =>
@@ -138,6 +161,7 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
         publicSlug,
         publicProfileEnabled,
         discoverableInDirectory: publicProfileEnabled && discoverableInDirectory,
+        ...(needsCpf ? { cpf, cpfConsent } : {}),
       });
 
       toast.success(
@@ -177,9 +201,11 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
             minutos.
           </p>
         </div>
-        <Button type="button" variant="ghost" onClick={handleSkipAll} className="text-xs">
-          Pular configuração inicial
-        </Button>
+        {!needsCpf && (
+          <Button type="button" variant="ghost" onClick={handleSkipAll} className="text-xs">
+            Pular configuração inicial
+          </Button>
+        )}
       </div>
 
       {/* Progresso das 4 etapas */}
@@ -266,9 +292,18 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
                   onChange={(e) => setFullName(e.target.value)}
                 />
               </Field>
-              <Field label="Registro CREF" htmlFor="tr-ob-cref">
+              <Field
+                label="Registro CREF"
+                htmlFor="tr-ob-cref"
+                error={
+                  cref.trim() && !isValidCrefFormat(cref)
+                    ? 'Formato inválido. Ex.: 012345-G/SP'
+                    : undefined
+                }
+              >
                 <TextInput
                   id="tr-ob-cref"
+                  required
                   value={cref}
                   onChange={(e) => setCref(e.target.value)}
                   placeholder="000000-G/SP"
@@ -295,8 +330,24 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
               />
             </Field>
 
+            {needsCpf && (
+              <CpfConsentFields
+                idPrefix="tr-ob"
+                cpf={cpf}
+                onCpfChange={setCpf}
+                consent={cpfConsent}
+                onConsentChange={setCpfConsent}
+              />
+            )}
+
+            {error && (
+              <p role="alert" className="text-sm text-[#B92B27]">
+                {error}
+              </p>
+            )}
+
             <div className="flex justify-end">
-              <Button type="button" variant="dark" onClick={() => setStep(2)}>
+              <Button type="button" variant="dark" onClick={goToStep2}>
                 Continuar para especialidades e Pix
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
