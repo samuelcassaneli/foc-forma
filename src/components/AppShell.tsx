@@ -1,0 +1,224 @@
+import { useState, type ReactNode } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import {
+  Activity,
+  ClipboardCheck,
+  Database,
+  Dumbbell,
+  LayoutDashboard,
+  Library,
+  LogOut,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+  WifiOff,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { BrandMark, StatusBadge } from './ui';
+
+interface NavItem {
+  to: string;
+  label: string;
+  shortLabel: string;
+  icon: typeof LayoutDashboard;
+}
+
+const TRAINER_NAV: NavItem[] = [
+  { to: '/personal', label: 'Painel', shortLabel: 'Painel', icon: LayoutDashboard },
+  { to: '/personal/alunos', label: 'Alunos', shortLabel: 'Alunos', icon: Users },
+  { to: '/personal/treinos', label: 'Treinos', shortLabel: 'Treinos', icon: Dumbbell },
+  { to: '/personal/exercicios', label: 'Exercícios', shortLabel: 'Exercícios', icon: Library },
+  { to: '/personal/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
+  { to: '/personal/evolucao', label: 'Evolução', shortLabel: 'Evolução', icon: TrendingUp },
+];
+
+const STUDENT_NAV: NavItem[] = [
+  { to: '/aluno', label: 'Meu Treino', shortLabel: 'Treino', icon: Dumbbell },
+  { to: '/aluno/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
+  { to: '/aluno/evolucao', label: 'Minha Evolução', shortLabel: 'Evolução', icon: TrendingUp },
+  { to: '/aluno/privacidade', label: 'Privacidade LGPD', shortLabel: 'LGPD', icon: ShieldCheck },
+];
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const { user, isSupabaseReady, isOnline, signOut } = useAuth();
+  const navigate = useNavigate();
+  const [showSupabaseInfo, setShowSupabaseInfo] = useState(false);
+
+  if (!user) return null;
+
+  const isTrainer = user.role === 'personal';
+  const navItems = isTrainer ? TRAINER_NAV : STUDENT_NAV;
+  // Navegação inferior mobile limitada a 5 itens (prioridade operacional)
+  const mobileNavItems = isTrainer ? TRAINER_NAV.slice(0, 5) : STUDENT_NAV;
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/entrar', { replace: true });
+  };
+
+  return (
+    <div className="min-h-dvh bg-[#f7f8f7] text-[#16181C] md:flex">
+      {/* Sidebar Desktop */}
+      <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col bg-[#16181C] text-[#f7f8f7] border-r border-[#272b33]">
+        <div className="flex h-16 items-center px-5 border-b border-[#272b33]">
+          <BrandMark />
+        </div>
+
+        <div className="px-4 pt-4 pb-2">
+          <div className="rounded-lg bg-[#20242b] px-3 py-2.5 border border-[#2c313b]">
+            <p className="text-xs text-[#9ea6b2]">
+              {isTrainer ? 'Área do Personal Trainer' : 'Área do Aluno'}
+            </p>
+            <p className="truncate text-sm font-semibold text-[#f7f8f7] mt-0.5">
+              {user.fullName}
+            </p>
+            {user.cref && (
+              <p className="text-xs text-[#35C8D8] mt-0.5 tabular-nums">CREF {user.cref}</p>
+            )}
+          </div>
+        </div>
+
+        <nav className="flex-1 space-y-1 px-3 py-3" aria-label="Navegação principal">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/personal' || item.to === '/aluno'}
+                className={({ isActive }) =>
+                  `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-[#232831] text-[#35C8D8]'
+                      : 'text-[#c9cfd8] hover:bg-[#1f232a] hover:text-[#f7f8f7]'
+                  }`
+                }
+              >
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-[#272b33] p-3 space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowSupabaseInfo((prev) => !prev)}
+            className="flex w-full min-h-11 items-center justify-between rounded-lg bg-[#20242b] px-3 py-2 text-left text-xs text-[#c9cfd8] hover:bg-[#282d36]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Database className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+              {isSupabaseReady ? 'Supabase conectado' : 'Modo Demo Local'}
+            </span>
+            <span className="text-[11px] text-[#35C8D8]">
+              {showSupabaseInfo ? 'Ocultar' : 'Status'}
+            </span>
+          </button>
+
+          {showSupabaseInfo && (
+            <div className="rounded-lg bg-[#111317] p-3 text-xs text-[#c9cfd8] border border-[#2c313b] space-y-1.5">
+              <p className="font-medium text-[#f7f8f7]">Integração Supabase</p>
+              {isSupabaseReady ? (
+                <p>Conectado via Auth + Postgres + RLS.</p>
+              ) : (
+                <p>
+                  Chaves ainda não configuradas. Preencha{' '}
+                  <code className="text-[#35C8D8]">VITE_SUPABASE_URL</code> e{' '}
+                  <code className="text-[#35C8D8]">VITE_SUPABASE_ANON_KEY</code> em{' '}
+                  <code className="text-[#35C8D8]">.env.local</code> (veja{' '}
+                  <code className="text-[#35C8D8]">SUPABASE_SETUP.md</code>).
+                </p>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[#c9cfd8] hover:bg-[#232831] hover:text-white"
+          >
+            <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Sair da conta</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Conteúdo Principal */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Topbar Mobile + Faixa de Status */}
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#dce1de] bg-white/95 px-4 backdrop-blur-sm md:hidden">
+          <div className="flex items-center gap-2">
+            <BrandMark compact />
+            <span className="font-display text-base font-bold text-[#16181C]">FOC Forma</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {!isSupabaseReady && <StatusBadge tone="brand">DEMO</StatusBadge>}
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Sair da conta"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-[#4a5058] hover:bg-[#eef1f0]"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          </div>
+        </header>
+
+        {/* Faixa de contexto (Demo local / Offline) */}
+        {(!isSupabaseReady || !isOnline) && (
+          <div className="border-b border-[#dce1de] bg-[#eef1f0] px-4 py-2 text-xs text-[#16181C] md:px-8">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+              {!isSupabaseReady && (
+                <p className="inline-flex items-center gap-2">
+                  <Activity className="h-3.5 w-3.5 text-[#0E7482] shrink-0" aria-hidden="true" />
+                  <span>
+                    <strong>Modo Demo Local:</strong> dados fictícios para validação. Integração
+                    Supabase pronta em <code className="font-mono text-[11px]">.env.local</code>.
+                  </span>
+                </p>
+              )}
+              {!isOnline && (
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#9A5B00]">
+                  <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  Sem conexão — operando em cache offline
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
+          <div className="mx-auto max-w-6xl">{children}</div>
+        </main>
+      </div>
+
+      {/* Bottom Navigation Mobile (<= 5 itens, alvos >= 44px) */}
+      <nav
+        aria-label="Navegação inferior"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#dce1de] bg-white px-2 pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <div className="mx-auto flex max-w-lg items-center justify-around">
+          {mobileNavItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/personal' || item.to === '/aluno'}
+                className={({ isActive }) =>
+                  `flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium transition-colors ${
+                    isActive ? 'text-[#0E7482]' : 'text-[#4a5058]'
+                  }`
+                }
+              >
+                <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                <span className="truncate">{item.shortLabel}</span>
+              </NavLink>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}

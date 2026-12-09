@@ -1,0 +1,709 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  Camera,
+  CheckCircle2,
+  FileDown,
+  Lock,
+  Plus,
+  ShieldAlert,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import {
+  calculateAge,
+  calculateBodyComposition,
+  compareAssessments,
+  getRequiredSkinfoldFields,
+} from '../domain/assessment';
+import { dataService } from '../services/dataService';
+import { downloadAssessmentPdf } from '../services/pdfReport';
+import type {
+  AssessmentProtocol,
+  Circumferences,
+  PhotoAngle,
+  PhysicalAssessment,
+  Skinfolds,
+  Student,
+} from '../types/domain';
+import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../components/ui';
+
+export function AssessmentsPage() {
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isTrainer = user?.role === 'personal';
+
+  const [students, setStudents] = useState<Student[]>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>(
+    searchParams.get('aluno') || ''
+  );
+  const [assessments, setAssessments] = useState<PhysicalAssessment[]>([]);
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Estado do formulário de nova avaliação
+  const [assessedAt, setAssessedAt] = useState(new Date().toISOString().slice(0, 10));
+  const [protocol, setProtocol] = useState<AssessmentProtocol>('pollock_3');
+  const [weightKg, setWeightKg] = useState(70);
+  const [heightCm, setHeightCm] = useState(170);
+  const [circ, setCirc] = useState<Circumferences>({
+    chestCm: 92,
+    waistCm: 78,
+    abdomenCm: 83,
+    hipCm: 98,
+    rightArmCm: 31,
+    leftArmCm: 31,
+    rightThighCm: 56,
+    leftThighCm: 56,
+    calfCm: 36,
+  });
+  const [skinfolds, setSkinfolds] = useState<Skinfolds>({
+    chestMm: 12,
+    midaxillaryMm: 14,
+    tricepsMm: 16,
+    subscapularMm: 14,
+    abdomenMm: 20,
+    suprailiacMm: 16,
+    thighMm: 22,
+  });
+  const [goals, setGoals] = useState('Evolução de composição corporal e força');
+  const [injuries, setInjuries] = useState('Sem restrições atuais');
+  const [medications, setMedications] = useState('Nenhum');
+  const [activityLevel, setActivityLevel] =
+    useState<PhysicalAssessment['anamnesis']['activityLevel']>('Intermediário');
+  const [sleepHours, setSleepHours] = useState(7.5);
+  const [parqCleared, setParqCleared] = useState(true);
+  const [recommendations, setRecommendations] = useState('');
+  const [photoFiles, setPhotoFiles] = useState<Partial<Record<PhotoAngle, File>>>({});
+
+  useEffect(() => {
+    if (!user) return;
+    dataService.listStudents(user).then((list) => {
+      setStudents(list);
+      const fromUrl = searchParams.get('aluno');
+      const valid = fromUrl && list.some((s) => s.id === fromUrl) ? fromUrl : list[0]?.id || '';
+      setSelectedStudentId(valid);
+    });
+  }, [user]);
+
+  const loadAssessments = async (studentId: string) => {
+    if (!user || !studentId) return;
+    const list = await dataService.listAssessments(user, studentId);
+    setAssessments(list);
+  };
+
+  useEffect(() => {
+    if (selectedStudentId) {
+      loadAssessments(selectedStudentId);
+    }
+  }, [user, selectedStudentId]);
+
+  const selectedStudent = students.find((s) => s.id === selectedStudentId) ?? null;
+
+  const livePreview = useMemo(() => {
+    if (!selectedStudent) return null;
+    const age = calculateAge(selectedStudent.birthDate, assessedAt);
+    return calculateBodyComposition({
+      weightKg,
+      heightCm,
+      ageYears: age,
+      sex: selectedStudent.sex,
+      protocol,
+      skinfolds,
+      circumferences: circ,
+    });
+  }, [selectedStudent, assessedAt, weightKg, heightCm, protocol, skinfolds, circ]);
+
+  const requiredFields = selectedStudent
+    ? getRequiredSkinfoldFields(protocol, selectedStudent.sex)
+    : [];
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !selectedStudent) return;
+    setError(null);
+    setFeedback(null);
+    setSaving(true);
+    try {
+      const photos = (Object.entries(photoFiles) as Array<[PhotoAngle, File | undefined]>)
+        .filter(([, f]) => Boolean(f))
+        .map(([angle, file]) => ({ angle, file: file! }));
+
+      await dataService.createAssessment(user, {
+        studentId: selectedStudent.id,
+        assessedAt,
+        protocol,
+        anamnesis: {
+          goals,
+          injuries,
+          medications,
+          activityLevel,
+          sleepHours,
+          parqCleared,
+        },
+        weightKg,
+        heightCm,
+        circumferences: circ,
+        skinfolds,
+        recommendations,
+        photos,
+      });
+
+      await loadAssessments(selectedStudent.id);
+      setShowForm(false);
+      setPhotoFiles({});
+      setRecommendations('');
+      setFeedback('Avaliação física registrada com composição corporal calculada e pronta para PDF.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao registrar avaliação.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleExportPdf = (assessment: PhysicalAssessment, idx: number) => {
+    if (!selectedStudent || !user) return;
+    const previous = assessments[idx + 1];
+    downloadAssessmentPdf({
+      student: selectedStudent,
+      current: assessment,
+      previous,
+      trainerName: isTrainer ? user.fullName : 'Personal Responsável FOC Forma',
+      trainerCref: user.cref,
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+            {isTrainer ? 'Avaliação Física Completa' : 'Minhas Avaliações Físicas'}
+          </h1>
+          <p className="mt-1 text-sm text-[#4a5058]">
+            {isTrainer
+              ? 'Anamnese, circunferências, protocolo Jackson & Pollock (3 ou 7 dobras), fotos autorizadas e relatório PDF.'
+              : 'Resultados da sua composição corporal, comparação histórica e relatório PDF para download.'}
+          </p>
+        </div>
+
+        {isTrainer && (
+          <Button
+            type="button"
+            variant={showForm ? 'secondary' : 'dark'}
+            onClick={() => {
+              setShowForm((prev) => !prev);
+              setError(null);
+            }}
+          >
+            {showForm ? (
+              <>
+                <X className="h-4 w-4" aria-hidden="true" />
+                Fechar formulário
+              </>
+            ) : (
+              <>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Nova avaliação
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+
+      {/* Seletor de aluno (somente Personal) */}
+      {isTrainer && students.length > 0 && (
+        <div className="max-w-md">
+          <Field label="Selecionar aluno" htmlFor="ass-student">
+            <select
+              id="ass-student"
+              value={selectedStudentId}
+              onChange={(e) => {
+                setSelectedStudentId(e.target.value);
+                setSearchParams({ aluno: e.target.value });
+              }}
+              className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
+            >
+              {students.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.fullName} ({st.sex === 'F' ? 'Feminino' : 'Masculino'})
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      )}
+
+      {feedback && (
+        <div
+          role="status"
+          className="inline-flex w-full items-center gap-2 rounded-lg border border-[#bde4d0] bg-[#e7f5ee] px-4 py-3 text-sm text-[#157F4C]"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {feedback}
+        </div>
+      )}
+
+      {/* Formulário de Nova Avaliação Física (Personal) */}
+      {isTrainer && showForm && selectedStudent && (
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-xl border border-[#c3cbc6] bg-white p-6 space-y-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef1f0] pb-4">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#16181C]">
+                Nova avaliação — {selectedStudent.fullName}
+              </h2>
+              <p className="text-xs text-[#4a5058]">
+                {calculateAge(selectedStudent.birthDate, assessedAt)} anos · Sexo:{' '}
+                {selectedStudent.sex === 'F' ? 'Feminino' : 'Masculino'}
+              </p>
+            </div>
+            <StatusBadge tone={selectedStudent.lgpdPhotoConsent ? 'brand' : 'warning'}>
+              {selectedStudent.lgpdPhotoConsent
+                ? 'Fotos LGPD autorizadas'
+                : 'Fotos bloqueadas (sem consentimento LGPD)'}
+            </StatusBadge>
+          </div>
+
+          {/* 1. Dados gerais + Protocolo */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Data da avaliação" htmlFor="ass-date">
+              <TextInput
+                id="ass-date"
+                type="date"
+                required
+                value={assessedAt}
+                onChange={(e) => setAssessedAt(e.target.value)}
+              />
+            </Field>
+            <Field label="Protocolo de dobras" htmlFor="ass-protocol">
+              <select
+                id="ass-protocol"
+                value={protocol}
+                onChange={(e) => setProtocol(e.target.value as AssessmentProtocol)}
+                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
+              >
+                <option value="pollock_3">Jackson &amp; Pollock 3 dobras</option>
+                <option value="pollock_7">Jackson &amp; Pollock 7 dobras</option>
+              </select>
+            </Field>
+            <Field label="Peso (kg)" htmlFor="ass-weight">
+              <TextInput
+                id="ass-weight"
+                type="number"
+                step={0.1}
+                min={30}
+                max={250}
+                required
+                value={weightKg}
+                onChange={(e) => setWeightKg(Number(e.target.value))}
+              />
+            </Field>
+            <Field label="Altura (cm)" htmlFor="ass-height">
+              <TextInput
+                id="ass-height"
+                type="number"
+                step={0.5}
+                min={120}
+                max={230}
+                required
+                value={heightCm}
+                onChange={(e) => setHeightCm(Number(e.target.value))}
+              />
+            </Field>
+          </div>
+
+          {/* 2. Anamnese */}
+          <div className="space-y-3 border-t border-[#eef1f0] pt-4">
+            <h3 className="font-display text-sm font-bold text-[#16181C]">Anamnese</h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Objetivos" htmlFor="an-goals">
+                <TextInput id="an-goals" value={goals} onChange={(e) => setGoals(e.target.value)} />
+              </Field>
+              <Field label="Lesões / Restrições articulares" htmlFor="an-inj">
+                <TextInput
+                  id="an-inj"
+                  value={injuries}
+                  onChange={(e) => setInjuries(e.target.value)}
+                />
+              </Field>
+              <Field label="Medicamentos em uso" htmlFor="an-med">
+                <TextInput
+                  id="an-med"
+                  value={medications}
+                  onChange={(e) => setMedications(e.target.value)}
+                />
+              </Field>
+              <Field label="Nível atual de atividade" htmlFor="an-lvl">
+                <select
+                  id="an-lvl"
+                  value={activityLevel}
+                  onChange={(e) =>
+                    setActivityLevel(
+                      e.target.value as PhysicalAssessment['anamnesis']['activityLevel']
+                    )
+                  }
+                  className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
+                >
+                  <option value="Sedentário">Sedentário</option>
+                  <option value="Iniciante">Iniciante</option>
+                  <option value="Intermediário">Intermediário</option>
+                  <option value="Avançado">Avançado</option>
+                </select>
+              </Field>
+              <Field label="Horas médias de sono" htmlFor="an-sleep">
+                <TextInput
+                  id="an-sleep"
+                  type="number"
+                  step={0.5}
+                  min={3}
+                  max={14}
+                  value={sleepHours}
+                  onChange={(e) => setSleepHours(Number(e.target.value))}
+                />
+              </Field>
+              <div className="flex items-end pb-2">
+                <label className="inline-flex items-center gap-2 text-sm text-[#16181C]">
+                  <input
+                    type="checkbox"
+                    checked={parqCleared}
+                    onChange={(e) => setParqCleared(e.target.checked)}
+                    className="h-4 w-4 accent-[#0E7482]"
+                  />
+                  PAR-Q sem restrição para exercício
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Dobras Cutâneas (dinâmicas por protocolo + sexo) */}
+          <div className="space-y-3 border-t border-[#eef1f0] pt-4">
+            <h3 className="font-display text-sm font-bold text-[#16181C]">
+              Dobras Cutâneas ({protocol === 'pollock_7' ? '7 dobras' : '3 dobras'})
+            </h3>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {requiredFields.map((field) => (
+                <Field key={field.key} label={field.label} htmlFor={`sf-${field.key}`}>
+                  <TextInput
+                    id={`sf-${field.key}`}
+                    type="number"
+                    step={0.5}
+                    min={2}
+                    max={80}
+                    required
+                    value={skinfolds[field.key] ?? 0}
+                    onChange={(e) =>
+                      setSkinfolds((prev) => ({
+                        ...prev,
+                        [field.key]: Number(e.target.value),
+                      }))
+                    }
+                  />
+                </Field>
+              ))}
+            </div>
+          </div>
+
+          {/* 4. Circunferências */}
+          <div className="space-y-3 border-t border-[#eef1f0] pt-4">
+            <h3 className="font-display text-sm font-bold text-[#16181C]">Circunferências (cm)</h3>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {(
+                [
+                  ['chestCm', 'Tórax'],
+                  ['waistCm', 'Cintura'],
+                  ['abdomenCm', 'Abdômen'],
+                  ['hipCm', 'Quadril'],
+                  ['rightArmCm', 'Braço Dir.'],
+                  ['leftArmCm', 'Braço Esq.'],
+                  ['rightThighCm', 'Coxa Dir.'],
+                  ['leftThighCm', 'Coxa Esq.'],
+                  ['calfCm', 'Panturrilha'],
+                ] as Array<[keyof Circumferences, string]>
+              ).map(([key, label]) => (
+                <Field key={key} label={`${label} (cm)`} htmlFor={`circ-${key}`}>
+                  <TextInput
+                    id={`circ-${key}`}
+                    type="number"
+                    step={0.5}
+                    min={10}
+                    max={200}
+                    value={circ[key] ?? ''}
+                    onChange={(e) =>
+                      setCirc((prev) => ({
+                        ...prev,
+                        [key]: e.target.value ? Number(e.target.value) : undefined,
+                      }))
+                    }
+                  />
+                </Field>
+              ))}
+            </div>
+          </div>
+
+          {/* Prévia em Tempo Real da Composição Corporal */}
+          {livePreview && (
+            <div className="rounded-xl bg-[#16181C] p-4 text-[#f7f8f7]">
+              <p className="text-xs font-medium text-[#35C8D8]">
+                Prévia calculada em tempo real (Siri + Jackson &amp; Pollock)
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4 tabular-nums">
+                <div>
+                  <p className="text-xs text-[#9ea6b2]">IMC</p>
+                  <p className="font-display text-xl font-bold">{livePreview.bmi}</p>
+                  <p className="text-[11px] text-[#c9cfd8]">{livePreview.bmiClassification}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#9ea6b2]">% de Gordura</p>
+                  <p className="font-display text-xl font-bold text-[#35C8D8]">
+                    {livePreview.bodyFatPercent}%
+                  </p>
+                  <p className="text-[11px] text-[#c9cfd8]">{livePreview.bodyFatClassification}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#9ea6b2]">Massa Magra</p>
+                  <p className="font-display text-xl font-bold">{livePreview.leanMassKg} kg</p>
+                  <p className="text-[11px] text-[#c9cfd8]">
+                    Gorda: {livePreview.fatMassKg} kg
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-[#9ea6b2]">Relação Cintura/Quadril</p>
+                  <p className="font-display text-xl font-bold">
+                    {livePreview.waistHipRatio ?? '—'}
+                  </p>
+                  <p className="text-[11px] text-[#c9cfd8]">
+                    Risco: {livePreview.waistHipRisk ?? '—'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 5. Fotos de Evolução (Guarda LGPD) */}
+          <div className="space-y-3 border-t border-[#eef1f0] pt-4">
+            <h3 className="flex items-center gap-2 font-display text-sm font-bold text-[#16181C]">
+              <Camera className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+              Fotos de Evolução (LGPD)
+            </h3>
+            {!selectedStudent.lgpdPhotoConsent ? (
+              <div className="flex items-start gap-3 rounded-lg border border-[#f2d6a6] bg-[#fef4e4] p-4 text-xs text-[#9A5B00]">
+                <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">Envio de fotos bloqueado por privacidade (LGPD)</p>
+                  <p className="mt-0.5">
+                    Este aluno ainda não autorizou o armazenamento de fotos de evolução na tela
+                    &quot;Privacidade LGPD&quot; do acesso dele. A avaliação pode ser salva
+                    normalmente sem fotos.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {(['frente', 'lateral', 'costas'] as PhotoAngle[]).map((angle) => (
+                  <label
+                    key={angle}
+                    className="flex min-h-14 cursor-pointer flex-col justify-center rounded-lg border border-dashed border-[#c3cbc6] bg-[#f7f8f7] px-3.5 py-2.5 text-xs hover:border-[#0E7482]"
+                  >
+                    <span className="font-semibold capitalize text-[#16181C]">
+                      Foto — {angle}
+                    </span>
+                    <span className="truncate text-[#4a5058]">
+                      {photoFiles[angle]?.name || 'Selecionar imagem (opcional)'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) =>
+                        setPhotoFiles((prev) => ({
+                          ...prev,
+                          [angle]: e.target.files?.[0],
+                        }))
+                      }
+                      className="sr-only"
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 6. Recomendações */}
+          <Field label="Recomendações do personal para o relatório PDF" htmlFor="ass-rec">
+            <textarea
+              id="ass-rec"
+              rows={3}
+              required
+              value={recommendations}
+              onChange={(e) => setRecommendations(e.target.value)}
+              placeholder="Descreva prioridades de treino, progressão de carga e orientações até a próxima reavaliação..."
+              className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2.5 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
+            />
+          </Field>
+
+          {error && (
+            <p role="alert" className="rounded-lg bg-[#fdecec] px-3.5 py-2.5 text-sm text-[#B92B27]">
+              {error}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setShowForm(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary" disabled={saving}>
+              {saving ? 'Salvando avaliação...' : 'Registrar avaliação física'}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {/* Histórico de Avaliações */}
+      {assessments.length === 0 ? (
+        <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
+          <p className="text-sm font-semibold text-[#16181C]">
+            Nenhuma avaliação física registrada ainda.
+          </p>
+          <p className="mt-1 text-xs text-[#4a5058]">
+            {isTrainer
+              ? 'Clique em "Nova avaliação" para registrar anamnese, dobras cutâneas e gerar o primeiro relatório PDF.'
+              : 'Assim que seu personal registrar sua avaliação física, os resultados e o PDF aparecerão aqui.'}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {assessments.map((assessment, idx) => {
+            const prev = assessments[idx + 1];
+            const delta = compareAssessments(assessment, prev);
+            return (
+              <article
+                key={assessment.id}
+                className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#eef1f0] pb-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-lg font-bold text-[#16181C]">
+                        Avaliação de {formatDatePtBr(assessment.assessedAt)}
+                      </h2>
+                      <StatusBadge tone="brand">
+                        {assessment.protocol === 'pollock_7' ? 'Pollock 7 dobras' : 'Pollock 3 dobras'}
+                      </StatusBadge>
+                      {idx === 0 && <StatusBadge tone="success">Mais recente</StatusBadge>}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#4a5058]">
+                      Nível: {assessment.anamnesis.activityLevel} · Sono:{' '}
+                      {assessment.anamnesis.sleepHours}h · PAR-Q:{' '}
+                      {assessment.anamnesis.parqCleared ? 'Liberado' : 'Atenção'}
+                    </p>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="dark"
+                    onClick={() => handleExportPdf(assessment, idx)}
+                    className="min-h-10 px-3.5 text-xs"
+                  >
+                    <FileDown className="h-4 w-4" aria-hidden="true" />
+                    Exportar Relatório PDF
+                  </Button>
+                </div>
+
+                {/* Indicadores da avaliação com variação vs anterior */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 tabular-nums">
+                  <div className="rounded-lg bg-[#f7f8f7] p-3 border border-[#eef1f0]">
+                    <p className="text-xs text-[#4a5058]">Peso</p>
+                    <p className="mt-1 font-display text-xl font-bold text-[#16181C]">
+                      {assessment.weightKg.toFixed(1)} kg
+                    </p>
+                    {delta && (
+                      <p className="text-xs text-[#0E7482]">
+                        {delta.weightDeltaKg > 0 ? '+' : ''}
+                        {delta.weightDeltaKg} kg vs anterior
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="rounded-lg bg-[#f7f8f7] p-3 border border-[#eef1f0]">
+                    <p className="text-xs text-[#4a5058]">Gordura corporal</p>
+                    <p className="mt-1 font-display text-xl font-bold text-[#16181C]">
+                      {assessment.composition.bodyFatPercent.toFixed(1)}%
+                    </p>
+                    <p className="text-xs text-[#4a5058]">
+                      {assessment.composition.bodyFatClassification}
+                      {delta
+                        ? ` (${delta.bodyFatDeltaPercent > 0 ? '+' : ''}${delta.bodyFatDeltaPercent} pp)`
+                        : ''}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg bg-[#f7f8f7] p-3 border border-[#eef1f0]">
+                    <p className="text-xs text-[#4a5058]">Massa magra</p>
+                    <p className="mt-1 font-display text-xl font-bold text-[#16181C]">
+                      {assessment.composition.leanMassKg.toFixed(1)} kg
+                    </p>
+                    {delta && (
+                      <p className="text-xs text-[#157F4C]">
+                        {delta.leanMassDeltaKg > 0 ? '+' : ''}
+                        {delta.leanMassDeltaKg} kg vs anterior
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="rounded-lg bg-[#f7f8f7] p-3 border border-[#eef1f0]">
+                    <p className="text-xs text-[#4a5058]">IMC / Cintura</p>
+                    <p className="mt-1 font-display text-xl font-bold text-[#16181C]">
+                      {assessment.composition.bmi.toFixed(1)}
+                    </p>
+                    <p className="text-xs text-[#4a5058]">
+                      Cintura: {assessment.circumferences.waistCm ?? '—'} cm
+                    </p>
+                  </div>
+                </div>
+
+                {/* Recomendações do personal */}
+                <div className="rounded-lg bg-[#f7f8f7] p-3.5 text-xs text-[#16181C] border border-[#eef1f0]">
+                  <p className="font-semibold">Recomendações do personal:</p>
+                  <p className="mt-1 leading-relaxed text-[#4a5058]">
+                    {assessment.recommendations}
+                  </p>
+                </div>
+
+                {/* Fotos se houver e com consentimento ativo */}
+                {assessment.photos.length > 0 && selectedStudent?.lgpdPhotoConsent && (
+                  <div className="space-y-2">
+                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4a5058]">
+                      <Lock className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
+                      Fotos privadas desta avaliação (consentimento LGPD verificado)
+                    </p>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      {assessment.photos.map((photo) => (
+                        <figure
+                          key={photo.id}
+                          className="overflow-hidden rounded-lg border border-[#dce1de] bg-[#16181C]"
+                        >
+                          <img
+                            src={photo.url}
+                            alt={`Foto de evolução (${photo.angle}) em ${formatDatePtBr(photo.takenAt)}`}
+                            className="h-56 w-full object-contain bg-[#16181C]"
+                          />
+                          <figcaption className="px-3 py-1.5 text-xs capitalize text-[#c9cfd8]">
+                            {photo.angle} · {formatDatePtBr(photo.takenAt)}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

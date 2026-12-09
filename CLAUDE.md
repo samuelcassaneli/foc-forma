@@ -162,6 +162,30 @@ skill não existir nesse diretório, registrar aqui qual faltou.
 3. Samuel confirma o uso dos GIFs do ExerciseDB V1 (ver "ATENÇÃO" acima).
 
 ## Decisões
-- (preencher conforme o trabalho avança)
+- **09/dez/2026 — Nome escolhido:** FOC Forma (Samuel). Build autônomo iniciado em 09/dez/2026.
+- **09/dez/2026 — Stack Frontend:** React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + `vite-plugin-pwa` (Workbox) + React Router v7 + Recharts + jsPDF + Lucide React.
+  - *Motivo:* PWA web offline-first (o aluno consulta treino, cadência e faz check-in na academia mesmo com sinal ruim), deploy estático gratuito sem servidor intermediário, falando direto com o Supabase Free via Auth + Postgres RLS + Storage.
+- **09/dez/2026 — Arquitetura Dual-Mode (Supabase pronto + Modo Demo Local):**
+  - Integração Supabase preparada em `src/lib/supabase.ts`, `.env.example`, `SUPABASE_SETUP.md` e `supabase/migrations/001_initial_schema.sql` (todas as tabelas, políticas RLS separando personal vs. aluno e buckets `exercise-media` e `evolution-photos`).
+  - **Onde entram as chaves do Samuel:** arquivo `.env.local` (nunca commitado) com `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` (somente chave `anon`, nunca `service_role`), lidas em `src/lib/supabase.ts`.
+  - Enquanto as variáveis estiverem vazias, o app opera automaticamente no **Modo Demo Local** (`localStorage`, claramente identificado com badge `DEMO` e faixa de aviso), com isolamento de acesso espelhando o RLS do Postgres para validação completa de ponta a ponta.
+- **09/dez/2026 — Animações de Exercícios e Mitigação de Rate-Limit/Offline:**
+  - Durante o build, validamos em tempo real que `https://oss.exercisedb.dev/api/v1` aplica rate-limit HTTP 429 em rajadas.
+  - Implementamos camada tripla: (1) catálogo pt-BR curado com 14 exercícios iniciais e IDs verificados do ExerciseDB V1 OSS + script `npm run vendor:gifs` (`scripts/vendor-exercise-gifs.mjs`) para vendoring; (2) guia biomecânico animado em SVG offline renderizado imediatamente até o GIF carregar ou quando offline; (3) upload de GIF/vídeo MP4/WebM próprio pelo personal trainer diretamente na Biblioteca de Exercícios.
+- **09/dez/2026 — Protocolos de Avaliação Física & Relatório PDF:**
+  - Implementados **Jackson & Pollock 3 dobras** (homens: peitoral, abdominal, coxa; mulheres: tricipital, supra-ilíaca, coxa) e **Jackson & Pollock 7 dobras**, com equação de Siri, IMC, massa magra/gorda e Relação Cintura-Quadril (RCQ), calculados em tempo real no formulário (`src/domain/assessment.ts`).
+  - Relatório PDF gerado no cliente via `jsPDF` (`src/services/pdfReport.ts`) com comparação automática frente à avaliação anterior, perimetria, dobras, anamnese resumida, recomendações do personal e aviso LGPD.
+- **09/dez/2026 — LGPD e Privacidade de Dados Sensíveis:**
+  - Consentimento explícito obrigatório para dados de saúde (gate de primeiro acesso para alunos pendentes — demonstrado na conta `Marina Oliveira (DEMO)`).
+  - Consentimento separado e revogável para fotos de evolução; o backend (RLS SQL + `dataService`) e a UI bloqueiam upload e exibição de fotos sem autorização explícita (demonstrado na conta `Lucas Ferreira (DEMO)`).
+- **09/dez/2026 — Identidade Visual e Skills:**
+  - Skills `impeccable` e `ui-ux-pro-max` encontradas e aplicadas (`PRODUCT.md` criado; `impeccable detect --json src` retornou `[]`, zero alertas).
+  - Paleta FOC Smart aplicada sem emojis e sem neon (`#f7f8f7`, `#16181C`, `#35C8D8` + variante acessível `#0E7482` sobre fundos claros para contraste WCAG AA >= 4,5:1), fontes Inter + Space Grotesk, sem preços em telas públicas.
 
-- Nome escolhido 09/dez/2026: FOC Forma (Samuel). Build com agy iniciado em 09/dez.
+## Verificação e Testes por Módulo (09/dez/2026)
+- **Módulo Domínio (Pollock 3/7, IMC, RCQ, comparativo):** `src/domain/assessment.test.ts` — 6/6 testes aprovados.
+- **Módulo Dados / RBAC / LGPD:** `src/services/dataService.test.ts` — 4/4 testes aprovados (isolamento personal vs. aluno, bloqueio/liberação de fotos LGPD, check-ins e restrição de escrita).
+- **Módulo Relatório PDF:** `src/services/pdfReport.test.ts` — 1/1 teste aprovado (PDF válido gerado com delta comparativo).
+- **Módulo Fluxos Integrados (Auth, Painel Personal, Treino Aluno, Check-in, Gate LGPD):** `src/App.test.tsx` — 5/5 testes aprovados.
+- **Typecheck + Build PWA:** `npm run lint` (`tsc --noEmit`) e `npm run build` (`tsc -b && vite build` com geração de `dist/manifest.webmanifest` e `dist/sw.js`) concluídos com zero erros.
+- **Verificação E2E em Navegador Real (Chromium headless 1440px e 375px):** todos os fluxos validados sem erros de console, sem overflow horizontal, download real de relatório PDF validado, cache/manifesto PWA verificado e revisão visual das capturas concluída.

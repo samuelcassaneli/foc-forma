@@ -1,0 +1,150 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { AppShell } from './components/AppShell';
+import { AuthPage } from './pages/AuthPage';
+import { TrainerDashboardPage } from './pages/trainer/TrainerDashboardPage';
+import { StudentsPage } from './pages/trainer/StudentsPage';
+import { WorkoutsBuilderPage } from './pages/trainer/WorkoutsBuilderPage';
+import { ExercisesLibraryPage } from './pages/trainer/ExercisesLibraryPage';
+import { StudentWorkoutPage } from './pages/student/StudentWorkoutPage';
+import { StudentPrivacyPage } from './pages/student/StudentPrivacyPage';
+import { AssessmentsPage } from './pages/AssessmentsPage';
+import { EvolutionPage } from './pages/EvolutionPage';
+import type { UserRole } from './types/domain';
+import type { ReactNode } from 'react';
+
+function RoleRoute({
+  allowedRole,
+  children,
+}: {
+  allowedRole: UserRole;
+  children: ReactNode;
+}) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] text-sm text-[#4a5058]">
+        Carregando FOC Forma...
+      </div>
+    );
+  }
+  if (!user) {
+    return <Navigate to="/entrar" replace />;
+  }
+  if (user.role !== allowedRole) {
+    return <Navigate to={user.role === 'personal' ? '/personal' : '/aluno'} replace />;
+  }
+  return <AppShell>{children}</AppShell>;
+}
+
+function RootRedirect() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Navigate to="/entrar" replace />;
+  return <Navigate to={user.role === 'personal' ? '/personal' : '/aluno'} replace />;
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<RootRedirect />} />
+      <Route path="/entrar" element={<AuthPage />} />
+
+      {/* Rotas exclusivas do Personal Trainer */}
+      <Route
+        path="/personal"
+        element={
+          <RoleRoute allowedRole="personal">
+            <TrainerDashboardPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/personal/alunos"
+        element={
+          <RoleRoute allowedRole="personal">
+            <StudentsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/personal/treinos"
+        element={
+          <RoleRoute allowedRole="personal">
+            <WorkoutsBuilderPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/personal/exercicios"
+        element={
+          <RoleRoute allowedRole="personal">
+            <ExercisesLibraryPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/personal/avaliacoes"
+        element={
+          <RoleRoute allowedRole="personal">
+            <AssessmentsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/personal/evolucao"
+        element={
+          <RoleRoute allowedRole="personal">
+            <EvolutionPage />
+          </RoleRoute>
+        }
+      />
+
+      {/* Rotas exclusivas do Aluno */}
+      <Route
+        path="/aluno"
+        element={
+          <RoleRoute allowedRole="aluno">
+            <StudentWorkoutPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/aluno/avaliacoes"
+        element={
+          <RoleRoute allowedRole="aluno">
+            <AssessmentsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/aluno/evolucao"
+        element={
+          <RoleRoute allowedRole="aluno">
+            <EvolutionPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/aluno/privacidade"
+        element={
+          <RoleRoute allowedRole="aluno">
+            <StudentPrivacyPage />
+          </RoleRoute>
+        }
+      />
+
+      <Route path="*" element={<RootRedirect />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
