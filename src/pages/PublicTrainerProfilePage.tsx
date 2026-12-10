@@ -24,6 +24,8 @@ import {
 } from '../components/ui';
 import { useToast } from '../components/ToastProvider';
 import { formatAreaLabel } from '../domain/geo';
+import { PhoneInput } from '../components/PhoneInput';
+import { assertValidPhone } from '../domain/phone';
 
 function formatPriceMonthly(cents?: number | null): string {
   if (cents === null || cents === undefined || cents <= 0) return 'Sob consulta';
@@ -83,6 +85,7 @@ export function PublicTrainerProfilePage() {
     if (!profile) return;
     setSubmitting(true);
     try {
+      assertValidPhone(reqPhone, { required: true });
       await dataService.submitTrainingRequest({
         trainerId: profile.id,
         requesterName: reqName,
@@ -325,11 +328,11 @@ export function PublicTrainerProfilePage() {
                 />
               </Field>
               <Field label="WhatsApp / Telefone" htmlFor="req-phone">
-                <TextInput
+                <PhoneInput
                   id="req-phone"
                   required
                   value={reqPhone}
-                  onChange={(e) => setReqPhone(e.target.value)}
+                  onChange={setReqPhone}
                   placeholder="(11) 99999-9999"
                 />
               </Field>

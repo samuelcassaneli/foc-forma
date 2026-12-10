@@ -21,6 +21,8 @@ import { CpfConsentFields } from './CpfConsentFields';
 import { isValidCpf } from '../domain/cpf';
 import { CREF_FORMAT_ERROR, isValidCrefFormat } from '../domain/cref';
 import { isOwnerExempt } from '../lib/ownerBypass';
+import { PhoneInput } from './PhoneInput';
+import { assertValidPhone } from '../domain/phone';
 
 const SUGGESTED_SPECIALTIES = [
   'Hipertrofia',
@@ -130,6 +132,7 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
     setError(null);
     setSaving(true);
     try {
+      assertValidPhone(phone);
       const extraList = extraSpec
         .split(',')
         .map((s) => s.trim())
@@ -310,10 +313,10 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
                 />
               </Field>
               <Field label="WhatsApp profissional" htmlFor="tr-ob-phone">
-                <TextInput
+                <PhoneInput
                   id="tr-ob-phone"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={setPhone}
                   placeholder="(11) 99999-9999"
                 />
               </Field>

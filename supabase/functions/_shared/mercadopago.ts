@@ -1,5 +1,7 @@
 import { env } from './env.ts';
 
+export { emailIdentity, isSameEmailIdentity, maskEmail } from './mpEmail.ts';
+
 const MP_API = 'https://api.mercadopago.com';
 
 export class MercadoPagoError extends Error {
@@ -46,26 +48,6 @@ export function mpCredentialKind(): 'teste' | 'producao' | 'desconhecida' {
   return 'desconhecida';
 }
 
-/**
- * Identidade de e-mail para comparar pagador e recebedor: minúsculas, sem o sufixo +tag e,
- * no Gmail, sem pontos (o Gmail entrega a.b+x@gmail.com na mesma caixa de ab@gmail.com).
- */
-export function emailIdentity(email: string | null | undefined): string {
-  const clean = (email ?? '').trim().toLowerCase();
-  const at = clean.lastIndexOf('@');
-  if (at <= 0) return clean;
-  let local = clean.slice(0, at).split('+')[0];
-  let domain = clean.slice(at + 1);
-  if (domain === 'googlemail.com') domain = 'gmail.com';
-  if (domain === 'gmail.com') local = local.replace(/\./g, '');
-  return `${local}@${domain}`;
-}
-
-export function isSameEmailIdentity(a: string | null | undefined, b: string | null | undefined): boolean {
-  const x = emailIdentity(a);
-  return Boolean(x) && x === emailIdentity(b);
-}
-
 export interface MpCollectorAccount {
   id: number | string | null;
   email: string | null;
@@ -82,13 +64,6 @@ export async function getCollectorAccount(): Promise<MpCollectorAccount> {
   return collectorCache;
 }
 
-/** E-mail mascarado para log (ab***@gmail.com). */
-export function maskEmail(email: string | null | undefined): string {
-  const clean = (email ?? '').trim();
-  const at = clean.lastIndexOf('@');
-  if (at <= 0) return '***';
-  return `${clean.slice(0, Math.min(2, at))}***${clean.slice(at)}`;
-}
 
 /** Chamada autenticada à API do Mercado Pago. Nunca loga o token. */
 export async function mpFetch<T = Record<string, unknown>>(

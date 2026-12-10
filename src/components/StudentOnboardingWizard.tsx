@@ -22,6 +22,8 @@ import type {
 import { Button, Field, StatusBadge, TextInput } from './ui';
 import { PwaInstallStep } from './PwaInstallStep';
 import { useToast } from './ToastProvider';
+import { PhoneInput } from './PhoneInput';
+import { assertValidPhone } from '../domain/phone';
 
 const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] as const;
 
@@ -105,6 +107,14 @@ export function StudentOnboardingWizard({
     }
 
     setSaving(true);
+    try {
+      assertValidPhone(phone, { required: true });
+    } catch (err) {
+      setSaving(false);
+      setError(err instanceof Error ? err.message : 'Telefone inválido.');
+      return;
+    }
+
     try {
       const onboardingData: StudentOnboardingData = {
         experienceLevel,
@@ -248,11 +258,11 @@ export function StudentOnboardingWizard({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="WhatsApp / Telefone" htmlFor="ob-phone">
-                <TextInput
+                <PhoneInput
                   id="ob-phone"
                   required
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={setPhone}
                   placeholder="(11) 99999-9999"
                 />
               </Field>

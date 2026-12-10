@@ -10,6 +10,8 @@ import { CpfConsentFields } from '../components/CpfConsentFields';
 import { CREF_FORMAT_ERROR, isValidCrefFormat } from '../domain/cref';
 import { CPF_CONSENT_MESSAGE, CPF_INVALID_MESSAGE, isValidCpf } from '../domain/cpf';
 import { isTurnstileEnabled } from '../lib/turnstile';
+import { PhoneInput } from '../components/PhoneInput';
+import { assertValidPhone } from '../domain/phone';
 
 export function SubscribePage() {
   const { user, signUpPersonal } = useAuth();
@@ -58,6 +60,7 @@ export function SubscribePage() {
       }
 
       // Validação na página (o serviço e o banco validam de novo)
+      assertValidPhone(phone, { required: true });
       if (!isValidCrefFormat(cref)) throw new Error(CREF_FORMAT_ERROR);
       if (!isValidCpf(cpf)) throw new Error(CPF_INVALID_MESSAGE);
       if (!cpfConsent) throw new Error(CPF_CONSENT_MESSAGE);
@@ -184,11 +187,11 @@ export function SubscribePage() {
                     />
                   </Field>
                   <Field label="WhatsApp" htmlFor="sub-phone">
-                    <TextInput
+                    <PhoneInput
                       id="sub-phone"
                       required
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={setPhone}
                       placeholder="(11) 99999-9999"
                       autoComplete="tel"
                     />

@@ -9,6 +9,8 @@ import type { ServiceMode } from '../../types/domain';
 import { Button, Field, StatusBadge, TextInput } from '../../components/ui';
 import { NotificationSettingsCard } from '../../components/NotificationSettingsCard';
 import { TrainerLocationField } from '../../components/TrainerLocationField';
+import { PhoneInput } from '../../components/PhoneInput';
+import { assertValidPhone } from '../../domain/phone';
 
 export function PublicProfileSettingsPage() {
   const { user, refreshSession } = useAuth();
@@ -52,6 +54,7 @@ export function PublicProfileSettingsPage() {
     if (!user) return;
     setSaving(true);
     try {
+      assertValidPhone(phone);
       const specialties = specialtiesRaw
         .split(',')
         .map((s) => s.trim())
@@ -276,10 +279,10 @@ export function PublicProfileSettingsPage() {
             />
           </Field>
           <Field label="WhatsApp para novos alunos" htmlFor="pp-phone">
-            <TextInput
+            <PhoneInput
               id="pp-phone"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={setPhone}
               placeholder="(11) 99999-9999"
             />
           </Field>

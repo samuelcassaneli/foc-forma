@@ -291,6 +291,49 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     expect(screen.queryByText(/Database error/i)).not.toBeInTheDocument();
   });
 
+  it('/assinar: telefone só aceita dígitos, barra número incompleto e aceita 11 dígitos', async () => {
+    const signUpSpy = vi.spyOn(dataService, 'signUpPersonal').mockResolvedValue({
+      user: null,
+      emailConfirmationRequired: true,
+    } as Awaited<ReturnType<typeof dataService.signUpPersonal>>);
+    renderAt('/assinar');
+    fireEvent.change(await screen.findByLabelText(/Nome completo/i), {
+      target: { value: 'Personal Teste' },
+    });
+    fireEvent.change(screen.getByLabelText(/^CREF$/i), { target: { value: '012345-G/SP' } });
+    fireEvent.change(screen.getByLabelText(/E-mail profissional/i), {
+      target: { value: 'p@exemplo.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/^CPF$/i), { target: { value: '529.982.247-25' } });
+    fireEvent.click(screen.getByLabelText(/Autorizo o FOC Forma a tratar meu CPF/i));
+    fireEvent.change(screen.getByLabelText(/Crie sua senha/i), { target: { value: 'senha12345' } });
+
+    const phone = screen.getByLabelText(/WhatsApp/i) as HTMLInputElement;
+    expect(phone.type).toBe('tel');
+    // Letras digitadas ou coladas não entram
+    fireEvent.change(phone, { target: { value: 'abcd' } });
+    expect(phone.value).toBe('');
+    fireEvent.change(phone, { target: { value: '11a9b9c99' } });
+    expect(phone.value).toBe('(11) 9999');
+
+    // Só 4 números: bloqueia o envio com erro claro
+    fireEvent.change(phone, { target: { value: '1234' } });
+    expect(phone.value).toBe('(12) 34');
+    fireEvent.submit(phone.closest('form')!);
+    const alerts = await screen.findAllByRole('alert');
+    expect(
+      alerts.some((a) => a.textContent?.includes('Digite o DDD + número com 10 ou 11 dígitos.'))
+    ).toBe(true);
+    expect(signUpSpy).not.toHaveBeenCalled();
+
+    // 11 dígitos: máscara completa e o cadastro segue
+    fireEvent.change(phone, { target: { value: '11987654321xyz9' } });
+    expect(phone.value).toBe('(11) 98765-4321');
+    fireEvent.submit(phone.closest('form')!);
+    await vi.waitFor(() => expect(signUpSpy).toHaveBeenCalled());
+    expect(signUpSpy.mock.calls[0][0]).toMatchObject({ phone: '(11) 98765-4321' });
+  });
+
   it('cadastro grátis do aluno exige CPF válido e consentimento antes de criar a conta', async () => {
     const signUpSpy = vi.spyOn(dataService, 'signUpStudentFree').mockResolvedValue({
       user: null,

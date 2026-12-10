@@ -3,7 +3,7 @@ import {
   emailIdentity,
   isSameEmailIdentity,
   maskEmail,
-} from '../../supabase/functions/_shared/mercadopago.ts';
+} from '../../supabase/functions/_shared/mpEmail.ts';
 
 describe('Mercado Pago — pagador igual ao recebedor', () => {
   it('variante com +tag e pontos do Gmail é a mesma conta', () => {

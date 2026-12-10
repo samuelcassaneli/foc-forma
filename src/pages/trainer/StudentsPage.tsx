@@ -27,6 +27,8 @@ import { dataService } from '../../services/dataService';
 import type { Sex, Student, StudentStatus, TrainingRequest } from '../../types/domain';
 import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
 import { isoDateFromToday } from '../../lib/dates';
+import { PhoneInput } from '../../components/PhoneInput';
+import { assertValidPhone } from '../../domain/phone';
 
 type StudentsTab = 'alunos' | 'convites' | 'solicitacoes';
 
@@ -134,6 +136,7 @@ export function StudentsPage() {
     setFeedback(null);
     setSaving(true);
     try {
+      assertValidPhone(phone, { required: true });
       const created = await dataService.createStudent(user, {
         fullName,
         email,
@@ -384,11 +387,11 @@ export function StudentsPage() {
               />
             </Field>
             <Field label="Telefone / WhatsApp" htmlFor="st-phone">
-              <TextInput
+              <PhoneInput
                 id="st-phone"
                 required
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={setPhone}
                 placeholder="(11) 99999-0000"
               />
             </Field>
