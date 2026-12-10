@@ -15,6 +15,8 @@ import type { StudentInviteInfo } from '../types/domain';
 import { BrandMark, Button, Field, StatusBadge, TextInput } from '../components/ui';
 import { CpfConsentFields } from '../components/CpfConsentFields';
 import { appPath } from '../lib/appBase';
+import { CPF_CONSENT_MESSAGE, CPF_INVALID_MESSAGE, isValidCpf } from '../domain/cpf';
+import { isTurnstileEnabled } from '../lib/turnstile';
 
 export function StudentInvitePage() {
   const { token = '' } = useParams();
@@ -48,6 +50,11 @@ export function StudentInvitePage() {
           if (linked) {
             await refreshSession();
             navigate(appPath('/aluno'), { replace: true });
+          } else if (active) {
+            // Antes falhava em silêncio: explica por que o vínculo não aconteceu
+            setError(
+              `Você está conectado como ${user.email}, mas este convite é para ${info.studentEmail} ou já foi usado. Entre com o e-mail do convite ou peça um novo link ao seu personal.`
+            );
           }
         }
       })
@@ -69,9 +76,27 @@ export function StudentInvitePage() {
     if (!invite) return;
     setError(null);
 
-    if (authAction === 'create' && password !== confirmPassword) {
-      setError('As senhas digitadas não coincidem.');
-      return;
+    if (authAction === 'create') {
+      if (password.length < 8) {
+        setError('A senha precisa ter pelo menos 8 caracteres.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('As senhas digitadas não coincidem.');
+        return;
+      }
+      if (!isValidCpf(cpf)) {
+        setError(CPF_INVALID_MESSAGE);
+        return;
+      }
+      if (!cpfConsent) {
+        setError(CPF_CONSENT_MESSAGE);
+        return;
+      }
+      if (isTurnstileEnabled() && !captchaToken) {
+        setError('Conclua a verificação anti-robô antes de continuar.');
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -91,14 +116,19 @@ export function StudentInvitePage() {
         }
       } else {
         await signIn(invite.studentEmail, password);
-        await dataService.acceptStudentInviteExistingSession(token);
+        const linked = await dataService.acceptStudentInviteExistingSession(token);
+        if (!linked) {
+          throw new Error(
+            'Você entrou, mas o convite não pôde ser aceito (já usado ou expirado). Peça um novo link ao seu personal.'
+          );
+        }
         await refreshSession();
         navigate(appPath('/aluno'), { replace: true });
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Falha ao aceitar o convite.';
       setError(msg);
-      if (msg.toLowerCase().includes('já possui conta')) {
+      if (/já possui conta|já existe/i.test(msg)) {
         setAuthAction('login');
       }
     } finally {
@@ -259,9 +289,7 @@ export function StudentInvitePage() {
                     setError(null);
                   }}
                   className={`min-h-10 rounded-md px-3 text-xs font-medium ${
-                    authAction === 'create'
-                      ? 'bg-white text-[#16181C] shadow-xs'
-                      : 'text-[#4a5058]'
+                    authAction === 'create' ? 'bg-white text-[#16181C] shadow-xs' : 'text-[#4a5058]'
                   }`}
                 >
                   Criar minha senha
@@ -275,9 +303,7 @@ export function StudentInvitePage() {
                     setError(null);
                   }}
                   className={`min-h-10 rounded-md px-3 text-xs font-medium ${
-                    authAction === 'login'
-                      ? 'bg-white text-[#16181C] shadow-xs'
-                      : 'text-[#4a5058]'
+                    authAction === 'login' ? 'bg-white text-[#16181C] shadow-xs' : 'text-[#4a5058]'
                   }`}
                 >
                   Já tenho conta
@@ -306,10 +332,10 @@ export function StudentInvitePage() {
                   id="invite-password"
                   type="password"
                   required
-                  minLength={6}
+                  minLength={authAction === 'create' ? 8 : undefined}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo de 6 caracteres"
+                  placeholder={authAction === 'create' ? 'Mínimo de 8 caracteres' : 'Sua senha'}
                   autoComplete={authAction === 'create' ? 'new-password' : 'current-password'}
                 />
               </Field>
@@ -320,7 +346,7 @@ export function StudentInvitePage() {
                     id="invite-password-confirm"
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repita a senha"

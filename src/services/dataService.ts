@@ -376,7 +376,8 @@ export const dataService = {
         .select('user_id')
         .eq('user_id', data.user.id)
         .maybeSingle();
-      cpfRegistered = sensErr ? undefined : Boolean(sens);
+      // Fail-closed: erro ao consultar conta como sem CPF (o onboarding pede o CPF)
+      cpfRegistered = sensErr ? false : Boolean(sens);
     }
 
     return profileRowToUser(profile, data.user.email, studentRecordId, cpfRegistered);
@@ -497,7 +498,16 @@ export const dataService = {
       },
       { onConflict: 'id' }
     );
-    if (profErr) throw new Error(profErr.message);
+    if (profErr) {
+      void this.logActivity('erro', 'Falha ao salvar perfil no cadastro de personal', {
+        motivo: profErr.message.slice(0, 200),
+      });
+      throw new Error(
+        profErr.message.includes('CREF_INVALIDO')
+          ? CREF_FORMAT_ERROR
+          : 'Sua conta foi criada, mas não conseguimos salvar o perfil. Entre de novo para concluir.'
+      );
+    }
 
     return {
       user: {
@@ -550,6 +560,23 @@ export const dataService = {
     };
     if (data === 'ok' || data === 'ja_registrado') return;
     throw new Error(messages[String(data)] ?? 'Não foi possível registrar o CPF.');
+  },
+
+  /** Gera um novo link de convite (o anterior deixa de valer; o prazo de 30 dias recomeça). */
+  async renewStudentInvite(actor: UserProfile, studentId: string): Promise<string> {
+    if (actor.role !== 'personal') throw new Error('Apenas o personal renova convites.');
+    const token = generateInviteToken();
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase
+      .from('students')
+      .update({ invite_token: token, invited_at: new Date().toISOString() })
+      .eq('id', studentId)
+      .eq('trainer_id', actor.id)
+      .is('user_id', null)
+      .select('id')
+      .maybeSingle();
+    if (error || !data) throw new Error('Não foi possível gerar um novo convite.');
+    return token;
   },
 
   /** Convites pendentes para o e-mail (confirmado) do aluno logado — o vínculo exige aceite. */
@@ -801,7 +828,7 @@ export const dataService = {
    * Página /app/redefinir-senha: espera o Supabase Auth validar o link de recuperação (evento
    * PASSWORD_RECOVERY, lido do endereço pelo detectSessionInUrl). Link expirado/usado = 'invalido'.
    */
-  async waitForPasswordRecovery(timeoutMs = 6000): Promise<'ok' | 'invalido'> {
+  async waitForPasswordRecovery(timeoutMs = 15000): Promise<'ok' | 'invalido'> {
     if (AUTH_LINK_ERROR) return 'invalido';
     const supabase = requireSupabaseClient();
     return new Promise((resolve) => {
@@ -816,7 +843,15 @@ export const dataService = {
       const { data } = supabase.auth.onAuthStateChange((event) => {
         if (event === 'PASSWORD_RECOVERY') finish('ok');
       });
-      const timer = window.setTimeout(() => finish('invalido'), timeoutMs);
+      // Rede lenta: no tempo limite, confere a sessão uma última vez antes de dizer "inválido"
+      const timer = window.setTimeout(() => {
+        void supabase.auth
+          .getSession()
+          .then(({ data: sess }) =>
+            finish(sess.session && RECOVERY_LINK_DETECTED ? 'ok' : 'invalido')
+          )
+          .catch(() => finish('invalido'));
+      }, timeoutMs);
       // O evento pode ter disparado antes desta chamada: sessão aberta por um link de recuperação
       void supabase.auth.getSession().then(({ data: sess }) => {
         if (sess.session && RECOVERY_LINK_DETECTED) finish('ok');
@@ -1866,6 +1901,8 @@ export const dataService = {
     const results: PhysicalAssessment[] = [];
     for (const row of data ?? []) {
       const st = studentMap.get(row.student_id);
+      // Só avaliações de alunos que o usuário realmente acompanha (defesa além do RLS)
+      if (!st) continue;
       const circumferences = {
         chestCm: row.circ_chest_cm ?? undefined,
         waistCm: row.circ_waist_cm ?? undefined,
@@ -2290,6 +2327,9 @@ export const dataService = {
   },
 
   async deleteWorkoutTemplate(actor: UserProfile, templateId: string): Promise<void> {
+    if (actor.role !== 'personal') {
+      throw new Error('Apenas o personal trainer pode excluir modelos de treino.');
+    }
     const supabase = requireSupabaseClient();
     const { error } = await supabase
       .from('workout_templates')

@@ -284,7 +284,10 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     fireEvent.click(screen.getByLabelText(/Autorizo o FOC Forma a tratar meu CPF/i));
     fireEvent.change(screen.getByLabelText(/Crie sua senha/i), { target: { value: 'senha12345' } });
     fireEvent.submit(cpf.closest('form')!);
-    expect(await screen.findByRole('alert')).toHaveTextContent('CPF inválido, confira os números.');
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts.some((a) => a.textContent?.includes('CPF inválido, confira os números.'))).toBe(
+      true
+    );
     expect(screen.queryByText(/Database error/i)).not.toBeInTheDocument();
   });
 

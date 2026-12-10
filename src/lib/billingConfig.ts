@@ -44,8 +44,8 @@ export const BILLING_CONFIG = {
 };
 
 export function formatBrlFromCents(cents: number): string {
-  return (cents / 100).toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  });
+  // Sempre "R$ 0,00" (espaço não separável), igual em todos os navegadores
+  return (cents / 100)
+    .toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    .replace(/^R\$\s*/, 'R$\u00a0');
 }

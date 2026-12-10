@@ -270,7 +270,11 @@ Deno.serve(async (req) => {
           .select('id', { count: 'exact', head: true })
           .eq('trainer_id', sub.trainer_id)
           .eq('status', 'aprovado');
-        if (sub.trial_starts_at) paidQuery = paidQuery.gte('paid_at', sub.trial_starts_at);
+        // Sem trial_starts_at (registro antigo): considera o início como 7 dias antes do fim,
+        // para uma fatura antiga não "manter" o teste vencido para sempre
+        const trialStartIso =
+          sub.trial_starts_at ?? addDays(new Date(sub.trial_ends_at), -7).toISOString();
+        paidQuery = paidQuery.gte('paid_at', trialStartIso);
         const { count, error } = await paidQuery;
         if (error) throw new Error(`erro_faturas: ${error.message}`);
         if (!count) {

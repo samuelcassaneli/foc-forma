@@ -205,8 +205,33 @@ export function WorkoutsBuilderPage() {
     }
   };
 
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const removeDay = (dayId: string) => {
+    if (!plan || plan.days.length <= 1) return;
+    const day = plan.days.find((d) => d.id === dayId);
+    if (
+      !window.confirm(
+        `Remover o Treino ${day?.code ?? ''} da ficha? Ao salvar, o histórico de check-ins dessa divisão será apagado.`
+      )
+    ) {
+      return;
+    }
+    const remaining = plan.days.filter((d) => d.id !== dayId);
+    setPlan({ ...plan, days: remaining });
+    setActiveDayId(remaining[0]?.id ?? '');
+  };
+
   const handleSaveAsTemplate = async () => {
-    if (!user || !plan) return;
+    if (!user || !plan || savingTemplate) return;
+    if (!plan.title.trim()) {
+      toast.warning('Informe o título', 'Dê um título à ficha antes de salvá-la como modelo.');
+      return;
+    }
+    if (plan.days.every((d) => d.exercises.length === 0)) {
+      toast.warning('Ficha vazia', 'Adicione exercícios antes de salvar como modelo.');
+      return;
+    }
+    setSavingTemplate(true);
     try {
       const created = await dataService.saveWorkoutTemplate(user, {
         title: plan.title,
@@ -221,6 +246,8 @@ export function WorkoutsBuilderPage() {
       );
     } catch (err) {
       toast.error('Erro ao salvar modelo', err instanceof Error ? err.message : 'Tente novamente.');
+    } finally {
+      setSavingTemplate(false);
     }
   };
 
@@ -288,6 +315,12 @@ export function WorkoutsBuilderPage() {
 
   const handleDeleteTemplate = async (tplId: string) => {
     if (!user) return;
+    const tpl = templates.find((t) => t.id === tplId);
+    if (
+      !window.confirm(`Excluir o modelo "${tpl?.title ?? ''}"? Esta ação não pode ser desfeita.`)
+    ) {
+      return;
+    }
     try {
       await dataService.deleteWorkoutTemplate(user, tplId);
       setTemplates((prev) => prev.filter((t) => t.id !== tplId));
@@ -325,9 +358,14 @@ export function WorkoutsBuilderPage() {
             Modelos ({templates.length})
           </Button>
           {plan && (
-            <Button type="button" variant="secondary" onClick={handleSaveAsTemplate}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleSaveAsTemplate}
+              disabled={savingTemplate}
+            >
               <BookmarkPlus className="h-4 w-4" aria-hidden="true" />
-              Salvar como modelo
+              {savingTemplate ? 'Salvando...' : 'Salvar como modelo'}
             </Button>
           )}
           <Button type="button" variant="primary" disabled={saving || !plan} onClick={handleSave}>
@@ -537,6 +575,16 @@ export function WorkoutsBuilderPage() {
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Nova divisão
             </Button>
+            {activeDay && plan.days.length > 1 && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => removeDay(activeDay.id)}
+                className="min-h-10 px-3 text-xs text-[#B92B27]"
+              >
+                Remover Treino {activeDay.code}
+              </Button>
+            )}
           </div>
 
           {activeDay && (

@@ -7,7 +7,9 @@ import { BILLING_CONFIG, formatBrlFromCents } from '../lib/billingConfig';
 import { appPath } from '../lib/appBase';
 import { BrandMark, Button, Field, TextInput } from '../components/ui';
 import { CpfConsentFields } from '../components/CpfConsentFields';
-import { isValidCrefFormat } from '../domain/cref';
+import { CREF_FORMAT_ERROR, isValidCrefFormat } from '../domain/cref';
+import { CPF_CONSENT_MESSAGE, CPF_INVALID_MESSAGE, isValidCpf } from '../domain/cpf';
+import { isTurnstileEnabled } from '../lib/turnstile';
 
 export function SubscribePage() {
   const { user, signUpPersonal } = useAuth();
@@ -39,7 +41,7 @@ export function SubscribePage() {
     }
     setInfoMessage(
       res.message ||
-        'Conta criada. Entre no app para concluir a assinatura pelo Mercado Pago e liberar o painel.',
+        'Conta criada. Entre no app para concluir a assinatura pelo Mercado Pago e liberar o painel.'
     );
   };
 
@@ -55,6 +57,14 @@ export function SubscribePage() {
         return;
       }
 
+      // Validação na página (o serviço e o banco validam de novo)
+      if (!isValidCrefFormat(cref)) throw new Error(CREF_FORMAT_ERROR);
+      if (!isValidCpf(cpf)) throw new Error(CPF_INVALID_MESSAGE);
+      if (!cpfConsent) throw new Error(CPF_CONSENT_MESSAGE);
+      if (password.length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
+      if (isTurnstileEnabled() && !captchaToken) {
+        throw new Error('Conclua a verificação anti-robô antes de continuar.');
+      }
       const result = await signUpPersonal({
         fullName,
         email,
@@ -67,7 +77,7 @@ export function SubscribePage() {
       });
       if (result.emailConfirmationRequired) {
         setInfoMessage(
-          'Conta criada. Abra o link enviado ao seu e-mail: ao confirmar, você vai direto ao pagamento seguro do Mercado Pago para começar os 7 dias grátis.',
+          'Conta criada. Abra o link enviado ao seu e-mail: ao confirmar, você vai direto ao pagamento seguro do Mercado Pago para começar os 7 dias grátis.'
         );
       } else if (result.user) {
         await proceedToCheckout();

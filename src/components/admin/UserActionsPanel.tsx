@@ -97,6 +97,11 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
   const requestSubscription = () => {
     setFormError(null);
     let periodEnd: string | null = null;
+    // Sem data, o banco aplicava 7 dias em silêncio: agora a data é obrigatória
+    if (NEEDS_DATE.includes(subStatus) && !subDate) {
+      setFormError('Informe a data de término para este status.');
+      return;
+    }
     if (NEEDS_DATE.includes(subStatus) && subDate) {
       periodEnd = new Date(`${subDate}T23:59:59`).toISOString();
     }
@@ -182,6 +187,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
           ),
           confirmLabel: 'Alterar papel',
           tone: pending.role === 'admin' ? ('danger' as const) : ('dark' as const),
+          requireText: pending.role === 'admin' ? row.email : undefined,
         };
       case 'studentStatus':
         return {

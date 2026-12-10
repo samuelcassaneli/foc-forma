@@ -78,9 +78,7 @@ export function StudentsPage() {
     loadAll();
   }, [user]);
 
-  const pendingInvites = students.filter(
-    (s) => s.inviteStatus === 'pendente' || !s.userId
-  );
+  const pendingInvites = students.filter((s) => s.inviteStatus === 'pendente' || !s.userId);
   const pendingRequests = requests.filter((r) => r.status === 'pendente');
 
   const filteredStudents = students.filter((s) => {
@@ -93,6 +91,21 @@ export function StudentsPage() {
       s.goal.toLowerCase().includes(q);
     return matchesStatus && matchesQuery;
   });
+
+  const [renewingId, setRenewingId] = useState<string | null>(null);
+  const handleRenewInvite = async (st: Student) => {
+    if (!user) return;
+    setRenewingId(st.id);
+    try {
+      await dataService.renewStudentInvite(user, st.id);
+      toast.success('Novo link gerado', 'O link anterior deixou de valer. Vale por mais 30 dias.');
+      await loadAll();
+    } catch (err) {
+      toast.error('Erro ao gerar link', err instanceof Error ? err.message : 'Tente novamente.');
+    } finally {
+      setRenewingId(null);
+    }
+  };
 
   const handleSendInviteEmail = async (st: Student) => {
     setSendingInviteId(st.id);
@@ -343,9 +356,7 @@ export function StudentsPage() {
           className="rounded-xl border border-[#c3cbc6] bg-white p-6 space-y-5"
         >
           <div>
-            <h2 className="font-display text-lg font-bold text-[#16181C]">
-              Convidar novo aluno
-            </h2>
+            <h2 className="font-display text-lg font-bold text-[#16181C]">Convidar novo aluno</h2>
             <p className="text-xs text-[#4a5058]">
               O aluno nasce como <strong>convite pendente</strong> já vinculado a você, com link
               único e QR Code para criar a senha e preencher o onboarding completo.
@@ -488,7 +499,10 @@ export function StudentsPage() {
               </p>
               <p className="mx-auto max-w-md text-xs text-[#4a5058]">
                 Ative seu Perfil Público e a visibilidade na busca em{' '}
-                <Link to="/app/personal/perfil-publico" className="font-semibold text-[#0E7482] underline">
+                <Link
+                  to="/app/personal/perfil-publico"
+                  className="font-semibold text-[#0E7482] underline"
+                >
                   Perfil Público
                 </Link>{' '}
                 para receber pedidos de alunos pelo botão &quot;Quero treinar com ele&quot;.
@@ -619,6 +633,15 @@ export function StudentsPage() {
                     >
                       <Mail className="h-3.5 w-3.5" aria-hidden="true" />
                       {sendingInviteId === student.id ? 'Enviando...' : 'Reenviar e-mail'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={renewingId === student.id}
+                      onClick={() => handleRenewInvite(student)}
+                      className="min-h-10 px-3 text-xs"
+                    >
+                      {renewingId === student.id ? 'Gerando...' : 'Gerar novo link'}
                     </Button>
                     <Button
                       type="button"
@@ -763,7 +786,10 @@ export function StudentsPage() {
                           student.onboardingData.medicalRestrictions ||
                           !student.onboardingData.parqCleared) && (
                           <p className="flex items-start gap-1.5 text-[#9A5B00] font-medium pt-0.5">
-                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <AlertTriangle
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
                             <span>
                               Saúde/PAR-Q:{' '}
                               {[

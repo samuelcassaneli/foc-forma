@@ -1,9 +1,4 @@
-import type {
-  Exercise,
-  Student,
-  WorkoutCheckin,
-  WorkoutPlan,
-} from '../types/domain';
+import type { Exercise, Student, WorkoutCheckin, WorkoutPlan } from '../types/domain';
 
 export interface ParsedPrescription {
   sets: number;
@@ -43,13 +38,12 @@ export function computeExerciseProgress(
   currentLoadKg: number
 ): ExerciseProgressDelta {
   const previous = allStudentCheckins
-    .filter(
-      (c) =>
-        c.completed &&
-        c.exerciseId === exerciseId &&
-        c.performedDate < currentDate
-    )
-    .sort((a, b) => b.performedDate.localeCompare(a.performedDate))[0];
+    .filter((c) => c.completed && c.exerciseId === exerciseId && c.performedDate < currentDate)
+    .sort(
+      (a, b) =>
+        b.performedDate.localeCompare(a.performedDate) ||
+        (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
+    )[0];
 
   if (!previous) {
     return { previousLoadKg: null, deltaKg: null, deltaPercent: null };
@@ -57,9 +51,7 @@ export function computeExerciseProgress(
 
   const deltaKg = Math.round((currentLoadKg - previous.actualLoadKg) * 10) / 10;
   const deltaPercent =
-    previous.actualLoadKg > 0
-      ? Math.round((deltaKg / previous.actualLoadKg) * 1000) / 10
-      : null;
+    previous.actualLoadKg > 0 ? Math.round((deltaKg / previous.actualLoadKg) * 1000) / 10 : null;
 
   return {
     previousLoadKg: previous.actualLoadKg,
@@ -92,7 +84,11 @@ export function getExerciseLoadHistory(
 ): ExerciseLoadHistorySummary {
   const relevant = studentCheckins
     .filter((c) => c.completed && c.exerciseId === exerciseId)
-    .sort((a, b) => b.performedDate.localeCompare(a.performedDate));
+    .sort(
+      (a, b) =>
+        b.performedDate.localeCompare(a.performedDate) ||
+        (b.createdAt ?? '').localeCompare(a.createdAt ?? '')
+    );
 
   if (relevant.length === 0) {
     return {

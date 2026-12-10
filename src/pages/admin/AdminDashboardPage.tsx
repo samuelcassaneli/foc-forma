@@ -43,10 +43,7 @@ import { Button, formatDatePtBr, StatusBadge, TextInput } from '../../components
 type AdminTab = 'financeiro' | 'usuarios' | 'logs';
 
 function formatBrl(cents: number): string {
-  return (cents / 100).toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  });
+  return formatBrlFromCents(cents);
 }
 
 const invoiceStatusMap: Record<
