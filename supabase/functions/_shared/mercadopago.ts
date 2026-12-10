@@ -38,6 +38,58 @@ export function isMercadoPagoConfigured(): boolean {
   return Boolean(env('MP_ACCESS_TOKEN'));
 }
 
+/** Tipo da credencial pelo prefixo (TEST- ou APP_USR-). Só o tipo, nunca o valor. */
+export function mpCredentialKind(): 'teste' | 'producao' | 'desconhecida' {
+  const token = env('MP_ACCESS_TOKEN');
+  if (token.startsWith('TEST-')) return 'teste';
+  if (token.startsWith('APP_USR-')) return 'producao';
+  return 'desconhecida';
+}
+
+/**
+ * Identidade de e-mail para comparar pagador e recebedor: minúsculas, sem o sufixo +tag e,
+ * no Gmail, sem pontos (o Gmail entrega a.b+x@gmail.com na mesma caixa de ab@gmail.com).
+ */
+export function emailIdentity(email: string | null | undefined): string {
+  const clean = (email ?? '').trim().toLowerCase();
+  const at = clean.lastIndexOf('@');
+  if (at <= 0) return clean;
+  let local = clean.slice(0, at).split('+')[0];
+  let domain = clean.slice(at + 1);
+  if (domain === 'googlemail.com') domain = 'gmail.com';
+  if (domain === 'gmail.com') local = local.replace(/\./g, '');
+  return `${local}@${domain}`;
+}
+
+export function isSameEmailIdentity(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = emailIdentity(a);
+  return Boolean(x) && x === emailIdentity(b);
+}
+
+export interface MpCollectorAccount {
+  id: number | string | null;
+  email: string | null;
+  site_id: string | null;
+}
+
+let collectorCache: MpCollectorAccount | null = null;
+
+/** Conta do Mercado Pago dona do token (o recebedor). Guardada enquanto a instância vive. */
+export async function getCollectorAccount(): Promise<MpCollectorAccount> {
+  if (collectorCache) return collectorCache;
+  const me = await mpFetch<{ id?: number | string; email?: string; site_id?: string }>('/users/me');
+  collectorCache = { id: me?.id ?? null, email: me?.email ?? null, site_id: me?.site_id ?? null };
+  return collectorCache;
+}
+
+/** E-mail mascarado para log (ab***@gmail.com). */
+export function maskEmail(email: string | null | undefined): string {
+  const clean = (email ?? '').trim();
+  const at = clean.lastIndexOf('@');
+  if (at <= 0) return '***';
+  return `${clean.slice(0, Math.min(2, at))}***${clean.slice(at)}`;
+}
+
 /** Chamada autenticada à API do Mercado Pago. Nunca loga o token. */
 export async function mpFetch<T = Record<string, unknown>>(
   path: string,

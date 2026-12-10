@@ -18,9 +18,13 @@ import {
 } from '../_shared/env.ts';
 import { getAdminClient, getAuthedProfile, logActivity } from '../_shared/supabase.ts';
 import {
+  getCollectorAccount,
   isMercadoPagoConfigured,
+  isSameEmailIdentity,
   isSamePayerCollectorError,
+  maskEmail,
   MercadoPagoError,
+  mpCredentialKind,
   mpFetch,
   type MpPreapproval,
 } from '../_shared/mercadopago.ts';
@@ -135,22 +139,59 @@ Deno.serve(async (req) => {
       autoRecurring.free_trial = { frequency: TRIAL_DAYS, frequency_type: 'days' };
     }
 
+    // O MP recusa (400 "User bad request", sem cause) quando o pagador é a própria conta que
+    // recebe — inclusive variante com +tag ou pontos no Gmail. Confere antes de chamar.
+    let collector: Awaited<ReturnType<typeof getCollectorAccount>> | null = null;
+    try {
+      collector = await getCollectorAccount();
+    } catch (err) {
+      console.error('[create-mp-subscription] falha ao ler a conta MP (users/me)',
+        err instanceof Error ? err.message : String(err));
+    }
+    const samePayer = Boolean(collector?.email) && isSameEmailIdentity(payerEmail, collector?.email);
+    const diag = {
+      credencial: mpCredentialKind(),
+      recebedor_site: collector?.site_id ?? null,
+      pagador: maskEmail(payerEmail),
+      pagador_igual_recebedor: samePayer,
+    };
+    if (samePayer) {
+      console.error('[create-mp-subscription] pagador igual ao recebedor', JSON.stringify(diag));
+      return json({ error: 'pagador_igual_recebedor' }, 400);
+    }
+
     // Chave estável por personal + preapproval anterior: cliques repetidos (mesmo minutos depois)
     // devolvem a mesma assinatura em vez de criar outra (M16).
     const idempotencyKey = `focforma-preapproval-${trainerId}-${sub?.provider_subscription_id ?? 'primeira'}`;
 
-    const preapproval = await mpFetch<MpPreapproval>('/preapproval', {
-      method: 'POST',
-      idempotencyKey,
-      body: {
-        reason: PLAN_REASON,
-        external_reference: trainerId,
-        payer_email: payerEmail,
-        back_url: appUrl('/personal/assinatura?retorno=mp'),
-        auto_recurring: autoRecurring,
-        status: 'pending',
-      },
-    });
+    const preapprovalBody = {
+      reason: PLAN_REASON,
+      external_reference: trainerId,
+      payer_email: payerEmail,
+      back_url: appUrl('/personal/assinatura?retorno=mp'),
+      auto_recurring: autoRecurring,
+      status: 'pending',
+    };
+
+    let preapproval: MpPreapproval;
+    try {
+      preapproval = await mpFetch<MpPreapproval>('/preapproval', {
+        method: 'POST',
+        idempotencyKey,
+        body: preapprovalBody,
+      });
+    } catch (err) {
+      // Corpo enviado (sem segredos; e-mail mascarado) + diagnóstico, para achar o campo recusado
+      console.error(
+        '[create-mp-subscription] POST /preapproval recusado',
+        JSON.stringify({
+          ...diag,
+          enviado: { ...preapprovalBody, payer_email: maskEmail(payerEmail) },
+          erro_mp: err instanceof MercadoPagoError ? err.body : String(err),
+        })
+      );
+      throw err;
+    }
 
     if (!preapproval?.id || !preapproval?.init_point) {
       throw new Error('resposta_mercadopago_invalida');
@@ -202,6 +243,7 @@ Deno.serve(async (req) => {
       return json({ error: 'mercadopago_nao_configurado' }, 503);
     }
     if (err instanceof MercadoPagoError && err.status === 400 && isSamePayerCollectorError(err)) {
+      // Mensagem explícita do MP (o caso comum, sem cause, é barrado antes pela checagem de e-mail)
       // E-mail do pagador é a própria conta do MP que recebe (ex.: variante com +): o MP recusa.
       return json({ error: 'pagador_igual_recebedor' }, 400);
     }
