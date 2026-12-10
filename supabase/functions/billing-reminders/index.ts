@@ -196,7 +196,11 @@ Deno.serve(async (req) => {
       if (sub.cancel_at_period_end && (status === 'ativo' || status === 'trial')) {
         const endIso = status === 'ativo' ? sub.current_period_end : sub.trial_ends_at;
         if (!endIso || new Date(endIso).getTime() <= now.getTime()) {
-          await patchSub(sub.trainer_id, { status: 'cancelado', cancel_at_period_end: false });
+          await patchSub(sub.trainer_id, {
+            status: 'cancelado',
+            cancel_at_period_end: false,
+            cancelled_at: now.toISOString(),
+          });
           summary.cancelled_at_period_end++;
           await logActivity(sub.trainer_id, 'pagamento', 'Assinatura cancelada: fim do período pago', {
             period_end: endIso,

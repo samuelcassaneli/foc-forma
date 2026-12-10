@@ -136,7 +136,48 @@ describe('computeAdminSnapshot (Painel do Dono /admin)', () => {
   ];
 
   it('calcula KPIs globais, média alunos/personal, MRR, inadimplência e série de 6 meses', () => {
-    const snap = computeAdminSnapshot({ profiles, students, payments, subscriptions, now });
+    const snap = computeAdminSnapshot({
+      profiles,
+      students,
+      payments,
+      subscriptions: [
+        ...subscriptions,
+        // Não contam no MRR: cortesia, período vencido e valor zero
+        {
+          id: 'sub-c',
+          trainerId: 'tr-x',
+          planCode: 'cortesia_admin',
+          status: 'cortesia',
+          monthlyAmountCents: 0,
+        },
+        {
+          id: 'sub-v',
+          trainerId: 'tr-y',
+          planCode: 'personal_ilimitado',
+          status: 'ativo',
+          monthlyAmountCents: 3990,
+          currentPeriodEnd: '2026-11-01T00:00:00Z',
+        },
+      ] as TrainerSubscription[],
+      invoices: [
+        {
+          id: 'inv-1',
+          trainerId: 'tr-1',
+          amountCents: 3990,
+          status: 'aprovado',
+          paidAt: '2026-12-02T10:00:00Z',
+          createdAt: '2026-12-02T10:00:00Z',
+        },
+        {
+          id: 'inv-2',
+          trainerId: 'tr-1',
+          amountCents: 3990,
+          status: 'falhou',
+          createdAt: '2026-12-01T10:00:00Z',
+        },
+      ],
+      now,
+    });
 
     expect(snap.totalPersonals).toBe(2);
     expect(snap.activePersonals).toBe(1);
@@ -152,6 +193,8 @@ describe('computeAdminSnapshot (Painel do Dono /admin)', () => {
     expect(snap.totalReceivedCents).toBe(30000);
     expect(snap.monthReceivedCents).toBe(30000);
     expect(snap.saasMrrCents).toBe(3990);
+    expect(snap.payingPersonals).toBe(1);
+    expect(snap.saasReceivedCents).toBe(3990);
     expect(snap.overduePaymentsCount).toBe(1);
     expect(snap.overduePaymentsCents).toBe(20000);
     expect(snap.delinquencyRatePercent).toBe(50);
@@ -178,7 +221,12 @@ describe('computeAdminSnapshot (Painel do Dono /admin)', () => {
   });
 
   it('deriva situação de pagamento por usuário', () => {
-    const base = { trainerId: 'x', planCode: 'p', monthlyAmountCents: 3990, createdAt: '2026-11-01T00:00:00Z' };
+    const base = {
+      trainerId: 'x',
+      planCode: 'p',
+      monthlyAmountCents: 3990,
+      createdAt: '2026-11-01T00:00:00Z',
+    };
     const sub = (o: Partial<TrainerSubscription>): TrainerSubscription => ({
       id: 's',
       status: 'ativo',
@@ -191,7 +239,9 @@ describe('computeAdminSnapshot (Painel do Dono /admin)', () => {
     expect(d(null, 'aluno').label).toBe('Aluno — grátis');
     expect(d(null, 'admin').key).toBe('cortesia');
     expect(d(null).key).toBe('sem_assinatura');
-    const paying = d(sub({ currentPeriodEnd: '2027-01-10T00:00:00Z', nextBillingDate: '2027-01-10T00:00:00Z' }));
+    const paying = d(
+      sub({ currentPeriodEnd: '2027-01-10T00:00:00Z', nextBillingDate: '2027-01-10T00:00:00Z' })
+    );
     expect(paying.key).toBe('pagando');
     expect(paying.tone).toBe('success');
     expect(paying.monthlyAmountCents).toBe(3990);
@@ -212,9 +262,15 @@ describe('computeAdminSnapshot (Painel do Dono /admin)', () => {
   it('inclui billing na lista de suporte e resume detalhes de log', () => {
     const snap = computeAdminSnapshot({ profiles, students, payments, subscriptions, now });
     expect(snap.supportUsers.find((u) => u.email === 'pa@foc.com')?.billing.key).toBe('pagando');
-    expect(snap.supportUsers.find((u) => u.email === 'pb@foc.com')?.billing.key).toBe('sem_assinatura');
-    expect(snap.supportUsers.find((u) => u.email === 'a1@foc.com')?.billing.key).toBe('aluno_gratis');
-    expect(summarizeLogDetails({ a: 1, b: 'x', c: null, d: 4, e: 5 })).toBe('a: 1 · b: x · d: 4 · +1');
+    expect(snap.supportUsers.find((u) => u.email === 'pb@foc.com')?.billing.key).toBe(
+      'sem_assinatura'
+    );
+    expect(snap.supportUsers.find((u) => u.email === 'a1@foc.com')?.billing.key).toBe(
+      'aluno_gratis'
+    );
+    expect(summarizeLogDetails({ a: 1, b: 'x', c: null, d: 4, e: 5 })).toBe(
+      'a: 1 · b: x · d: 4 · +1'
+    );
     expect(summarizeLogDetails({})).toBe('');
   });
 });

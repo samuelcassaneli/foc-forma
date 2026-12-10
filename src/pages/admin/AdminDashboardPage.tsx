@@ -108,6 +108,7 @@ export function AdminDashboardPage() {
       students: payload.students,
       payments: payload.payments,
       subscriptions: payload.subscriptions,
+      invoices: payload.invoices,
     });
   }, [payload]);
 
@@ -403,10 +404,10 @@ export function AdminDashboardPage() {
             <div className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-1">
               <p className="text-xs font-medium text-[#4a5058]">Receita total acumulada</p>
               <p className="font-display text-2xl font-bold text-[#16181C] tabular-nums">
-                {formatBrl(snapshot.totalReceivedCents + snapshot.saasMrrCents)}
+                {formatBrl(snapshot.totalReceivedCents + snapshot.saasReceivedCents)}
               </p>
               <p className="text-[11px] text-[#4a5058]">
-                Soma de mensalidades pagas registradas na plataforma
+                Mensalidades pagas pelos alunos + assinaturas aprovadas dos personais
               </p>
             </div>
 

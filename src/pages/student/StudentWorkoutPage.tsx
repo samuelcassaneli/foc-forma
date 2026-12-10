@@ -31,6 +31,7 @@ import { WorkoutSharePanel } from '../../components/WorkoutSharePanel';
 import { useToast } from '../../components/ToastProvider';
 import { Button, formatDatePtBr, StatusBadge } from '../../components/ui';
 import { todayIsoLocal } from '../../lib/dates';
+import { PendingInvitesCard } from '../../components/PendingInvitesCard';
 
 function formatTimer(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -39,7 +40,8 @@ function formatTimer(seconds: number): string {
 }
 
 export function StudentWorkoutPage() {
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
+  const [reloadKey, setReloadKey] = useState(0);
   const toast = useToast();
   const [student, setStudent] = useState<Student | null>(null);
   const [plan, setPlan] = useState<WorkoutPlan | null>(null);
@@ -113,7 +115,7 @@ export function StudentWorkoutPage() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, reloadKey]);
 
   useEffect(() => {
     if (!sessionStartedAt) return;
@@ -248,6 +250,15 @@ export function StudentWorkoutPage() {
           profissional ou ainda está procurando um, escolha seu personal no diretório oficial ou
           abra o link de convite enviado pelo seu treinador.
         </p>
+        {user && (
+          <PendingInvitesCard
+            user={user}
+            onAccepted={async () => {
+              await refreshSession();
+              setReloadKey((k) => k + 1);
+            }}
+          />
+        )}
         <div className="flex flex-wrap justify-center gap-3 pt-2">
           <Link to="/app/personais">
             <Button variant="primary">

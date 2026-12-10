@@ -243,7 +243,14 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
                 Esta ação não pode ser desfeita.
               </p>
               {row.role === 'personal' && (
-                <p>Os alunos vinculados a este personal também podem ser afetados.</p>
+                <p className="font-semibold text-[#B92B27]">
+                  Isto apaga definitivamente{' '}
+                  {row.studentsCount
+                    ? `os ${row.studentsCount} aluno(s) deste personal`
+                    : 'todos os alunos deste personal'}{' '}
+                  e o histórico deles (fichas, check-ins, avaliações e pagamentos). A assinatura no
+                  Mercado Pago é cancelada antes.
+                </p>
               )}
             </>
           ),

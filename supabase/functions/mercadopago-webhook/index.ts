@@ -252,6 +252,7 @@ async function handlePreapproval(preapprovalId: string): Promise<string> {
     newStatus = transition.status;
     patch.cancel_at_period_end = transition.cancelAtPeriodEnd;
     patch.next_billing_date = null;
+    if (transition.status === 'cancelado') patch.cancelled_at = now.toISOString();
     action = transition.action;
   } else if (pre.status === 'pending') {
     // Checkout ainda não concluído: não rebaixa quem já está ativo/trial.

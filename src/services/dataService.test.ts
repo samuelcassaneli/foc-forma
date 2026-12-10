@@ -358,3 +358,11 @@ describe('A5 — validação da ficha antes de salvar', () => {
     await expect(bad((p) => (p.days[0].exercises[0].sets = 0))).rejects.toThrow(/1 série/);
   });
 });
+
+describe('M7/M8 — vínculo só com aceite', () => {
+  it('personal não aceita convite de aluno e não lista convites', async () => {
+    const personal: UserProfile = { id: 'p', role: 'personal', fullName: 'P', email: 'p@x.com' };
+    await expect(dataService.acceptMyInvite(personal, 'tok')).rejects.toThrow(/aluno/);
+    expect(await dataService.listMyPendingInvites(personal)).toEqual([]);
+  });
+});

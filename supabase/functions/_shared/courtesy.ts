@@ -71,6 +71,7 @@ export function stoppedSubscriptionPatch(
     grace_period_ends_at: null,
     cancel_at_period_end: false,
     manage_payment_url: null,
+    cancelled_at: status === 'cancelado' ? nowIso : null,
     updated_at: nowIso,
   };
 }

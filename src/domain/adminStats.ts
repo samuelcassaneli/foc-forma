@@ -2,6 +2,7 @@ import { isOwnerExempt } from '../lib/ownerBypass';
 import type {
   Student,
   StudentPayment,
+  TrainerInvoice,
   TrainerSubscription,
   UserProfile,
   UserRole,
@@ -211,6 +212,8 @@ export interface AdminSnapshot {
   totalReceivedCents: number;
   monthReceivedCents: number;
   saasMrrCents: number;
+  /** Soma das faturas aprovadas das assinaturas dos personais. */
+  saasReceivedCents: number;
   saasOverdueCount: number;
   overduePaymentsCount: number;
   overduePaymentsCents: number;
@@ -255,6 +258,8 @@ export function computeAdminSnapshot(input: {
   students: Student[];
   payments: StudentPayment[];
   subscriptions: TrainerSubscription[];
+  /** Faturas das assinaturas dos personais (receita B2B realmente recebida). */
+  invoices?: TrainerInvoice[];
   now?: Date;
 }): AdminSnapshot {
   const now = input.now ?? new Date();
@@ -286,12 +291,16 @@ export function computeAdminSnapshot(input: {
   }
 
   const totalPersonals = personalProfiles.length;
-  const payingPersonals = subscriptions.filter(
+  // Pagante = assinatura ativa, com período pago vigente e valor > 0 (uma por personal)
+  const payingSubs = [...subByTrainer.values()].filter(
     (s) =>
       s.status === 'ativo' &&
+      s.monthlyAmountCents > 0 &&
       Boolean(s.currentPeriodEnd) &&
       new Date(s.currentPeriodEnd as string).getTime() > now.getTime()
-  ).length;
+  );
+  const payingPersonals = payingSubs.length;
+  const approvedInvoices = (input.invoices ?? []).filter((inv) => inv.status === 'aprovado');
   const activePersonals = personalProfiles.filter((p) => {
     const stList = studentsByTrainer.get(p.id) ?? [];
     const hasActiveStudent = stList.some((s) => s.status === 'ativo');
@@ -329,9 +338,10 @@ export function computeAdminSnapshot(input: {
   const overduePaymentsCents = overduePayments.reduce((acc, p) => acc + p.amountCents, 0);
   const overduePaymentsCount = overduePayments.length;
 
-  const saasMrrCents = subscriptions
-    .filter((s) => s.status === 'ativo')
-    .reduce((acc, s) => acc + s.monthlyAmountCents, 0);
+  // MRR só dos pagantes (sem cortesia, teste, período vencido ou cancelada)
+  const saasMrrCents = payingSubs.reduce((acc, s) => acc + s.monthlyAmountCents, 0);
+  // Receita B2B acumulada = faturas aprovadas (não o MRR)
+  const saasReceivedCents = approvedInvoices.reduce((acc, inv) => acc + inv.amountCents, 0);
   const saasOverdueCount = subscriptions.filter((s) => s.status === 'inadimplente').length;
 
   const delinquencyRatePercent =
@@ -342,10 +352,10 @@ export function computeAdminSnapshot(input: {
     const studentCents = paidPayments
       .filter((p) => p.referenceMonth === month)
       .reduce((acc, p) => acc + p.amountCents, 0);
-    // Para assinaturas B2B ativas criadas até aquele mês (preparado para paywall futuro)
-    const saasCents = subscriptions
-      .filter((s) => s.status === 'ativo' && (s.createdAt || '').slice(0, 7) <= month)
-      .reduce((acc, s) => acc + s.monthlyAmountCents, 0);
+    // Assinaturas B2B: faturas aprovadas pagas naquele mês
+    const saasCents = approvedInvoices
+      .filter((inv) => (inv.paidAt || inv.createdAt || '').slice(0, 7) === month)
+      .reduce((acc, inv) => acc + inv.amountCents, 0);
     const studentPaymentsReais = Number((studentCents / 100).toFixed(2));
     const saasSubscriptionsReais = Number((saasCents / 100).toFixed(2));
     return {
@@ -473,6 +483,7 @@ export function computeAdminSnapshot(input: {
     totalReceivedCents,
     monthReceivedCents,
     saasMrrCents,
+    saasReceivedCents,
     saasOverdueCount,
     overduePaymentsCount,
     overduePaymentsCents,

@@ -550,6 +550,33 @@ export const dataService = {
     throw new Error(messages[String(data)] ?? 'Não foi possível registrar o CPF.');
   },
 
+  /** Convites pendentes para o e-mail (confirmado) do aluno logado — o vínculo exige aceite. */
+  async listMyPendingInvites(actor: UserProfile): Promise<
+    Array<{ studentId: string; inviteToken: string; trainerName: string; trainerCity?: string }>
+  > {
+    if (actor.role !== 'aluno') return [];
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('list_my_pending_invites');
+    if (error) return [];
+    return ((data ?? []) as Array<Record<string, string | null>>).map((r) => ({
+      studentId: String(r.student_id),
+      inviteToken: String(r.invite_token),
+      trainerName: String(r.trainer_name ?? 'Personal'),
+      trainerCity: r.trainer_city ?? undefined,
+    }));
+  },
+
+  /** Aluno logado aceita o convite de um personal (vínculo explícito). */
+  async acceptMyInvite(actor: UserProfile, inviteToken: string): Promise<string> {
+    if (actor.role !== 'aluno') throw new Error('Apenas o aluno aceita convites.');
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('accept_student_invite', { p_token: inviteToken });
+    if (error || !data) {
+      throw new Error('Este convite não está mais disponível. Peça um novo ao seu personal.');
+    }
+    return String(data);
+  },
+
   async getStudentInvite(token: string): Promise<StudentInviteInfo | null> {
     const cleanToken = token.trim();
     if (!cleanToken) return null;
@@ -856,7 +883,15 @@ export const dataService = {
       return { user: null, emailConfirmationRequired: true };
     }
 
-    await supabase.rpc('accept_student_invite', { p_token: input.inviteToken });
+    // M8: confere o aceite — convite inválido, usado ou de outro e-mail não segue para o app
+    const { data: acceptedId, error: acceptError } = await supabase.rpc('accept_student_invite', {
+      p_token: input.inviteToken,
+    });
+    if (acceptError || !acceptedId) {
+      throw new Error(
+        'Sua conta foi criada, mas o convite não pôde ser aceito (já usado, expirado ou de outro e-mail). Peça um novo convite ao seu personal.'
+      );
+    }
     const profile = await this.getSessionUser();
     return { user: profile, emailConfirmationRequired: false };
   },
@@ -1096,7 +1131,10 @@ export const dataService = {
       error = retry.error;
     }
 
-    if (error || !data) throw new Error(error?.message || 'Erro ao salvar aluno.');
+    if (error?.code === '23505') {
+      throw new Error('Você já tem um aluno cadastrado com este e-mail.');
+    }
+    if (error || !data) throw new Error('Não foi possível salvar o aluno. Tente novamente.');
     const created = mapStudentRow(data);
     void this.logActivity('convite', `Convite criado para ${created.fullName}`, {
       studentEmail: created.email,

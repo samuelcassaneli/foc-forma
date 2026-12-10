@@ -651,6 +651,38 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     expect(resend).toHaveBeenCalledWith('novo@exemplo.com');
   });
 
+  it('aluno sem personal vê o convite do e-mail dele e só é vinculado ao aceitar', async () => {
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'al-9',
+      role: 'aluno',
+      fullName: 'Aluno Novo',
+      email: 'novo@aluno.com',
+    });
+    const listStudents = vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listMyPendingInvites').mockResolvedValue([
+      {
+        studentId: 'st-9',
+        inviteToken: 'tok-9',
+        trainerName: 'Personal Silva',
+        trainerCity: 'Niterói',
+      },
+    ]);
+    const accept = vi.spyOn(dataService, 'acceptMyInvite').mockResolvedValue('st-9');
+
+    renderAt('/app/aluno');
+    expect(await screen.findByText(/Personal Silva/)).toBeInTheDocument();
+    expect(accept).not.toHaveBeenCalled();
+    const calls = listStudents.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: /Aceitar convite/i }));
+    await vi.waitFor(() =>
+      expect(accept).toHaveBeenCalledWith(expect.objectContaining({ id: 'al-9' }), 'tok-9')
+    );
+    await vi.waitFor(() => expect(listStudents.mock.calls.length).toBeGreaterThan(calls));
+  });
+
   it('esqueci minha senha: envia o link de redefinição a partir da tela de entrar', async () => {
     const reset = vi.spyOn(dataService, 'sendPasswordReset').mockResolvedValue();
     renderAt('/app/entrar');
