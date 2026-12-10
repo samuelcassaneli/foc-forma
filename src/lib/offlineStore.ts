@@ -4,6 +4,7 @@
  * Limpo no logout para não deixar dados de saúde em aparelho compartilhado.
  */
 const PREFIX = 'foc_offline:';
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 function storage(): Storage | null {
   try {
@@ -39,7 +40,13 @@ export function cacheGet<T>(userId: string, key: string): T | null {
   const raw = storage()?.getItem(`${PREFIX}${userId}:${key}`);
   if (!raw) return null;
   try {
-    return (JSON.parse(raw) as { v: T }).v;
+    const entry = JSON.parse(raw) as { v: T; at?: number };
+    // Expira em 30 dias: dado velho demais não deve ficar no aparelho
+    if (!entry.at || Date.now() - entry.at > MAX_AGE_MS) {
+      storage()?.removeItem(`${PREFIX}${userId}:${key}`);
+      return null;
+    }
+    return entry.v;
   } catch {
     return null;
   }

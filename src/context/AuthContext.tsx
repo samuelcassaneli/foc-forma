@@ -46,6 +46,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active) setLoading(false);
       });
 
+    // Sessão encerrada por qualquer caminho (outra aba, token revogado): limpa o cache offline
+    const unsubscribeAuth = dataService.onSignedOut(() => {
+      if (active) setUser(null);
+    });
+
     // Rede voltou: revalida a sessão em segundo plano (sem pedir login) e envia a fila offline
     const handleOnline = () => {
       setIsOnline(true);
@@ -61,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener('offline', handleOffline);
     return () => {
       active = false;
+      unsubscribeAuth();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };

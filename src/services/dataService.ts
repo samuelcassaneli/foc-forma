@@ -175,11 +175,57 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   convite: true,
 };
 
+/** Linha de public.profiles -> UserProfile (sessão real e modo "Ver como" do admin). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function profileRowToUser(
+  profile: Record<string, any>,
+  authEmail: string | null | undefined,
+  studentRecordId: string | undefined,
+  cpfRegistered: boolean | undefined
+): UserProfile {
+  return {
+    id: profile.id,
+    role: profile.role as UserRole,
+    fullName: profile.full_name,
+    cpfRegistered,
+    // E-mail do Auth (confirmado), não o de profiles — base do bypass do dono no frontend
+    email: (authEmail ?? profile.email ?? '').toLowerCase(),
+    phone: profile.phone ?? undefined,
+    cref: profile.cref ?? undefined,
+    createdAt: profile.created_at ?? undefined,
+    studentRecordId,
+    publicSlug: profile.public_slug ?? undefined,
+    bio: profile.bio ?? undefined,
+    specialties: profile.specialties ?? undefined,
+    city: profile.city ?? undefined,
+    neighborhood: profile.neighborhood ?? undefined,
+    latitude: profile.latitude ?? null,
+    longitude: profile.longitude ?? null,
+    instagram: profile.instagram ?? undefined,
+    publicProfileEnabled: Boolean(profile.public_profile_enabled),
+    discoverableInDirectory: Boolean(profile.discoverable_in_directory),
+    serviceMode: (profile.service_mode as ServiceMode | null) ?? 'hibrido',
+    monthlyPriceCents:
+      profile.monthly_price_cents !== null && profile.monthly_price_cents !== undefined
+        ? Number(profile.monthly_price_cents)
+        : null,
+    avatarUrl: profile.avatar_url ?? undefined,
+    pixKey: profile.pix_key ?? undefined,
+    plansSummary: profile.plans_summary ?? undefined,
+    serviceLocation: profile.service_location ?? undefined,
+    trainerOnboardingCompleted:
+      Boolean(profile.trainer_onboarding_completed) ||
+      (typeof window !== 'undefined' &&
+        window.localStorage.getItem(`foc_trainer_onboarding_done_${profile.id}`) === '1'),
+  };
+}
+
 interface PendingCheckin {
   input: Omit<WorkoutCheckin, 'id' | 'createdAt'>;
   checkin: WorkoutCheckin;
 }
 let flushingCheckins = false;
+let viewAsReadOnly = false;
 
 export const dataService = {
   isSupabaseReady(): boolean {
@@ -229,6 +275,8 @@ export const dataService = {
         cacheSet(fresh.id, 'profile', fresh);
         void this.flushPendingCheckins(fresh);
       }
+      // Servidor recusou a sessão (revogada/expirada): remove os dados locais
+      if (!fresh) clearOfflineCache();
       return fresh;
     } catch (err) {
       if (isNetworkError(err)) return offlineFallback();
@@ -304,41 +352,7 @@ export const dataService = {
       cpfRegistered = sensErr ? undefined : Boolean(sens);
     }
 
-    return {
-      id: profile.id,
-      role: profile.role as UserRole,
-      fullName: profile.full_name,
-      cpfRegistered,
-      // E-mail do Auth (confirmado), não o de profiles — base do bypass do dono no frontend
-      email: (data.user.email ?? profile.email ?? '').toLowerCase(),
-      phone: profile.phone ?? undefined,
-      cref: profile.cref ?? undefined,
-      createdAt: profile.created_at ?? undefined,
-      studentRecordId,
-      publicSlug: profile.public_slug ?? undefined,
-      bio: profile.bio ?? undefined,
-      specialties: profile.specialties ?? undefined,
-      city: profile.city ?? undefined,
-      neighborhood: profile.neighborhood ?? undefined,
-      latitude: profile.latitude ?? null,
-      longitude: profile.longitude ?? null,
-      instagram: profile.instagram ?? undefined,
-      publicProfileEnabled: Boolean(profile.public_profile_enabled),
-      discoverableInDirectory: Boolean(profile.discoverable_in_directory),
-      serviceMode: (profile.service_mode as ServiceMode | null) ?? 'hibrido',
-      monthlyPriceCents:
-        profile.monthly_price_cents !== null && profile.monthly_price_cents !== undefined
-          ? Number(profile.monthly_price_cents)
-          : null,
-      avatarUrl: profile.avatar_url ?? undefined,
-      pixKey: profile.pix_key ?? undefined,
-      plansSummary: profile.plans_summary ?? undefined,
-      serviceLocation: profile.service_location ?? undefined,
-      trainerOnboardingCompleted:
-        Boolean(profile.trainer_onboarding_completed) ||
-        (typeof window !== 'undefined' &&
-          window.localStorage.getItem(`foc_trainer_onboarding_done_${profile.id}`) === '1'),
-    };
+    return profileRowToUser(profile, data.user.email, studentRecordId, cpfRegistered);
   },
 
   async signIn(email: string, password: string): Promise<UserProfile> {
@@ -720,6 +734,7 @@ export const dataService = {
     this.validateNewPassword(newPassword, confirmPassword);
     await this.updateMyPassword(newPassword);
     void this.logActivity('login', 'Senha redefinida pelo link de recuperação', {});
+    clearOfflineCache();
     const supabase = requireSupabaseClient();
     await supabase.auth.signOut({ scope: 'global' });
   },
@@ -829,11 +844,26 @@ export const dataService = {
     await supabase.auth.signOut();
   },
 
+  /** Evento SIGNED_OUT do Supabase Auth: limpa o cache offline e avisa a UI. */
+  onSignedOut(callback: () => void): () => void {
+    if (!isSupabaseConfigured) return () => {};
+    const supabase = requireSupabaseClient();
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        clearOfflineCache();
+        callback();
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  },
+
   // --------------------------------------------------------------------------
   // OFFLINE-FIRST: leitura com cache local + fila de check-ins sem rede
   // --------------------------------------------------------------------------
   /** Lê do servidor e guarda em cache; sem rede (ou falha de rede) devolve o último cache. */
   async offlineRead<T>(userId: string, key: string, fetcher: () => Promise<T>): Promise<T> {
+    // "Ver como" do admin: nunca grava dados de outro usuário no aparelho
+    if (viewAsReadOnly) return fetcher();
     if (!isBrowserOnline()) {
       const cached = cacheGet<T>(userId, key);
       if (cached !== null) return cached;
@@ -1654,99 +1684,97 @@ export const dataService = {
   // AVALIAÇÕES FÍSICAS E FOTOS DE EVOLUÇÃO (COM GUARDA LGPD)
   // --------------------------------------------------------------------------
   async listAssessments(actor: UserProfile, studentId?: string): Promise<PhysicalAssessment[]> {
-    return this.offlineRead(actor.id, `assessments:${studentId ?? 'all'}`, async () => {
-      const supabase = requireSupabaseClient();
-      let query = supabase
-        .from('assessments')
-        .select('*, assessment_photos (*)')
-        .order('assessed_at', { ascending: false });
-      if (studentId) {
-        query = query.eq('student_id', studentId);
-      }
-      const { data, error } = await query;
-      if (error) throw new Error(error.message);
+    const supabase = requireSupabaseClient();
+    let query = supabase
+      .from('assessments')
+      .select('*, assessment_photos (*)')
+      .order('assessed_at', { ascending: false });
+    if (studentId) {
+      query = query.eq('student_id', studentId);
+    }
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
 
-      const students = await this.listStudents(actor);
-      const studentMap = new Map(students.map((s) => [s.id, s]));
+    const students = await this.listStudents(actor);
+    const studentMap = new Map(students.map((s) => [s.id, s]));
 
-      const results: PhysicalAssessment[] = [];
-      for (const row of data ?? []) {
-        const st = studentMap.get(row.student_id);
-        const circumferences = {
-          chestCm: row.circ_chest_cm ?? undefined,
-          waistCm: row.circ_waist_cm ?? undefined,
-          abdomenCm: row.circ_abdomen_cm ?? undefined,
-          hipCm: row.circ_hip_cm ?? undefined,
-          rightArmCm: row.circ_right_arm_cm ?? undefined,
-          leftArmCm: row.circ_left_arm_cm ?? undefined,
-          rightThighCm: row.circ_right_thigh_cm ?? undefined,
-          leftThighCm: row.circ_left_thigh_cm ?? undefined,
-          calfCm: row.circ_calf_cm ?? undefined,
-        };
-        const skinfolds = {
-          chestMm: row.sf_chest_mm ?? undefined,
-          midaxillaryMm: row.sf_midaxillary_mm ?? undefined,
-          tricepsMm: row.sf_triceps_mm ?? undefined,
-          subscapularMm: row.sf_subscapular_mm ?? undefined,
-          abdomenMm: row.sf_abdomen_mm ?? undefined,
-          suprailiacMm: row.sf_suprailiac_mm ?? undefined,
-          thighMm: row.sf_thigh_mm ?? undefined,
-        };
-        const composition = calculateBodyComposition({
-          weightKg: Number(row.weight_kg),
-          heightCm: Number(row.height_cm),
-          ageYears: st ? calculateAge(st.birthDate, row.assessed_at) : 30,
-          sex: st?.sex ?? 'M',
-          protocol: row.protocol,
-          skinfolds,
-          circumferences,
-        });
+    const results: PhysicalAssessment[] = [];
+    for (const row of data ?? []) {
+      const st = studentMap.get(row.student_id);
+      const circumferences = {
+        chestCm: row.circ_chest_cm ?? undefined,
+        waistCm: row.circ_waist_cm ?? undefined,
+        abdomenCm: row.circ_abdomen_cm ?? undefined,
+        hipCm: row.circ_hip_cm ?? undefined,
+        rightArmCm: row.circ_right_arm_cm ?? undefined,
+        leftArmCm: row.circ_left_arm_cm ?? undefined,
+        rightThighCm: row.circ_right_thigh_cm ?? undefined,
+        leftThighCm: row.circ_left_thigh_cm ?? undefined,
+        calfCm: row.circ_calf_cm ?? undefined,
+      };
+      const skinfolds = {
+        chestMm: row.sf_chest_mm ?? undefined,
+        midaxillaryMm: row.sf_midaxillary_mm ?? undefined,
+        tricepsMm: row.sf_triceps_mm ?? undefined,
+        subscapularMm: row.sf_subscapular_mm ?? undefined,
+        abdomenMm: row.sf_abdomen_mm ?? undefined,
+        suprailiacMm: row.sf_suprailiac_mm ?? undefined,
+        thighMm: row.sf_thigh_mm ?? undefined,
+      };
+      const composition = calculateBodyComposition({
+        weightKg: Number(row.weight_kg),
+        heightCm: Number(row.height_cm),
+        ageYears: st ? calculateAge(st.birthDate, row.assessed_at) : 30,
+        sex: st?.sex ?? 'M',
+        protocol: row.protocol,
+        skinfolds,
+        circumferences,
+      });
 
-        const photos: AssessmentPhoto[] = [];
-        for (const ph of (row.assessment_photos ?? []) as Array<Record<string, unknown>>) {
-          const storagePath = String(ph.storage_path);
-          const { data: signed } = await supabase.storage
-            .from('evolution-photos')
-            .createSignedUrl(storagePath, 3600);
-          if (signed?.signedUrl) {
-            photos.push({
-              id: String(ph.id),
-              assessmentId: String(ph.assessment_id),
-              studentId: String(ph.student_id),
-              angle: ph.angle as PhotoAngle,
-              url: signed.signedUrl,
-              consentVerified: Boolean(ph.consent_verified),
-              takenAt: String(ph.taken_at),
-            });
-          }
+      const photos: AssessmentPhoto[] = [];
+      for (const ph of (row.assessment_photos ?? []) as Array<Record<string, unknown>>) {
+        const storagePath = String(ph.storage_path);
+        const { data: signed } = await supabase.storage
+          .from('evolution-photos')
+          .createSignedUrl(storagePath, 3600);
+        if (signed?.signedUrl) {
+          photos.push({
+            id: String(ph.id),
+            assessmentId: String(ph.assessment_id),
+            studentId: String(ph.student_id),
+            angle: ph.angle as PhotoAngle,
+            url: signed.signedUrl,
+            consentVerified: Boolean(ph.consent_verified),
+            takenAt: String(ph.taken_at),
+          });
         }
-
-        results.push({
-          id: row.id,
-          trainerId: row.trainer_id,
-          studentId: row.student_id,
-          assessedAt: row.assessed_at,
-          protocol: row.protocol,
-          anamnesis: {
-            goals: row.anamnesis_goals ?? '',
-            injuries: row.anamnesis_injuries ?? '',
-            medications: row.anamnesis_medications ?? '',
-            activityLevel: row.anamnesis_activity_level ?? 'Intermediário',
-            sleepHours: Number(row.anamnesis_sleep_hours ?? 7),
-            parqCleared: Boolean(row.anamnesis_parq_cleared),
-          },
-          weightKg: Number(row.weight_kg),
-          heightCm: Number(row.height_cm),
-          circumferences,
-          skinfolds,
-          composition,
-          recommendations: row.recommendations ?? '',
-          photos,
-          createdAt: row.created_at,
-        });
       }
-      return results;
-    });
+
+      results.push({
+        id: row.id,
+        trainerId: row.trainer_id,
+        studentId: row.student_id,
+        assessedAt: row.assessed_at,
+        protocol: row.protocol,
+        anamnesis: {
+          goals: row.anamnesis_goals ?? '',
+          injuries: row.anamnesis_injuries ?? '',
+          medications: row.anamnesis_medications ?? '',
+          activityLevel: row.anamnesis_activity_level ?? 'Intermediário',
+          sleepHours: Number(row.anamnesis_sleep_hours ?? 7),
+          parqCleared: Boolean(row.anamnesis_parq_cleared),
+        },
+        weightKg: Number(row.weight_kg),
+        heightCm: Number(row.height_cm),
+        circumferences,
+        skinfolds,
+        composition,
+        recommendations: row.recommendations ?? '',
+        photos,
+        createdAt: row.created_at,
+      });
+    }
+    return results;
   },
 
   async createAssessment(
@@ -3104,7 +3132,31 @@ export const dataService = {
   // ASSINATURA DO PERSONAL + HARD PAYWALL + BYPASS DO DONO + MERCADO PAGO
   // --------------------------------------------------------------------------
   async getMySubscriptionStatus(actor: UserProfile): Promise<TrainerSubscriptionAccess> {
-    return this.offlineRead(actor.id, 'subscription', async () => {
+    // Cache offline só com o necessário para liberar o painel (sem dados do cartão)
+    const toCache = (full: TrainerSubscriptionAccess): TrainerSubscriptionAccess => ({
+      ...full,
+      cardBrand: undefined,
+      cardLast4: undefined,
+      cardExpMonth: undefined,
+      cardExpYear: undefined,
+      managePaymentUrl: undefined,
+    });
+    if (isBrowserOnline()) {
+      try {
+        const full = await this.getMySubscriptionStatusOnline(actor);
+        if (!viewAsReadOnly) cacheSet(actor.id, 'subscription', toCache(full));
+        return full;
+      } catch (err) {
+        if (!isNetworkError(err)) throw err;
+      }
+    }
+    const cached = cacheGet<TrainerSubscriptionAccess>(actor.id, 'subscription');
+    if (cached) return cached;
+    throw new OfflineError();
+  },
+
+  async getMySubscriptionStatusOnline(actor: UserProfile): Promise<TrainerSubscriptionAccess> {
+    return (async () => {
       // Bypass do dono no frontend (espelhado no backend por public.is_owner_exempt())
       if (isOwnerExempt(actor)) {
         return {
@@ -3186,7 +3238,7 @@ export const dataService = {
         monthlyAmountCents: BILLING_CONFIG.monthlyPriceCents,
         provider: BILLING_CONFIG.provider,
       };
-    });
+    })();
   },
 
   /**
@@ -3336,4 +3388,66 @@ export const dataService = {
       // silencioso: push é um extra
     }
   },
+
+  // --------------------------------------------------------------------------
+  // "VER COMO" DO ADMIN (somente leitura, sem sessão do outro usuário)
+  // --------------------------------------------------------------------------
+  /**
+   * Perfil do personal/aluno que o admin quer ver. Lido com a sessão do PRÓPRIO admin (RLS de
+   * leitura do admin); nenhuma credencial ou sessão do outro usuário é criada.
+   */
+  async getViewAsUser(actor: UserProfile, userId: string): Promise<UserProfile> {
+    if (actor.role !== 'admin') {
+      throw new Error('Acesso restrito ao administrador da plataforma.');
+    }
+    const supabase = requireSupabaseClient();
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!profile || (profile.role !== 'personal' && profile.role !== 'aluno')) {
+      throw new Error('Usuário não encontrado para o modo Ver como.');
+    }
+    let studentRecordId: string | undefined;
+    if (profile.role === 'aluno') {
+      const { data: st } = await supabase
+        .from('students')
+        .select('id')
+        .eq('user_id', userId)
+        .maybeSingle();
+      studentRecordId = st?.id;
+    }
+    // cpfRegistered indefinido: o modo de teste não força o onboarding de CPF
+    return profileRowToUser(profile, profile.email, studentRecordId, undefined);
+  },
+
+  setViewAsReadOnly(on: boolean): void {
+    viewAsReadOnly = on;
+  },
+
+  isViewAsReadOnly(): boolean {
+    return viewAsReadOnly;
+  },
 };
+
+// Modo "Ver como": tudo que grava é bloqueado no cliente (o banco já não deixa o admin gravar
+// dados de personal/aluno pelas políticas RLS de leitura). Leituras seguem normais.
+const READ_METHOD =
+  /^(list|get|is|subscribe|map|offlineRead|validate|wait|setViewAsReadOnly|signOut|signIn|onSignedOut)/;
+const SILENT_IN_VIEW_AS = new Set(['logActivity', 'flushPendingCheckins', 'notifyEvent']);
+export const VIEW_AS_READ_ONLY_ERROR =
+  'Modo Ver como é somente leitura: nada pode ser criado, editado ou excluído.';
+const mutableService = dataService as unknown as Record<string, unknown>;
+for (const key of Object.keys(mutableService)) {
+  const original = mutableService[key];
+  if (typeof original !== 'function' || READ_METHOD.test(key)) continue;
+  mutableService[key] = function (this: unknown, ...args: unknown[]) {
+    if (viewAsReadOnly) {
+      if (SILENT_IN_VIEW_AS.has(key)) return Promise.resolve(undefined);
+      return Promise.reject(new Error(VIEW_AS_READ_ONLY_ERROR));
+    }
+    return (original as (...a: unknown[]) => unknown).apply(this, args);
+  };
+}
