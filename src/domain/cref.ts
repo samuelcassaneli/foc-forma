@@ -64,5 +64,4 @@ export function normalizeCref(raw: string): string | null {
   return `${number}${kind ? `-${kind}` : ''}${uf ? `/${uf}` : ''}`;
 }
 
-export const CREF_FORMAT_ERROR =
-  'CREF com formato inválido. Use apenas o número, com G ou P e a UF opcionais (ex.: 012345-G/SP).';
+export const CREF_FORMAT_ERROR = 'CREF inválido, use o formato 012345-G/UF.';

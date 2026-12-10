@@ -106,7 +106,9 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     expect(screen.queryByRole('button', { name: /Pular configuração inicial/i })).toBeNull();
     const next = screen.getByRole('button', { name: /Continuar para especialidades e Pix/i });
     fireEvent.click(next);
-    expect(await screen.findByText(/CREF com formato inválido/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/CREF inválido, use o formato 012345-G\/UF/i)
+    ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Registro CREF/i), { target: { value: '012345-G/SP' } });
     fireEvent.change(screen.getByLabelText(/^CPF$/i), { target: { value: '111.111.111-11' } });
     fireEvent.click(next);
@@ -263,6 +265,27 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     ).not.toBeInTheDocument();
     expect(checkout).not.toHaveBeenCalled();
     expect(manage).not.toHaveBeenCalled();
+  });
+
+  it('/assinar com CPF inválido mostra "CPF inválido" na hora, sem erro técnico do banco', async () => {
+    renderAt('/assinar');
+    fireEvent.change(await screen.findByLabelText(/Nome completo/i), {
+      target: { value: 'Personal Teste' },
+    });
+    fireEvent.change(screen.getByLabelText(/^CREF$/i), { target: { value: '012345-G/SP' } });
+    fireEvent.change(screen.getByLabelText(/WhatsApp/i), { target: { value: '11999990000' } });
+    fireEvent.change(screen.getByLabelText(/E-mail profissional/i), {
+      target: { value: 'p@exemplo.com' },
+    });
+    const cpf = screen.getByLabelText(/^CPF$/i);
+    fireEvent.change(cpf, { target: { value: '123.456.789-00' } });
+    // Erro aparece no campo assim que os 11 dígitos estão errados
+    expect(screen.getByText('CPF inválido, confira os números.')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(/Autorizo o FOC Forma a tratar meu CPF/i));
+    fireEvent.change(screen.getByLabelText(/Crie sua senha/i), { target: { value: 'senha12345' } });
+    fireEvent.submit(cpf.closest('form')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('CPF inválido, confira os números.');
+    expect(screen.queryByText(/Database error/i)).not.toBeInTheDocument();
   });
 
   it('cadastro grátis do aluno exige CPF válido e consentimento antes de criar a conta', async () => {

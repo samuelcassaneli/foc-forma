@@ -36,3 +36,9 @@ export function isValidCpf(raw: string): boolean {
   const check2 = rem2 === 10 ? 0 : rem2;
   return check2 === Number(digits[10]);
 }
+
+// Mensagens únicas de CPF (frontend e erros do banco traduzidos)
+export const CPF_INVALID_MESSAGE = 'CPF inválido, confira os números.';
+export const CPF_DUPLICATE_MESSAGE =
+  'Este CPF já tem uma conta. Entre com sua senha ou use "Esqueci minha senha" na tela de entrar.';
+export const CPF_CONSENT_MESSAGE = 'Autorize o uso do CPF para continuar.';

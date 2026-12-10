@@ -1,10 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CheckCircle2, MailCheck, ShieldCheck, UserPlus } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  MailCheck,
+  ShieldCheck,
+  UserPlus,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { appPath } from '../lib/appBase';
 import { isTurnstileEnabled } from '../lib/turnstile';
-import { isValidCpf } from '../domain/cpf';
+import { isValidCpf, CPF_INVALID_MESSAGE } from '../domain/cpf';
 import { BrandMark, Button, Field, TextInput } from '../components/ui';
 import { CpfConsentFields } from '../components/CpfConsentFields';
 
@@ -36,7 +43,7 @@ export function StudentSignUpPage() {
       return;
     }
     if (!isValidCpf(cpf)) {
-      setError('CPF inválido. Confira os 11 dígitos e tente novamente.');
+      setError(CPF_INVALID_MESSAGE);
       return;
     }
     if (isTurnstileEnabled() && !captchaToken) {
@@ -85,8 +92,8 @@ export function StudentSignUpPage() {
             Conta de aluno grátis
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-[#c9cfd8]">
-            Crie seu acesso, encontre um personal perto de você e treine com a ficha, as animações
-            e a evolução no celular.
+            Crie seu acesso, encontre um personal perto de você e treine com a ficha, as animações e
+            a evolução no celular.
           </p>
           <ul className="mt-8 space-y-3 text-sm text-[#d6dce5]">
             <li className="flex items-start gap-2.5">
@@ -201,7 +208,12 @@ export function StudentSignUpPage() {
                 </div>
               )}
 
-              <Button type="submit" variant="dark" disabled={submitting} className="min-h-12 w-full">
+              <Button
+                type="submit"
+                variant="dark"
+                disabled={submitting}
+                className="min-h-12 w-full"
+              >
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
                 <span>{submitting ? 'Criando conta...' : 'Criar conta grátis'}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

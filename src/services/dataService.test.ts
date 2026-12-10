@@ -121,7 +121,7 @@ describe('Cadastro do personal — CPF e CREF (migração 009)', () => {
 
   it('exige consentimento LGPD do CPF', async () => {
     await expect(dataService.signUpPersonal({ ...base, cpfConsent: false })).rejects.toThrow(
-      /autorizar o uso do CPF/i
+      /Autorize o uso do CPF/i
     );
   });
 
@@ -131,13 +131,36 @@ describe('Cadastro do personal — CPF e CREF (migração 009)', () => {
     }
   });
 
-  it('traduz CPF duplicado e CREF inválido vindos do banco', () => {
-    expect(
-      dataService.mapSignupError('CPF_DUPLICADO: este CPF já possui uma conta.', 'x').message
-    ).toMatch(/já possui uma conta/i);
-    expect(dataService.mapSignupError('CREF_INVALIDO: formato', 'x').message).toMatch(
-      /CREF com formato inválido/
+  it('traduz os erros do banco em mensagens claras e nunca mostra o erro técnico', () => {
+    const map = (m: string) =>
+      dataService.mapSignupError(m, 'Não foi possível criar sua conta.').message;
+    expect(map('CPF_INVALIDO: informe um CPF válido')).toBe('CPF inválido, confira os números.');
+    expect(map('CPF_DUPLICADO: este CPF já possui uma conta.')).toMatch(
+      /^Este CPF já tem uma conta/
     );
+    expect(map('CPF_CONSENTIMENTO: autorize')).toBe('Autorize o uso do CPF para continuar.');
+    expect(map('CREF_INVALIDO: formato')).toBe('CREF inválido, use o formato 012345-G/UF.');
+    // O Supabase Auth esconde o motivo da trigger: com CPF/CREF já validados no front, é CPF duplicado
+    expect(map('Database error saving new user')).toMatch(/^Este CPF já tem uma conta/);
+    expect(map('database error querying schema')).toBe('Não foi possível criar sua conta.');
+    for (const raw of ['Database error saving new user', 'database error x']) {
+      expect(map(raw)).not.toMatch(/database error/i);
+    }
+  });
+
+  it('CPF inválido é recusado no front antes de chamar o Supabase (personal e aluno)', async () => {
+    await expect(dataService.signUpPersonal({ ...base, cpf: '123.456.789-00' })).rejects.toThrow(
+      'CPF inválido, confira os números.'
+    );
+    await expect(
+      dataService.signUpStudentFree({
+        fullName: 'Aluno',
+        email: 'a@exemplo.com',
+        password: 'senha-segura-1',
+        cpf: '123.456.789-00',
+        cpfConsent: true,
+      })
+    ).rejects.toThrow('CPF inválido, confira os números.');
   });
 
   it('onboarding recusa CREF inválido e CPF inválido do personal antigo', async () => {

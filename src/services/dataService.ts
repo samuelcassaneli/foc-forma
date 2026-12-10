@@ -9,7 +9,13 @@ import {
 import { appAbsoluteUrl } from '../lib/appBase';
 import { isOwnerExempt } from '../lib/ownerBypass';
 import { BILLING_CONFIG } from '../lib/billingConfig';
-import { cleanCpf, isValidCpf } from '../domain/cpf';
+import {
+  cleanCpf,
+  CPF_CONSENT_MESSAGE,
+  CPF_DUPLICATE_MESSAGE,
+  CPF_INVALID_MESSAGE,
+  isValidCpf,
+} from '../domain/cpf';
 import { CREF_FORMAT_ERROR, normalizeCref } from '../domain/cref';
 import { isTurnstileEnabled } from '../lib/turnstile';
 import {
@@ -383,12 +389,10 @@ export const dataService = {
   }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
     const cpf = cleanCpf(input.cpf);
     if (!isValidCpf(cpf)) {
-      throw new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+      throw new Error(CPF_INVALID_MESSAGE);
     }
     if (!input.cpfConsent) {
-      throw new Error(
-        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.'
-      );
+      throw new Error(CPF_CONSENT_MESSAGE);
     }
     // Só formato: não comprova que o CREF é real (os CREFs não têm API pública de consulta)
     const cref = normalizeCref(input.cref);
@@ -467,12 +471,10 @@ export const dataService = {
     }
     const cpf = cleanCpf(rawCpf);
     if (!isValidCpf(cpf)) {
-      throw new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+      throw new Error(CPF_INVALID_MESSAGE);
     }
     if (!consent) {
-      throw new Error(
-        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.'
-      );
+      throw new Error(CPF_CONSENT_MESSAGE);
     }
     const supabase = requireSupabaseClient();
     const { data, error } = await supabase.rpc('register_my_cpf', {
@@ -488,11 +490,9 @@ export const dataService = {
       throw new Error(error.message);
     }
     const messages: Record<string, string> = {
-      invalido: 'CPF inválido. Confira os 11 dígitos e tente novamente.',
-      consentimento:
-        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.',
-      duplicado:
-        'Este CPF já está em uso em outra conta do FOC Forma. Cada CPF pode ter apenas uma conta.',
+      invalido: CPF_INVALID_MESSAGE,
+      consentimento: CPF_CONSENT_MESSAGE,
+      duplicado: CPF_DUPLICATE_MESSAGE,
       limite: 'Muitas tentativas de CPF. Aguarde 24 horas ou fale com o suporte.',
       nao_permitido: 'Apenas o personal trainer registra CPF por aqui.',
     };
@@ -537,20 +537,16 @@ export const dataService = {
     const msg = message || '';
     const lower = msg.toLowerCase();
     if (msg.includes('CPF_DUPLICADO')) {
-      return new Error(
-        'Este CPF já possui uma conta no FOC Forma. Cada CPF pode ter apenas uma conta — use "Esqueci minha senha" na tela de entrar para recuperar o acesso.'
-      );
+      return new Error(CPF_DUPLICATE_MESSAGE);
     }
     if (msg.includes('CPF_INVALIDO')) {
-      return new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+      return new Error(CPF_INVALID_MESSAGE);
     }
     if (msg.includes('CREF_INVALIDO')) {
       return new Error(CREF_FORMAT_ERROR);
     }
     if (msg.includes('CPF_CONSENTIMENTO')) {
-      return new Error(
-        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.'
-      );
+      return new Error(CPF_CONSENT_MESSAGE);
     }
     if (lower.includes('captcha')) {
       return new Error('Verificação anti-robô não concluída. Resolva o desafio e tente de novo.');
@@ -562,17 +558,22 @@ export const dataService = {
     }
     // O Auth devolve mensagem genérica quando um trigger do banco recusa o cadastro (ex.: CPF já
     // usado). Mantemos genérica para não confirmar a terceiros que um CPF tem conta.
+    // O Supabase Auth esconde o motivo da trigger e devolve só "Database error saving new user".
+    // CPF (dígitos), consentimento e CREF são validados no frontend antes da chamada, então a
+    // recusa que sobra no banco é o CPF já cadastrado (1 CPF = 1 conta).
     if (lower.includes('database error saving new user')) {
-      return new Error(
-        'Não foi possível criar a conta com estes dados. Se você já tem conta no FOC Forma, entre ou use "Esqueci minha senha" na tela de entrar.'
-      );
+      return new Error(CPF_DUPLICATE_MESSAGE);
     }
     if (lower.includes('already registered')) {
       return new Error(
         'Este e-mail já possui conta. Entre com sua senha ou use "Esqueci minha senha" na tela de entrar para recuperar o acesso.'
       );
     }
-    return new Error(msg || fallback);
+    // Nunca mostra erro técnico do banco ao usuário
+    if (!msg || lower.includes('database error') || lower.includes('sqlstate')) {
+      return new Error(fallback);
+    }
+    return new Error(msg);
   },
 
   /**
@@ -589,12 +590,10 @@ export const dataService = {
   }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
     const cpf = cleanCpf(input.cpf);
     if (!isValidCpf(cpf)) {
-      throw new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+      throw new Error(CPF_INVALID_MESSAGE);
     }
     if (!input.cpfConsent) {
-      throw new Error(
-        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.'
-      );
+      throw new Error(CPF_CONSENT_MESSAGE);
     }
     if (isTurnstileEnabled() && !input.captchaToken) {
       throw new Error('Conclua a verificação anti-robô antes de criar a conta.');
@@ -755,12 +754,10 @@ export const dataService = {
 
     const cpf = cleanCpf(input.cpf);
     if (!isValidCpf(cpf)) {
-      throw new Error('CPF inválido. Confira os 11 dígitos e tente novamente.');
+      throw new Error(CPF_INVALID_MESSAGE);
     }
     if (!input.cpfConsent) {
-      throw new Error(
-        'É necessário autorizar o uso do CPF para verificação de identidade e anti-duplicidade.'
-      );
+      throw new Error(CPF_CONSENT_MESSAGE);
     }
     if (isTurnstileEnabled() && !input.captchaToken) {
       throw new Error('Conclua a verificação anti-robô antes de criar o acesso.');

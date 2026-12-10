@@ -1,4 +1,5 @@
-import { cleanCpf, formatCpf, isValidCpf } from '../domain/cpf';
+import { useState } from 'react';
+import { cleanCpf, CPF_INVALID_MESSAGE, formatCpf, isValidCpf } from '../domain/cpf';
 import { Field, TextInput } from './ui';
 import { TurnstileWidget } from './TurnstileWidget';
 
@@ -25,14 +26,18 @@ export function CpfConsentFields({
   onCaptchaToken,
 }: CpfConsentFieldsProps) {
   const digits = cleanCpf(cpf);
-  const showInvalid = digits.length === 11 && !isValidCpf(digits);
+  const [touched, setTouched] = useState(false);
+  // Mostra "CPF inválido" na hora: com 11 dígitos errados, ou ao sair do campo incompleto
+  const showInvalid =
+    (digits.length === 11 && !isValidCpf(digits)) ||
+    (touched && digits.length > 0 && digits.length < 11);
 
   return (
     <div className="space-y-4">
       <Field
         label="CPF"
         htmlFor={`${idPrefix}-cpf`}
-        error={showInvalid ? 'CPF inválido. Confira os 11 dígitos.' : undefined}
+        error={showInvalid ? CPF_INVALID_MESSAGE : undefined}
         helper="Usado só para confirmar sua identidade e evitar contas duplicadas. Ninguém além de você vê seu CPF."
       >
         <TextInput
@@ -42,6 +47,7 @@ export function CpfConsentFields({
           required
           value={formatCpf(cpf)}
           onChange={(e) => onCpfChange(cleanCpf(e.target.value))}
+          onBlur={() => setTouched(true)}
           placeholder="000.000.000-00"
           aria-invalid={showInvalid || undefined}
         />
