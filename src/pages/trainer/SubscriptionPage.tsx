@@ -53,6 +53,9 @@ export function SubscriptionPage() {
   const [loadingInvoices, setLoadingInvoices] = useState(true);
   const [redirecting, setRedirecting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // Checkout não aberto (pós-confirmação) ou pagamento cancelado/recusado no Mercado Pago
+  const [checkoutFailed, setCheckoutFailed] = useState(searchParams.get('checkout') === 'falhou');
+  const [mpReturnChecked, setMpReturnChecked] = useState(false);
 
   const ownerExempt = isOwnerExempt(user);
 
@@ -72,17 +75,23 @@ export function SubscriptionPage() {
     };
   }, [user?.id]);
 
-  // Retorno do checkout do Mercado Pago: o webhook pode levar alguns segundos para confirmar
+  // Retorno do checkout do Mercado Pago: o webhook pode levar alguns segundos para confirmar.
+  // Parâmetros lidos uma vez só: limpar a URL não pode cancelar a rechecagem agendada.
+  const [returnedFromMp] = useState(searchParams.get('retorno') === 'mp');
   useEffect(() => {
-    if (searchParams.get('retorno') !== 'mp') return;
-    setSearchParams({}, { replace: true });
+    if (searchParams.get('checkout') || searchParams.get('retorno')) {
+      setSearchParams({}, { replace: true });
+    }
+    if (!returnedFromMp) return;
     toast.info(
       'Pagamento em processamento',
       'Assim que o Mercado Pago confirmar, seu painel é liberado automaticamente.'
     );
-    const timer = window.setTimeout(() => void refresh(), 4000);
+    const timer = window.setTimeout(() => {
+      void refresh().finally(() => setMpReturnChecked(true));
+    }, 4000);
     return () => window.clearTimeout(timer);
-  }, [searchParams]);
+  }, []);
 
   if (!user) return null;
 
@@ -166,6 +175,31 @@ export function SubscriptionPage() {
         </Button>
       </div>
 
+      {(checkoutFailed || (mpReturnChecked && access && !access.hasAccess)) && canSubscribe && (
+        <section
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f2d6a6] bg-[#fef4e4] p-4"
+        >
+          <p className="text-sm text-[#5c3700]">
+            {checkoutFailed
+              ? 'Não foi possível abrir o pagamento agora.'
+              : 'O pagamento não foi concluído no Mercado Pago.'}{' '}
+            Sua conta está criada e nada foi perdido: tente de novo quando quiser.
+          </p>
+          <Button
+            type="button"
+            variant="dark"
+            disabled={redirecting}
+            onClick={() => {
+              setCheckoutFailed(false);
+              void handleSubscribe();
+            }}
+          >
+            Tentar de novo
+          </Button>
+        </section>
+      )}
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className="space-y-4 rounded-xl border border-[#dce1de] bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -221,9 +255,7 @@ export function SubscriptionPage() {
         </section>
 
         <section className="space-y-4 rounded-xl border border-[#dce1de] bg-white p-5">
-          <h2 className="font-display text-lg font-semibold text-[#16181C]">
-            Forma de pagamento
-          </h2>
+          <h2 className="font-display text-lg font-semibold text-[#16181C]">Forma de pagamento</h2>
           {hasCard ? (
             <p className="text-sm text-[#16181C]">
               <span className="font-medium capitalize">{access?.cardBrand || 'Cartão'}</span> final{' '}
@@ -255,9 +287,9 @@ export function SubscriptionPage() {
             </Button>
           )}
           <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[#646c75]">
-            <Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-            O cartão é guardado pelo Mercado Pago. O FOC Forma vê apenas a bandeira, o final e a
-            validade para avisar você antes de vencer.
+            <Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />O cartão é guardado pelo
+            Mercado Pago. O FOC Forma vê apenas a bandeira, o final e a validade para avisar você
+            antes de vencer.
           </p>
         </section>
       </div>

@@ -27,6 +27,7 @@ import { PublicProfileSettingsPage } from './pages/trainer/PublicProfileSettings
 import { PublicTrainerProfilePage } from './pages/PublicTrainerProfilePage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { TrainerActivationPage } from './pages/trainer/TrainerActivationPage';
 import { ChangePasswordPage } from './pages/account/ChangePasswordPage';
 import { appPath } from './lib/appBase';
 import { isOwnerExempt } from './lib/ownerBypass';
@@ -152,6 +153,7 @@ export function AppRoutes() {
       <Route path="/app" element={<AppRootRedirect />} />
       <Route path="/app/entrar" element={<AuthPage />} />
       <Route path="/app/redefinir-senha" element={<ResetPasswordPage />} />
+      <Route path="/app/personal/ativar" element={<TrainerActivationPage />} />
       <Route path="/app/cadastro" element={<StudentSignUpPage />} />
       <Route path="/app/convite/:token" element={<StudentInvitePage />} />
       <Route path="/app/personais" element={<FindTrainerDirectoryPage />} />

@@ -884,4 +884,91 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       expect(screen.queryByText(/modo de teste/i)).not.toBeInTheDocument();
     });
   });
+
+  describe('Pós-confirmação do personal: checkout automático do Mercado Pago', () => {
+    const newTrainer = {
+      id: 'tr-new',
+      role: 'personal' as const,
+      fullName: 'Personal Novo',
+      email: 'novo@personal.com',
+      trainerOnboardingCompleted: false,
+      cpfRegistered: true,
+    };
+    const noAccess = {
+      isExempt: false,
+      hasAccess: false,
+      status: 'sem_assinatura' as const,
+      planCode: 'personal_ilimitado',
+      monthlyAmountCents: 3990,
+    };
+    const originalLocation = window.location;
+
+    beforeEach(() => {
+      vi.spyOn(dataService, 'getSessionUser').mockResolvedValue(newTrainer);
+      vi.spyOn(dataService, 'getMySubscriptionStatus').mockResolvedValue(noAccess);
+      vi.spyOn(dataService, 'listMyInvoices').mockResolvedValue([]);
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...originalLocation, assign: vi.fn() },
+      });
+    });
+
+    afterEach(() => {
+      Object.defineProperty(window, 'location', { configurable: true, value: originalLocation });
+    });
+
+    it('confirmou o e-mail: abre o checkout do Mercado Pago sozinho', async () => {
+      const checkout = vi.spyOn(dataService, 'startTrainerCheckout').mockResolvedValue({
+        checkoutUrl: 'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=abc',
+      });
+      renderAt('/app/personal/ativar');
+      expect(await screen.findByText(/E-mail confirmado/i)).toBeInTheDocument();
+      await vi.waitFor(() =>
+        expect(window.location.assign).toHaveBeenCalledWith(
+          'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=abc'
+        )
+      );
+      expect(checkout).toHaveBeenCalledTimes(1);
+    });
+
+    it('quem já tem acesso (cortesia/teste) vai direto ao painel, sem Mercado Pago', async () => {
+      vi.spyOn(dataService, 'getMySubscriptionStatus').mockResolvedValue({
+        ...noAccess,
+        hasAccess: true,
+        status: 'cortesia',
+        planCode: 'cortesia_admin',
+        monthlyAmountCents: 0,
+      });
+      const checkout = vi.spyOn(dataService, 'startTrainerCheckout');
+      vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listAssessments').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
+      renderAt('/app/personal/ativar');
+      expect(await screen.findByText(/Bem-vindo\(a\) ao FOC Forma/i)).toBeInTheDocument();
+      expect(checkout).not.toHaveBeenCalled();
+      expect(window.location.assign).not.toHaveBeenCalled();
+    });
+
+    it('checkout não abriu: volta para Minha Assinatura com Tentar de novo, sem perder a conta', async () => {
+      const checkout = vi
+        .spyOn(dataService, 'startTrainerCheckout')
+        .mockResolvedValueOnce({ checkoutUrl: null, pendingSetup: true, message: 'x' })
+        .mockResolvedValueOnce({ checkoutUrl: 'https://www.mercadopago.com.br/retry' });
+      renderAt('/app/personal/ativar');
+
+      expect(
+        await screen.findByText(/Não foi possível abrir o pagamento agora/i)
+      ).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Minha Assinatura/i })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/i }));
+      await vi.waitFor(() =>
+        expect(window.location.assign).toHaveBeenCalledWith('https://www.mercadopago.com.br/retry')
+      );
+      expect(checkout).toHaveBeenCalledTimes(2);
+    });
+  });
 });

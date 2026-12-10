@@ -67,7 +67,7 @@ export function SubscribePage() {
       });
       if (result.emailConfirmationRequired) {
         setInfoMessage(
-          'Conta criada. Confirme o link enviado ao seu e-mail e entre no app: você será levado ao pagamento seguro do Mercado Pago para começar os 7 dias grátis.',
+          'Conta criada. Abra o link enviado ao seu e-mail: ao confirmar, você vai direto ao pagamento seguro do Mercado Pago para começar os 7 dias grátis.',
         );
       } else if (result.user) {
         await proceedToCheckout();

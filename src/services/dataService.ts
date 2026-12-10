@@ -403,7 +403,9 @@ export const dataService = {
 
     const cleanEmail = input.email.trim().toLowerCase();
     const supabase = requireSupabaseClient();
-    const redirectUrl = typeof window !== 'undefined' ? appAbsoluteUrl('/entrar') : undefined;
+    // Pós-confirmação do e-mail: /app/personal/ativar já abre o checkout do Mercado Pago
+    const redirectUrl =
+      typeof window !== 'undefined' ? appAbsoluteUrl('/personal/ativar') : undefined;
 
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
