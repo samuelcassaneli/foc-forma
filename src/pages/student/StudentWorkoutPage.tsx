@@ -24,12 +24,7 @@ import {
 } from '../../domain/checkinStats';
 import { computeGamificationSummary } from '../../domain/gamification';
 import { dataService } from '../../services/dataService';
-import type {
-  Exercise,
-  Student,
-  WorkoutCheckin,
-  WorkoutPlan,
-} from '../../types/domain';
+import type { Exercise, Student, WorkoutCheckin, WorkoutPlan } from '../../types/domain';
 import { ExerciseMediaPlayer } from '../../components/ExerciseMediaPlayer';
 import { StudentOnboardingWizard } from '../../components/StudentOnboardingWizard';
 import { WorkoutSharePanel } from '../../components/WorkoutSharePanel';
@@ -50,6 +45,10 @@ export function StudentWorkoutPage() {
   const [plan, setPlan] = useState<WorkoutPlan | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [checkins, setCheckins] = useState<WorkoutCheckin[]>([]);
+  // Check-ins feitos offline que o servidor recusou: o aluno reenvia ou descarta
+  const [failedCheckins, setFailedCheckins] = useState(() =>
+    user ? dataService.getFailedCheckins(user) : []
+  );
   const [selectedDayId, setSelectedDayId] = useState<string>('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loadDrafts, setLoadDrafts] = useState<Record<string, number>>({});
@@ -214,9 +213,7 @@ export function StudentWorkoutPage() {
         detail:
           chk.actualLoadKg > 0 ? `${chk.actualReps} · ${chk.actualLoadKg} kg` : chk.actualReps,
         deltaLabel:
-          progress.deltaKg !== null && progress.deltaKg > 0
-            ? `+${progress.deltaKg} kg`
-            : undefined,
+          progress.deltaKg !== null && progress.deltaKg > 0 ? `+${progress.deltaKg} kg` : undefined,
       });
     }
 
@@ -265,9 +262,7 @@ export function StudentWorkoutPage() {
 
   // Gate de Onboarding completo (dados, objetivo, experiência, disponibilidade, PAR-Q e LGPD)
   if (!student.lgpdHealthConsent) {
-    return (
-      <StudentOnboardingWizard actor={user} student={student} onCompleted={setStudent} />
-    );
+    return <StudentOnboardingWizard actor={user} student={student} onCompleted={setStudent} />;
   }
 
   const persistExerciseCheckin = async (
@@ -282,8 +277,7 @@ export function StudentWorkoutPage() {
     const chosenLoad = loadDrafts[item.id] ?? existing?.actualLoadKg ?? item.loadKg;
     const chosenRpe = rpeDrafts[item.id] ?? existing?.rpe ?? 8;
     const chosenNote = noteDrafts[item.id] ?? existing?.studentNote ?? '';
-    const setsDone =
-      setsCountOverride ?? (completedSetsMap[item.id]?.length || item.sets);
+    const setsDone = setsCountOverride ?? (completedSetsMap[item.id]?.length || item.sets);
 
     try {
       const saved = await dataService.upsertCheckin(user, {
@@ -311,7 +305,9 @@ export function StudentWorkoutPage() {
         // Treino do dia concluído: avisa o personal (push; o servidor deduplica por aluno/dia).
         const doneIds = new Set(
           [saved, ...checkins]
-            .filter((c) => c.completed && c.performedDate === todayIso && c.workoutDayId === activeDay.id)
+            .filter(
+              (c) => c.completed && c.performedDate === todayIso && c.workoutDayId === activeDay.id
+            )
             .map((c) => c.workoutExerciseId)
         );
         if (activeDay.exercises.every((ex) => doneIds.has(ex.id))) {
@@ -376,8 +372,47 @@ export function StudentWorkoutPage() {
     referenceDateIso: todayIso,
   });
 
+  const refreshFailed = () => setFailedCheckins(dataService.getFailedCheckins(user));
+  const handleRetryFailed = async () => {
+    await dataService.flushPendingCheckins(user, { retryFailed: true });
+    refreshFailed();
+    setCheckins(await dataService.listCheckins(user));
+  };
+  const handleDiscardFailed = async () => {
+    dataService.discardFailedCheckins(user);
+    refreshFailed();
+    setCheckins(await dataService.listCheckins(user));
+  };
+
   return (
     <div className="space-y-6">
+      {failedCheckins.length > 0 && (
+        <section
+          role="alert"
+          className="space-y-2 rounded-xl border border-[#f4c6c5] bg-[#fdecec] p-4 text-sm text-[#7a1d1a]"
+        >
+          <p className="font-semibold">
+            {failedCheckins.length} check-in(s) feitos sem internet não foram aceitos pelo servidor.
+          </p>
+          <p className="text-xs">{failedCheckins[0].error}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleRetryFailed}
+              className="min-h-11 rounded-lg bg-[#16181C] px-4 text-xs font-semibold text-white"
+            >
+              Tentar enviar de novo
+            </button>
+            <button
+              type="button"
+              onClick={handleDiscardFailed}
+              className="min-h-11 rounded-lg border border-[#c3cbc6] bg-white px-4 text-xs font-semibold text-[#16181C]"
+            >
+              Descartar
+            </button>
+          </div>
+        </section>
+      )}
       {/* Cabeçalho do Treino */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -787,14 +822,16 @@ export function StudentWorkoutPage() {
 
                       {item.notes && (
                         <p className="text-xs text-[#4a5058]">
-                          <strong className="font-semibold text-[#16181C]">Nota do personal:</strong>{' '}
+                          <strong className="font-semibold text-[#16181C]">
+                            Nota do personal:
+                          </strong>{' '}
                           {item.notes}
                         </p>
                       )}
                     </div>
                   </div>
 
-                      {/* Painel Expandido: Animação + Cadência + Histórico de Cargas + Passos */}
+                  {/* Painel Expandido: Animação + Cadência + Histórico de Cargas + Passos */}
                   {isExpanded && ex && (
                     <div className="border-t border-[#eef1f0] bg-[#f7f8f7] p-4 space-y-4 rounded-b-xl">
                       <ExerciseMediaPlayer exercise={ex} />
@@ -832,7 +869,10 @@ export function StudentWorkoutPage() {
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">
                           <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#16181C]">
-                            <ListOrdered className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
+                            <ListOrdered
+                              className="h-3.5 w-3.5 text-[#0E7482]"
+                              aria-hidden="true"
+                            />
                             Como executar
                           </h4>
                           <ol className="list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-[#4a5058]">
@@ -944,7 +984,12 @@ export function StudentWorkoutPage() {
               className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-xs text-[#16181C] focus:border-[#0E7482] focus:outline-none"
             />
             <div className="flex justify-end">
-              <Button type="submit" variant="primary" disabled={savingReview} className="min-h-10 text-xs">
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={savingReview}
+                className="min-h-10 text-xs"
+              >
                 {savingReview ? 'Enviando...' : 'Publicar avaliação'}
               </Button>
             </div>

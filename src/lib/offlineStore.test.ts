@@ -122,4 +122,58 @@ describe('Offline-first — cache local e fila de check-ins', () => {
     await expect(dataService.getMySubscriptionStatus(personal)).rejects.toThrow(/conexão/i);
     expect(cacheGet('tr-off', 'students')).toEqual([]);
   });
+
+  it('M4: check-in recusado pelo servidor fica guardado com o erro; reenviar ou descartar', async () => {
+    setOnline(false);
+    const input = {
+      studentId: 'st-off',
+      workoutDayId: 'day-1',
+      workoutExerciseId: 'we-9',
+      exerciseId: 'ex-9',
+      performedDate: '2026-12-09',
+      completed: true,
+      actualLoadKg: 10,
+      actualReps: '10',
+    };
+    await dataService.upsertCheckin(aluno, input);
+    setOnline(true);
+    const save = vi
+      .spyOn(dataService, 'saveCheckinOnline')
+      .mockRejectedValueOnce(new Error('Sem permissão para registrar este check-in.'));
+    expect(await dataService.flushPendingCheckins(aluno)).toBe(0);
+    expect(dataService.getFailedCheckins(aluno)).toEqual([
+      expect.objectContaining({ error: 'Sem permissão para registrar este check-in.' }),
+    ]);
+    // Envio automático não repete o recusado; só quando o aluno pede
+    expect(await dataService.flushPendingCheckins(aluno)).toBe(0);
+    save.mockImplementation(async (_a, i) => ({ ...i, id: 'srv', createdAt: 'x' }));
+    expect(await dataService.flushPendingCheckins(aluno, { retryFailed: true })).toBe(1);
+    expect(dataService.getPendingCheckins(aluno)).toHaveLength(0);
+
+    setOnline(false);
+    await dataService.upsertCheckin(aluno, { ...input, workoutExerciseId: 'we-10' });
+    setOnline(true);
+    save.mockRejectedValueOnce(new Error('recusado'));
+    await dataService.flushPendingCheckins(aluno);
+    dataService.discardFailedCheckins(aluno);
+    expect(dataService.getPendingCheckins(aluno)).toHaveLength(0);
+  });
+
+  it('M1: check-in com carga negativa ou RPE fora de 1-10 é recusado', async () => {
+    setOnline(false);
+    const input = {
+      studentId: 'st-off',
+      workoutDayId: 'day-1',
+      workoutExerciseId: 'we-1',
+      exerciseId: 'ex-1',
+      performedDate: '2026-12-09',
+      completed: true,
+      actualLoadKg: -1,
+      actualReps: '10',
+    };
+    await expect(dataService.upsertCheckin(aluno, input)).rejects.toThrow(/negativa/);
+    await expect(
+      dataService.upsertCheckin(aluno, { ...input, actualLoadKg: 10, rpe: 11 })
+    ).rejects.toThrow(/RPE/);
+  });
 });

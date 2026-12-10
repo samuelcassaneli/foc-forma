@@ -631,6 +631,26 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     expect(await screen.findByText(/Convite criado para Carla Aluna/i)).toBeInTheDocument();
   });
 
+  it('login com e-mail não confirmado explica o motivo e reenvia a confirmação', async () => {
+    vi.spyOn(dataService, 'signIn').mockRejectedValue(
+      new Error(
+        'Confirme seu e-mail antes de entrar. Abra o link que enviamos para a sua caixa de entrada.'
+      )
+    );
+    const resend = vi.spyOn(dataService, 'resendConfirmationEmail').mockResolvedValue();
+    renderAt('/app/entrar');
+    fireEvent.change(await screen.findByLabelText(/E-mail/i), {
+      target: { value: 'novo@exemplo.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Senha$/i), { target: { value: 'senha12345' } });
+    fireEvent.click(screen.getByRole('button', { name: /Acessar plataforma/i }));
+    expect(await screen.findByText(/Confirme seu e-mail antes de entrar/i)).toBeInTheDocument();
+    expect(screen.queryByText(/senha inválidos/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Reenviar e-mail de confirmação/i }));
+    expect(await screen.findByText(/Enviamos um novo link de confirmação/i)).toBeInTheDocument();
+    expect(resend).toHaveBeenCalledWith('novo@exemplo.com');
+  });
+
   it('esqueci minha senha: envia o link de redefinição a partir da tela de entrar', async () => {
     const reset = vi.spyOn(dataService, 'sendPasswordReset').mockResolvedValue();
     renderAt('/app/entrar');

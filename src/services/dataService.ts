@@ -229,12 +229,18 @@ function profileRowToUser(
 }
 
 const SUBSCRIPTION_CACHE_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+// Fila de check-ins offline (pode ter observações do aluno): não fica no aparelho além de 7 dias
+const CHECKIN_QUEUE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+export const EMAIL_NOT_CONFIRMED_MESSAGE =
+  'Confirme seu e-mail antes de entrar. Abra o link que enviamos para a sua caixa de entrada.';
 const ACCOUNT_EXISTS_MESSAGE =
   'Essa conta já existe. Entre com sua senha ou use "Esqueci minha senha" na tela de entrar.';
 
 interface PendingCheckin {
   input: Omit<WorkoutCheckin, 'id' | 'createdAt'>;
   checkin: WorkoutCheckin;
+  /** Recusado pelo servidor (dado/permissão): fica guardado para o aluno reenviar ou descartar. */
+  error?: string;
 }
 let flushingCheckins = false;
 let viewAsReadOnly = false;
@@ -302,6 +308,12 @@ export const dataService = {
 
     const { data, error: userError } = await supabase.auth.getUser();
     if (userError && isNetworkError(userError)) throw new OfflineError();
+    // Conta excluída/banida no servidor: não sobra nada no aparelho, nem a fila offline
+    const userErrorCode = (userError as { code?: string } | null)?.code ?? '';
+    if (userErrorCode === 'user_not_found' || userErrorCode === 'user_banned') {
+      clearOfflineCache();
+      return null;
+    }
     if (!data.user) return null;
 
     let { data: profile, error: profileError } = await supabase
@@ -376,12 +388,40 @@ export const dataService = {
       password,
     });
     if (error) {
+      const code = (error as { code?: string }).code ?? '';
+      if (code === 'email_not_confirmed' || /email not confirmed/i.test(error.message)) {
+        throw new Error(EMAIL_NOT_CONFIRMED_MESSAGE);
+      }
+      if (isNetworkError(error)) {
+        throw new Error('Sem conexão com a internet. Conecte-se para entrar pela primeira vez.');
+      }
+      if (error.status === 429 || /rate limit|too many/i.test(error.message)) {
+        throw new Error('Muitas tentativas. Aguarde alguns minutos e tente de novo.');
+      }
       throw new Error('E-mail ou senha inválidos. Verifique suas credenciais.');
     }
     const user = await this.getSessionUser();
     if (!user) throw new Error('Perfil não encontrado para este usuário.');
     void this.logActivity('login', 'Login realizado', { role: user.role });
     return user;
+  },
+
+  /**
+   * Reenvia o e-mail de confirmação. O link abre /app/personal/ativar, que leva o personal ao
+   * pagamento e redireciona aluno/admin para a área certa. Resposta igual com ou sem conta.
+   */
+  async resendConfirmationEmail(email: string): Promise<void> {
+    const clean = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) throw new Error('Informe um e-mail válido.');
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: clean,
+      options: { emailRedirectTo: appAbsoluteUrl('/personal/ativar') },
+    });
+    if (error && (error.status === 429 || /rate limit|too many|seconds/i.test(error.message))) {
+      throw new Error('Aguarde alguns minutos antes de pedir outro e-mail de confirmação.');
+    }
   },
 
   async signUpPersonal(input: {
@@ -720,6 +760,8 @@ export const dataService = {
     });
     if (reauthError) throw new Error('Senha atual incorreta.');
     await this.updateMyPassword(newPassword);
+    // Encerra as sessões nos outros aparelhos (este continua logado)
+    await supabase.auth.signOut({ scope: 'others' }).catch(() => undefined);
     void this.logActivity('login', 'Senha alterada pelo próprio usuário', {});
   },
 
@@ -908,7 +950,7 @@ export const dataService = {
   },
 
   getPendingCheckins(actor: UserProfile): WorkoutCheckin[] {
-    return (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY) ?? []).map((q) => q.checkin);
+    return (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? []).map((q) => q.checkin);
   },
 
   /** Guarda o check-in feito sem rede (1 por aluno/exercício/dia; o mais recente vale). */
@@ -921,7 +963,7 @@ export const dataService = {
       id: `offline-${input.studentId}-${input.workoutExerciseId}-${input.performedDate}`,
       createdAt: new Date().toISOString(),
     };
-    const queue = (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY) ?? []).filter(
+    const queue = (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? []).filter(
       (q) => q.checkin.id !== checkin.id
     );
     queue.push({ input, checkin });
@@ -930,28 +972,38 @@ export const dataService = {
   },
 
   /** Envia a fila de check-ins offline quando a rede volta. Devolve quantos foram enviados. */
-  async flushPendingCheckins(actor: UserProfile): Promise<number> {
+  /**
+   * Envia a fila de check-ins offline. Falha de rede para e tenta depois; recusa do servidor
+   * (dado inválido, permissão) NÃO apaga o check-in: ele fica marcado com o erro, aparece para o
+   * aluno e só é reenviado quando ele pedir (`retryFailed`) ou descartado por ele.
+   */
+  async flushPendingCheckins(
+    actor: UserProfile,
+    options: { retryFailed?: boolean } = {}
+  ): Promise<number> {
     if (flushingCheckins || !isBrowserOnline()) return 0;
-    const queue = cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY) ?? [];
-    if (queue.length === 0) return 0;
+    const queue = cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? [];
+    const toSend = queue.filter((q) => options.retryFailed || !q.error);
+    if (toSend.length === 0) return 0;
     flushingCheckins = true;
     let sent = 0;
+    const updateItem = (id: string, next: PendingCheckin | null) => {
+      const current = cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? [];
+      const rest = current.filter((q) => q.checkin.id !== id);
+      cacheSet(actor.id, CHECKIN_QUEUE_KEY, next ? [...rest, next] : rest);
+    };
     try {
-      for (const item of queue) {
+      for (const item of toSend) {
         try {
           await this.saveCheckinOnline(actor, item.input);
           sent += 1;
-          const rest = (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY) ?? []).filter(
-            (q) => q.checkin.id !== item.checkin.id
-          );
-          cacheSet(actor.id, CHECKIN_QUEUE_KEY, rest);
+          updateItem(item.checkin.id, null);
         } catch (err) {
           if (isNetworkError(err)) break;
-          // Erro de dados/permissão: descarta para não travar a fila
-          const rest = (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY) ?? []).filter(
-            (q) => q.checkin.id !== item.checkin.id
-          );
-          cacheSet(actor.id, CHECKIN_QUEUE_KEY, rest);
+          updateItem(item.checkin.id, {
+            ...item,
+            error: err instanceof Error ? err.message : 'Não foi possível enviar.',
+          });
         }
       }
     } finally {
@@ -959,6 +1011,22 @@ export const dataService = {
     }
     if (sent > 0) void this.logActivity('login', 'Check-ins offline sincronizados', { sent });
     return sent;
+  },
+
+  /** Check-ins offline recusados pelo servidor (para o aluno reenviar ou descartar). */
+  getFailedCheckins(actor: UserProfile): Array<{ checkin: WorkoutCheckin; error: string }> {
+    return (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? [])
+      .filter((q) => q.error)
+      .map((q) => ({ checkin: q.checkin, error: q.error as string }));
+  },
+
+  discardFailedCheckins(actor: UserProfile): void {
+    const queue = cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? [];
+    cacheSet(
+      actor.id,
+      CHECKIN_QUEUE_KEY,
+      queue.filter((q) => !q.error)
+    );
   },
 
   // --------------------------------------------------------------------------
@@ -1603,10 +1671,27 @@ export const dataService = {
     };
   },
 
+  validateCheckin(input: Omit<WorkoutCheckin, 'id' | 'createdAt'>): void {
+    if (!Number.isFinite(input.actualLoadKg) || input.actualLoadKg < 0) {
+      throw new Error('A carga não pode ser negativa.');
+    }
+    if (input.rpe !== undefined && input.rpe !== null && (input.rpe < 1 || input.rpe > 10)) {
+      throw new Error('O esforço (RPE) vai de 1 a 10.');
+    }
+    if (
+      input.setsCompleted !== undefined &&
+      input.setsCompleted !== null &&
+      (!Number.isInteger(input.setsCompleted) || input.setsCompleted < 0)
+    ) {
+      throw new Error('Número de séries inválido.');
+    }
+  },
+
   async upsertCheckin(
     actor: UserProfile,
     input: Omit<WorkoutCheckin, 'id' | 'createdAt'>
   ): Promise<WorkoutCheckin> {
+    this.validateCheckin(input);
     if (!isBrowserOnline()) return this.queueOfflineCheckin(actor, input);
     try {
       return await this.saveCheckinOnline(actor, input);
@@ -1662,7 +1747,9 @@ export const dataService = {
     }
 
     if (error && isNetworkError(error)) throw new OfflineError();
-    if (error || !data) throw new Error(error?.message || 'Erro ao registrar check-in.');
+    if (error?.code === '23514') throw new Error('Carga ou esforço inválido no check-in.');
+    if (error?.code === '42501') throw new Error('Sem permissão para registrar este check-in.');
+    if (error || !data) throw new Error('Não foi possível registrar o check-in. Tente de novo.');
     return {
       id: data.id,
       studentId: data.student_id,

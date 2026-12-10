@@ -11,7 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { dataService } from '../services/dataService';
+import { dataService, EMAIL_NOT_CONFIRMED_MESSAGE } from '../services/dataService';
 import { appPath } from '../lib/appBase';
 import { BrandMark, Button, Field, TextInput } from '../components/ui';
 
@@ -34,6 +34,20 @@ export function AuthPage() {
   const [info, setInfo] = useState<string | null>(
     searchParams.get('senha') === 'redefinida' ? 'Senha redefinida. Entre com a nova senha.' : null
   );
+
+  const [resending, setResending] = useState(false);
+  const handleResendConfirmation = async () => {
+    setResending(true);
+    try {
+      await dataService.resendConfirmationEmail(email);
+      setError(null);
+      setInfo('Enviamos um novo link de confirmação. Abra o e-mail e depois entre com sua senha.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível reenviar o e-mail.');
+    } finally {
+      setResending(false);
+    }
+  };
 
   const handleForgot = async (e: FormEvent) => {
     e.preventDefault();
@@ -207,6 +221,16 @@ export function AuthPage() {
                 className="rounded-lg border border-[#f4c6c5] bg-[#fdecec] px-3.5 py-2.5 text-sm text-[#B92B27]"
               >
                 {error}
+                {error === EMAIL_NOT_CONFIRMED_MESSAGE && (
+                  <button
+                    type="button"
+                    onClick={handleResendConfirmation}
+                    disabled={resending}
+                    className="mt-2 block min-h-11 font-semibold text-[#0E7482] hover:underline"
+                  >
+                    {resending ? 'Reenviando...' : 'Reenviar e-mail de confirmação'}
+                  </button>
+                )}
               </div>
             )}
 
