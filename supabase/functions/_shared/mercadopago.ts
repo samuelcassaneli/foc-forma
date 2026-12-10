@@ -3,9 +3,35 @@ import { env } from './env.ts';
 const MP_API = 'https://api.mercadopago.com';
 
 export class MercadoPagoError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(
+    public status: number,
+    message: string,
+    /** Corpo da resposta de erro do MP (message, error, cause[]). Nunca contém o token. */
+    public body: unknown = null
+  ) {
     super(message);
   }
+}
+
+/** Texto das causas do erro do MP (cause[].code/description), em minúsculas, para checagens. */
+export function mpErrorCauses(err: MercadoPagoError): string {
+  const body = err.body as { message?: unknown; cause?: unknown } | null;
+  const causes = Array.isArray(body?.cause) ? body.cause : body?.cause ? [body.cause] : [];
+  const parts = causes.map((c) => {
+    const item = c as { code?: unknown; description?: unknown };
+    return `${item?.code ?? ''} ${item?.description ?? ''}`;
+  });
+  return [String(body?.message ?? ''), ...parts].join(' | ').toLowerCase();
+}
+
+/** O MP recusou porque o pagador é a mesma conta que recebe (vendedor). */
+export function isSamePayerCollectorError(err: MercadoPagoError): boolean {
+  const text = mpErrorCauses(err);
+  return (
+    /payer.{0,40}collector|collector.{0,40}payer/.test(text) ||
+    /pagador.{0,40}(vendedor|recebedor|cobrador)/.test(text) ||
+    text.includes('same user')
+  );
 }
 
 export function isMercadoPagoConfigured(): boolean {
@@ -39,11 +65,22 @@ export async function mpFetch<T = Record<string, unknown>>(
     data = null;
   }
   if (!res.ok) {
+    // Corpo completo do erro (inclui cause[], que diz o campo recusado). Só a resposta do MP:
+    // headers e token da requisição nunca entram no log.
+    console.error(
+      '[mercadopago] erro',
+      JSON.stringify({
+        method: init.method ?? 'GET',
+        path: path.split('?')[0],
+        status: res.status,
+        body: data ?? text.slice(0, 2000),
+      })
+    );
     const msg =
       (data as { message?: string; error?: string } | null)?.message ??
       (data as { error?: string } | null)?.error ??
       `http_${res.status}`;
-    throw new MercadoPagoError(res.status, `mp_${res.status}: ${msg}`);
+    throw new MercadoPagoError(res.status, `mp_${res.status}: ${msg}`, data ?? text.slice(0, 2000));
   }
   return data as T;
 }

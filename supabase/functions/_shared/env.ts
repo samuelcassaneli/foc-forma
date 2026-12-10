@@ -32,7 +32,8 @@ export function planAmount(): number {
 export const TRIAL_DAYS = 7;
 export const GRACE_DAYS = 7;
 export const PLAN_CODE = 'personal_ilimitado';
-export const PLAN_REASON = 'FOC Forma Personal · Alunos Ilimitados';
+// Só ASCII: o reason aparece no checkout e na fatura do MP.
+export const PLAN_REASON = 'FOC Forma Personal - Alunos Ilimitados';
 export const MP_MANAGE_URL = 'https://www.mercadopago.com.br/subscriptions';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;

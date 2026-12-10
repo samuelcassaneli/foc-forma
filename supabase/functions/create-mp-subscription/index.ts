@@ -19,6 +19,7 @@ import {
 import { getAdminClient, getAuthedProfile, logActivity } from '../_shared/supabase.ts';
 import {
   isMercadoPagoConfigured,
+  isSamePayerCollectorError,
   MercadoPagoError,
   mpFetch,
   type MpPreapproval,
@@ -199,6 +200,10 @@ Deno.serve(async (req) => {
     console.error('[create-mp-subscription] erro', message);
     if (err instanceof MercadoPagoError && err.status === 503) {
       return json({ error: 'mercadopago_nao_configurado' }, 503);
+    }
+    if (err instanceof MercadoPagoError && err.status === 400 && isSamePayerCollectorError(err)) {
+      // E-mail do pagador é a própria conta do MP que recebe (ex.: variante com +): o MP recusa.
+      return json({ error: 'pagador_igual_recebedor' }, 400);
     }
     if (err instanceof MercadoPagoError) {
       return json({ error: 'mercadopago_erro' }, 502);
