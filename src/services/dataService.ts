@@ -1,6 +1,11 @@
 import { BASE_EXERCISES_CATALOG } from '../data/exercisesCatalog';
 import { calculateAge, calculateBodyComposition } from '../domain/assessment';
-import { isSupabaseConfigured, requireSupabaseClient } from '../lib/supabase';
+import {
+  AUTH_LINK_ERROR,
+  isSupabaseConfigured,
+  RECOVERY_LINK_DETECTED,
+  requireSupabaseClient,
+} from '../lib/supabase';
 import { appAbsoluteUrl } from '../lib/appBase';
 import { isOwnerExempt } from '../lib/ownerBypass';
 import { BILLING_CONFIG } from '../lib/billingConfig';
@@ -453,7 +458,7 @@ export const dataService = {
     const lower = msg.toLowerCase();
     if (msg.includes('CPF_DUPLICADO')) {
       return new Error(
-        'Este CPF já possui uma conta no FOC Forma. Cada CPF pode ter apenas uma conta — use "Esqueci minha senha" na tela de login para recuperar o acesso.'
+        'Este CPF já possui uma conta no FOC Forma. Cada CPF pode ter apenas uma conta — use "Esqueci minha senha" na tela de entrar para recuperar o acesso.'
       );
     }
     if (msg.includes('CPF_INVALIDO')) {
@@ -479,12 +484,12 @@ export const dataService = {
     // usado). Mantemos genérica para não confirmar a terceiros que um CPF tem conta.
     if (lower.includes('database error saving new user')) {
       return new Error(
-        'Não foi possível criar a conta com estes dados. Se você já tem conta no FOC Forma, entre ou use "Esqueci minha senha".'
+        'Não foi possível criar a conta com estes dados. Se você já tem conta no FOC Forma, entre ou use "Esqueci minha senha" na tela de entrar.'
       );
     }
     if (lower.includes('already registered')) {
       return new Error(
-        'Este e-mail já possui conta. Entre com sua senha ou use "Esqueci minha senha" para recuperar o acesso.'
+        'Este e-mail já possui conta. Entre com sua senha ou use "Esqueci minha senha" na tela de entrar para recuperar o acesso.'
       );
     }
     return new Error(msg || fallback);
@@ -545,25 +550,112 @@ export const dataService = {
   },
 
   async sendPasswordReset(email: string): Promise<void> {
+    const clean = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) {
+      throw new Error('Informe um e-mail válido.');
+    }
     const supabase = requireSupabaseClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+    // Link único do Supabase Auth, com expiração, que abre /app/redefinir-senha
+    const { error } = await supabase.auth.resetPasswordForEmail(clean, {
       redirectTo: appAbsoluteUrl('/redefinir-senha'),
     });
-    if (error && !error.message.toLowerCase().includes('rate limit')) {
-      // Não revela se o e-mail existe; apenas erros operacionais relevantes
-      throw new Error(error.message);
-    }
-    if (error) {
+    if (!error) return;
+    const lower = error.message.toLowerCase();
+    if (lower.includes('rate limit') || lower.includes('too many') || error.status === 429) {
       throw new Error(
         'Muitas solicitações de recuperação. Aguarde alguns minutos e tente novamente.'
       );
     }
+    // Não revela se o e-mail existe; só erros operacionais chegam aqui
+    throw new Error('Não foi possível enviar o e-mail agora. Tente novamente em instantes.');
+  },
+
+  /** Traduz erros de troca de senha do Supabase Auth. */
+  mapPasswordError(message: string | undefined): Error {
+    const lower = (message || '').toLowerCase();
+    if (lower.includes('should be different') || lower.includes('same_password')) {
+      return new Error('A nova senha precisa ser diferente da atual.');
+    }
+    if (lower.includes('weak') || lower.includes('at least') || lower.includes('characters')) {
+      return new Error('Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.');
+    }
+    if (lower.includes('session') || lower.includes('jwt') || lower.includes('not authenticated')) {
+      return new Error('Sua sessão expirou. Peça um novo link ou entre novamente.');
+    }
+    return new Error('Não foi possível alterar a senha. Tente novamente.');
+  },
+
+  /** Regras mínimas de senha nova (o Supabase Auth valida de novo no servidor). */
+  validateNewPassword(next: string, confirm: string): void {
+    if (next.length < 8) throw new Error('A nova senha precisa ter pelo menos 8 caracteres.');
+    if (next !== confirm) throw new Error('A confirmação não confere com a nova senha.');
   },
 
   async updateMyPassword(newPassword: string): Promise<void> {
     const supabase = requireSupabaseClient();
     const { error } = await supabase.auth.updateUser({ password: newPassword });
-    if (error) throw new Error(error.message);
+    if (error) throw this.mapPasswordError(error.message);
+  },
+
+  /**
+   * Alterar senha logado (personal, aluno e admin): confirma a senha atual antes de trocar,
+   * para que uma sessão esquecida aberta não permita trocar a senha de outra pessoa.
+   */
+  async changeMyPassword(
+    actor: UserProfile,
+    currentPassword: string,
+    newPassword: string,
+    confirmPassword: string
+  ): Promise<void> {
+    if (!currentPassword) throw new Error('Informe a senha atual.');
+    this.validateNewPassword(newPassword, confirmPassword);
+    if (newPassword === currentPassword) {
+      throw new Error('A nova senha precisa ser diferente da atual.');
+    }
+    const supabase = requireSupabaseClient();
+    const { error: reauthError } = await supabase.auth.signInWithPassword({
+      email: actor.email,
+      password: currentPassword,
+    });
+    if (reauthError) throw new Error('Senha atual incorreta.');
+    await this.updateMyPassword(newPassword);
+    void this.logActivity('login', 'Senha alterada pelo próprio usuário', {});
+  },
+
+  /**
+   * Página /app/redefinir-senha: espera o Supabase Auth validar o link de recuperação (evento
+   * PASSWORD_RECOVERY, lido do endereço pelo detectSessionInUrl). Link expirado/usado = 'invalido'.
+   */
+  async waitForPasswordRecovery(timeoutMs = 6000): Promise<'ok' | 'invalido'> {
+    if (AUTH_LINK_ERROR) return 'invalido';
+    const supabase = requireSupabaseClient();
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (result: 'ok' | 'invalido') => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        data.subscription.unsubscribe();
+        resolve(result);
+      };
+      const { data } = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') finish('ok');
+      });
+      const timer = window.setTimeout(() => finish('invalido'), timeoutMs);
+      // O evento pode ter disparado antes desta chamada: sessão aberta por um link de recuperação
+      void supabase.auth.getSession().then(({ data: sess }) => {
+        if (sess.session && RECOVERY_LINK_DETECTED) finish('ok');
+      });
+    });
+  },
+
+  /** Conclui a recuperação: grava a senha nova e encerra as sessões (entra de novo com ela). */
+  async completePasswordRecovery(newPassword: string, confirmPassword: string): Promise<void> {
+    this.validateNewPassword(newPassword, confirmPassword);
+    await this.updateMyPassword(newPassword);
+    void this.logActivity('login', 'Senha redefinida pelo link de recuperação', {});
+    const supabase = requireSupabaseClient();
+    await supabase.auth.signOut({ scope: 'global' });
   },
 
   async acceptStudentInviteSignUp(input: {

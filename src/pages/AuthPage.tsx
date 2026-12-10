@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,9 +7,11 @@ import {
   Compass,
   CreditCard,
   Lock,
+  MailCheck,
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { dataService } from '../services/dataService';
 import { appPath } from '../lib/appBase';
 import { BrandMark, Button, Field, TextInput } from '../components/ui';
 
@@ -26,6 +28,30 @@ export function AuthPage() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  // "Esqueci minha senha": e-mail com link único do Supabase Auth para /app/redefinir-senha
+  const [forgotMode, setForgotMode] = useState(searchParams.get('esqueci') === '1');
+  const [info, setInfo] = useState<string | null>(
+    searchParams.get('senha') === 'redefinida' ? 'Senha redefinida. Entre com a nova senha.' : null
+  );
+
+  const handleForgot = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setInfo(null);
+    setSubmitting(true);
+    try {
+      await dataService.sendPasswordReset(email);
+      // Mesma resposta para e-mail com ou sem conta (não revela quem é cadastrado)
+      setInfo(
+        'Se houver uma conta com este e-mail, enviamos um link para criar uma nova senha. O link vale por tempo limitado e só pode ser usado uma vez.'
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível enviar o e-mail.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -123,7 +149,7 @@ export function AuthPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={forgotMode ? handleForgot : handleSubmit} className="space-y-4">
             <Field label="E-mail" htmlFor="auth-email">
               <TextInput
                 id="auth-email"
@@ -136,18 +162,44 @@ export function AuthPage() {
               />
             </Field>
 
-            <Field label="Senha" htmlFor="auth-password">
-              <TextInput
-                id="auth-password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Digite sua senha"
-                autoComplete="current-password"
-              />
-            </Field>
+            {!forgotMode && (
+              <Field label="Senha" htmlFor="auth-password">
+                <TextInput
+                  id="auth-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Digite sua senha"
+                  autoComplete="current-password"
+                />
+              </Field>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotMode((v) => !v);
+                  setError(null);
+                  setInfo(null);
+                }}
+                className="min-h-11 text-xs font-semibold text-[#0E7482] hover:underline"
+              >
+                {forgotMode ? 'Voltar para entrar com senha' : 'Esqueci minha senha'}
+              </button>
+            </div>
+
+            {info && (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-lg border border-[#bde4d0] bg-[#e7f5ee] px-3.5 py-3 text-sm text-[#157F4C]"
+              >
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{info}</span>
+              </div>
+            )}
 
             {error && (
               <div
@@ -160,7 +212,15 @@ export function AuthPage() {
 
             <Button type="submit" variant="dark" disabled={submitting} className="w-full min-h-12">
               <Lock className="h-4 w-4" aria-hidden="true" />
-              <span>{submitting ? 'Entrando...' : 'Acessar plataforma'}</span>
+              <span>
+                {forgotMode
+                  ? submitting
+                    ? 'Enviando...'
+                    : 'Enviar link de redefinição'
+                  : submitting
+                    ? 'Entrando...'
+                    : 'Acessar plataforma'}
+              </span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </form>

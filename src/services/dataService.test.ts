@@ -194,3 +194,43 @@ describe('Cortesia — ações exclusivas do admin', () => {
     vi.restoreAllMocks();
   });
 });
+
+describe('Senha — validações antes de chamar o Supabase Auth', () => {
+  it('alterar senha recusa senha atual vazia, nova curta, confirmação diferente e senha igual', async () => {
+    await expect(
+      dataService.changeMyPassword(studentActor, '', 'novaSenha1', 'novaSenha1')
+    ).rejects.toThrow(/senha atual/i);
+    await expect(
+      dataService.changeMyPassword(studentActor, 'atual123', 'curta', 'curta')
+    ).rejects.toThrow(/8 caracteres/);
+    await expect(
+      dataService.changeMyPassword(studentActor, 'atual123', 'novaSenha1', 'outra123')
+    ).rejects.toThrow(/não confere/);
+    await expect(
+      dataService.changeMyPassword(studentActor, 'mesmaSenha1', 'mesmaSenha1', 'mesmaSenha1')
+    ).rejects.toThrow(/diferente da atual/);
+  });
+
+  it('redefinição recusa senha curta ou sem confirmação igual', async () => {
+    await expect(dataService.completePasswordRecovery('curta', 'curta')).rejects.toThrow(
+      /8 caracteres/
+    );
+    await expect(dataService.completePasswordRecovery('novaSenha1', 'novaSenha2')).rejects.toThrow(
+      /não confere/
+    );
+  });
+
+  it('esqueci minha senha recusa e-mail inválido', async () => {
+    await expect(dataService.sendPasswordReset('nao-e-email')).rejects.toThrow(/e-mail válido/i);
+  });
+
+  it('mensagens de erro de senha do Auth em pt-BR', () => {
+    expect(
+      dataService.mapPasswordError('New password should be different from the old password.')
+        .message
+    ).toMatch(/diferente da atual/);
+    expect(
+      dataService.mapPasswordError('Password should be at least 6 characters').message
+    ).toMatch(/Senha fraca/);
+  });
+});

@@ -6,6 +6,7 @@ import {
   CreditCard,
   Dumbbell,
   Globe,
+  KeyRound,
   LayoutDashboard,
   Library,
   LogOut,
@@ -41,6 +42,7 @@ const TRAINER_NAV: NavItem[] = [
   { to: '/app/personal/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
   { to: '/app/personal/perfil-publico', label: 'Perfil Público', shortLabel: 'Perfil', icon: Globe },
   { to: '/app/personal/assinatura', label: 'Minha Assinatura', shortLabel: 'Assinatura', icon: BadgeCheck },
+  { to: '/app/personal/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
 ];
 
 const TRAINER_MOBILE_PRIMARY = [
@@ -59,6 +61,7 @@ const STUDENT_NAV: NavItem[] = [
   { to: '/app/aluno/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
   { to: '/app/aluno/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
   { to: '/app/aluno/privacidade', label: 'Privacidade LGPD', shortLabel: 'LGPD', icon: ShieldCheck },
+  { to: '/app/aluno/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
 ];
 
 const STUDENT_MOBILE_PRIMARY = [
@@ -71,6 +74,7 @@ const STUDENT_MOBILE_PRIMARY = [
 
 const ADMIN_NAV: NavItem[] = [
   { to: '/app/admin', label: 'Painel Admin', shortLabel: 'Admin', icon: ShieldCheck },
+  { to: '/app/admin/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {

@@ -40,6 +40,21 @@ Modelos HTML para as templates de e-mail do Supabase Authentication. Copie e col
 
 ---
 
+### Template: Reset Password (Redefinir senha)
+
+**Arquivo:** `reset-password.html`
+
+**Aba do Supabase:** "Reset Password"
+
+**Uso:** Enviado pelo link "Esqueci minha senha" da tela de entrar. O link abre `/app/redefinir-senha`, que precisa estar liberado em Authentication > URL Configuration (Redirect URLs: `https://focforma.focsmart.com.br/**`).
+
+**Variáveis disponíveis:**
+- `{{ .ConfirmationURL }}` — link único (com expiração) para criar a senha nova
+
+**Subject sugerido:** "Redefina sua senha do FOC Forma"
+
+---
+
 ## Paleta de Cores (FOC Smart)
 
 - **Fundo:** #f7f8f7 (branco quase puro)

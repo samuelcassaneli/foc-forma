@@ -26,6 +26,8 @@ import { HomeWorkoutsPage } from './pages/HomeWorkoutsPage';
 import { PublicProfileSettingsPage } from './pages/trainer/PublicProfileSettingsPage';
 import { PublicTrainerProfilePage } from './pages/PublicTrainerProfilePage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { ChangePasswordPage } from './pages/account/ChangePasswordPage';
 import { appPath } from './lib/appBase';
 import { isOwnerExempt } from './lib/ownerBypass';
 import { dataService } from './services/dataService';
@@ -141,6 +143,7 @@ export function AppRoutes() {
       {/* App PWA sob /app */}
       <Route path="/app" element={<AppRootRedirect />} />
       <Route path="/app/entrar" element={<AuthPage />} />
+      <Route path="/app/redefinir-senha" element={<ResetPasswordPage />} />
       <Route path="/app/cadastro" element={<StudentSignUpPage />} />
       <Route path="/app/convite/:token" element={<StudentInvitePage />} />
       <Route path="/app/personais" element={<FindTrainerDirectoryPage />} />
@@ -304,8 +307,34 @@ export function AppRoutes() {
         }
       />
 
+      <Route
+        path="/app/admin/senha"
+        element={
+          <RoleRoute allowedRole="admin">
+            <ChangePasswordPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/app/personal/senha"
+        element={
+          <RoleRoute allowedRole="personal">
+            <ChangePasswordPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/app/aluno/senha"
+        element={
+          <RoleRoute allowedRole="aluno">
+            <ChangePasswordPage />
+          </RoleRoute>
+        }
+      />
+
       {/* Compatibilidade com links antigos antes da divisão / e /app */}
       <Route path="/entrar" element={<Navigate to="/app/entrar" replace />} />
+      <Route path="/redefinir-senha" element={<LegacyResetRedirect />} />
       <Route path="/personais" element={<Navigate to="/app/personais" replace />} />
       <Route path="/admin" element={<Navigate to="/app/admin" replace />} />
       <Route path="/personal" element={<Navigate to="/app/personal" replace />} />
@@ -318,6 +347,14 @@ export function AppRoutes() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
+}
+
+/** Link antigo /redefinir-senha: preserva o token do endereço ao ir para /app/redefinir-senha. */
+function LegacyResetRedirect() {
+  if (typeof window !== 'undefined') {
+    window.location.replace(`/app/redefinir-senha${window.location.search}${window.location.hash}`);
+  }
+  return null;
 }
 
 export default function App() {

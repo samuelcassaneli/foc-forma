@@ -120,9 +120,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     expect(screen.getByText(/Aparecer no diretório "Encontre seu personal"/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Salvar e ir para instalar app/i }));
-    expect(
-      await screen.findByText(/Instale o FOC Forma no seu dispositivo/i)
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Instale o FOC Forma no seu dispositivo/i)).toBeInTheDocument();
     expect(screen.getByText(/Usando Brave no Android\?/i)).toBeInTheDocument();
     expect(screen.getByText(/Adicionar à Tela de Início/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Já instalei/i })).toBeInTheDocument();
@@ -197,7 +195,9 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       await screen.findByText(/Ative sua assinatura para liberar o painel do personal/i)
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Começar 7 dias grátis/i })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /^Painel do Personal$/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: /^Painel do Personal$/i })
+    ).not.toBeInTheDocument();
   });
 
   it('isenta o dono (samuel@focsmart.com.br) do paywall sem consultar a assinatura', async () => {
@@ -258,7 +258,9 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     renderAt('/app/personal/assinatura');
     expect(await screen.findByText(/Sua conta é cortesia/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Trocar cartão/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /dias grátis|Assinar por/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /dias grátis|Assinar por/i })
+    ).not.toBeInTheDocument();
     expect(checkout).not.toHaveBeenCalled();
     expect(manage).not.toHaveBeenCalled();
   });
@@ -329,9 +331,10 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     ).toBeInTheDocument();
     expect(await screen.findByText(/Samuel Personal/i)).toBeInTheDocument();
     expect(screen.getByText(/R\$\s*250\/mês/i)).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: /Ver perfil e solicitar treino/i })
-    ).toHaveAttribute('href', '/app/p/samuel-personal');
+    expect(screen.getByRole('link', { name: /Ver perfil e solicitar treino/i })).toHaveAttribute(
+      'href',
+      '/app/p/samuel-personal'
+    );
   });
 
   it('exibe perfil público em /p/:slug com avaliações e formulário Quero treinar com ele', async () => {
@@ -504,7 +507,9 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       email: 'aluno@real.com',
     });
     renderAt('/app/admin');
-    expect(await screen.findByText(/escolher um profissional|Encontre seu personal|Meu Treino/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/escolher um profissional|Encontre seu personal|Meu Treino/i)
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Painel do Dono/i)).not.toBeInTheDocument();
     expect(overviewSpy).not.toHaveBeenCalled();
   });
@@ -601,5 +606,87 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     // Aba Logs de Atividade
     fireEvent.click(screen.getByRole('tab', { name: /Logs de Atividade/i }));
     expect(await screen.findByText(/Convite criado para Carla Aluna/i)).toBeInTheDocument();
+  });
+
+  it('esqueci minha senha: envia o link de redefinição a partir da tela de entrar', async () => {
+    const reset = vi.spyOn(dataService, 'sendPasswordReset').mockResolvedValue();
+    renderAt('/app/entrar');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Esqueci minha senha/i }));
+    expect(screen.queryByLabelText(/^Senha$/i)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/E-mail/i), { target: { value: 'aluno@exemplo.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /Enviar link de redefinição/i }));
+
+    expect(await screen.findByText(/Se houver uma conta com este e-mail/i)).toBeInTheDocument();
+    expect(reset).toHaveBeenCalledWith('aluno@exemplo.com');
+  });
+
+  it('redefinir senha: link válido permite criar a senha nova e volta para entrar', async () => {
+    vi.spyOn(dataService, 'waitForPasswordRecovery').mockResolvedValue('ok');
+    renderAt('/app/redefinir-senha');
+
+    const nova = await screen.findByLabelText(/^Nova senha/i);
+    fireEvent.change(nova, { target: { value: 'novaSenha123' } });
+    fireEvent.change(screen.getByLabelText(/Confirme a nova senha/i), {
+      target: { value: 'outraSenha123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Salvar nova senha/i }));
+    expect(await screen.findByText(/confirmação não confere/i)).toBeInTheDocument();
+
+    const complete = vi.spyOn(dataService, 'completePasswordRecovery').mockResolvedValue();
+    fireEvent.change(screen.getByLabelText(/Confirme a nova senha/i), {
+      target: { value: 'novaSenha123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Salvar nova senha/i }));
+    expect(
+      await screen.findByText(/Senha redefinida\. Entre com a nova senha/i)
+    ).toBeInTheDocument();
+    expect(complete).toHaveBeenCalledWith('novaSenha123', 'novaSenha123');
+  });
+
+  it('redefinir senha: link expirado ou usado mostra erro e oferece novo link', async () => {
+    vi.spyOn(dataService, 'waitForPasswordRecovery').mockResolvedValue('invalido');
+    const complete = vi.spyOn(dataService, 'completePasswordRecovery');
+    renderAt('/app/redefinir-senha');
+
+    expect(await screen.findByText(/inválido, já foi usado ou expirou/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Pedir novo link/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Nova senha/i)).not.toBeInTheDocument();
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('alterar senha logado (aluno): exige senha atual e confirmação', async () => {
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'aluno-1',
+      role: 'aluno',
+      fullName: 'Aluno Teste',
+      email: 'aluno@exemplo.com',
+      studentRecordId: 'st-1',
+    });
+    renderAt('/app/aluno/senha');
+
+    fireEvent.change(await screen.findByLabelText(/Senha atual/i), {
+      target: { value: 'antiga123' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Nova senha/i), { target: { value: 'curta' } });
+    fireEvent.change(screen.getByLabelText(/Confirme a nova senha/i), {
+      target: { value: 'curta' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Salvar nova senha/i }));
+    expect(await screen.findByText(/pelo menos 8 caracteres/i)).toBeInTheDocument();
+
+    const change = vi.spyOn(dataService, 'changeMyPassword').mockResolvedValue();
+    fireEvent.change(screen.getByLabelText(/^Nova senha/i), { target: { value: 'novaSenha123' } });
+    fireEvent.change(screen.getByLabelText(/Confirme a nova senha/i), {
+      target: { value: 'novaSenha123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Salvar nova senha/i }));
+    expect(await screen.findByText(/Use a nova senha no próximo acesso/i)).toBeInTheDocument();
+    expect(change).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'aluno-1' }),
+      'antiga123',
+      'novaSenha123',
+      'novaSenha123'
+    );
   });
 });
