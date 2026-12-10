@@ -99,4 +99,27 @@ describe('Offline-first — cache local e fila de check-ins', () => {
     expect(save).toHaveBeenCalledTimes(1);
     expect(dataService.getPendingCheckins(aluno)).toHaveLength(0);
   });
+
+  it('A9: sessão encerrada sozinha mantém a fila de check-ins; logout explícito limpa tudo', () => {
+    cacheSet('u1', 'profile', { id: 'u1' });
+    cacheSet('u1', 'checkin-queue', [{ id: 'q1' }]);
+    clearOfflineCache({ keepCheckinQueue: true });
+    expect(cacheGet('u1', 'profile')).toBeNull();
+    expect(cacheGet('u1', 'checkin-queue')).toEqual([{ id: 'q1' }]);
+    clearOfflineCache();
+    expect(cacheGet('u1', 'checkin-queue')).toBeNull();
+  });
+
+  it('A8: status da assinatura em cache expira em 48 h (o resto em 30 dias)', async () => {
+    const personal = { id: 'tr-off', role: 'personal' as const, fullName: 'P', email: 'p@x.com' };
+    const old = Date.now() - 49 * 60 * 60 * 1000;
+    localStorage.setItem(
+      'foc_offline:tr-off:subscription',
+      JSON.stringify({ v: { hasAccess: true, status: 'ativo' }, at: old })
+    );
+    localStorage.setItem('foc_offline:tr-off:students', JSON.stringify({ v: [], at: old }));
+    setOnline(false);
+    await expect(dataService.getMySubscriptionStatus(personal)).rejects.toThrow(/conexão/i);
+    expect(cacheGet('tr-off', 'students')).toEqual([]);
+  });
 });

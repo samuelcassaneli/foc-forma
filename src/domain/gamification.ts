@@ -1,5 +1,6 @@
 import { computeExerciseProgress, parseSetsReps } from './checkinStats';
 import type { PhysicalAssessment, WorkoutCheckin } from '../types/domain';
+import { todayIsoLocal } from '../lib/dates';
 
 export type BadgeIconKey =
   | 'flag'
@@ -50,7 +51,7 @@ export function computeGamificationSummary(params: {
   referenceDateIso?: string;
 }): GamificationSummary {
   const { checkins, assessments = [] } = params;
-  const todayIso = params.referenceDateIso ?? new Date().toISOString().slice(0, 10);
+  const todayIso = params.referenceDateIso ?? todayIsoLocal();
 
   const completed = checkins.filter((c) => c.completed);
   const uniqueDates = Array.from(new Set(completed.map((c) => c.performedDate.slice(0, 10)))).sort();

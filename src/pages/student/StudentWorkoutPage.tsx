@@ -35,6 +35,7 @@ import { StudentOnboardingWizard } from '../../components/StudentOnboardingWizar
 import { WorkoutSharePanel } from '../../components/WorkoutSharePanel';
 import { useToast } from '../../components/ToastProvider';
 import { Button, formatDatePtBr, StatusBadge } from '../../components/ui';
+import { todayIsoLocal } from '../../lib/dates';
 
 function formatTimer(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -75,7 +76,7 @@ export function StudentWorkoutPage() {
   const [restRunning, setRestRunning] = useState<boolean>(false);
   const timerRef = useRef<number | null>(null);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = todayIsoLocal();
 
   useEffect(() => {
     if (!user) return;

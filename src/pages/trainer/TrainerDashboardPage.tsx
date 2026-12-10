@@ -33,6 +33,7 @@ import { EmptyStudentState } from '../../components/EmptyStudentState';
 import { TrainerOnboardingWizard } from '../../components/TrainerOnboardingWizard';
 import { isOwnerExempt } from '../../lib/ownerBypass';
 import { Button, daysUntil, formatDatePtBr, StatusBadge } from '../../components/ui';
+import { currentMonthIsoLocal } from '../../lib/dates';
 
 export function TrainerDashboardPage() {
   const { user, refreshSession } = useAuth();
@@ -104,7 +105,7 @@ export function TrainerDashboardPage() {
     (s) => s.onboardingCompleted && !plans.some((p) => p.studentId === s.id && p.active)
   );
 
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const currentMonth = currentMonthIsoLocal();
   const monthPaidCents = payments
     .filter((p) => p.status === 'pago' && p.referenceMonth === currentMonth)
     .reduce((acc, p) => acc + p.amountCents, 0);

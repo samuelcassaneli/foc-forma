@@ -36,13 +36,13 @@ export class OfflineError extends Error {
   }
 }
 
-export function cacheGet<T>(userId: string, key: string): T | null {
+export function cacheGet<T>(userId: string, key: string, maxAgeMs: number = MAX_AGE_MS): T | null {
   const raw = storage()?.getItem(`${PREFIX}${userId}:${key}`);
   if (!raw) return null;
   try {
     const entry = JSON.parse(raw) as { v: T; at?: number };
     // Expira em 30 dias: dado velho demais não deve ficar no aparelho
-    if (!entry.at || Date.now() - entry.at > MAX_AGE_MS) {
+    if (!entry.at || Date.now() - entry.at > maxAgeMs) {
       storage()?.removeItem(`${PREFIX}${userId}:${key}`);
       return null;
     }
@@ -60,14 +60,22 @@ export function cacheSet<T>(userId: string, key: string, value: T): void {
   }
 }
 
-/** Remove todo o cache offline (logout). */
-export function clearOfflineCache(): void {
+/** Fila de check-ins feitos sem rede (não é cache: são dados do aluno ainda não enviados). */
+export const CHECKIN_QUEUE_KEY = 'checkin-queue';
+
+/**
+ * Remove o cache offline. Só o logout explícito apaga também a fila de check-ins; quando a
+ * sessão cai sozinha (token revogado/expirado), a fila fica para ser enviada no próximo login.
+ */
+export function clearOfflineCache(options: { keepCheckinQueue?: boolean } = {}): void {
   const s = storage();
   if (!s) return;
   const keys: string[] = [];
   for (let i = 0; i < s.length; i++) {
     const k = s.key(i);
-    if (k?.startsWith(PREFIX)) keys.push(k);
+    if (!k?.startsWith(PREFIX)) continue;
+    if (options.keepCheckinQueue && k.endsWith(`:${CHECKIN_QUEUE_KEY}`)) continue;
+    keys.push(k);
   }
   keys.forEach((k) => s.removeItem(k));
 }

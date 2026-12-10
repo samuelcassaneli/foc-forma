@@ -26,6 +26,7 @@ import { calculateAge } from '../../domain/assessment';
 import { dataService } from '../../services/dataService';
 import type { Sex, Student, StudentStatus, TrainingRequest } from '../../types/domain';
 import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
+import { isoDateFromToday } from '../../lib/dates';
 
 type StudentsTab = 'alunos' | 'convites' | 'solicitacoes';
 
@@ -60,11 +61,7 @@ export function StudentsPage() {
   const [planName, setPlanName] = useState('Presencial 3x/semana');
   const [frequencyPerWeek, setFrequencyPerWeek] = useState(3);
   const [goal, setGoal] = useState('Hipertrofia e condicionamento');
-  const [nextAssessmentDue, setNextAssessmentDue] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 30);
-    return d.toISOString().slice(0, 10);
-  });
+  const [nextAssessmentDue, setNextAssessmentDue] = useState(() => isoDateFromToday(30));
   const [notes, setNotes] = useState('');
 
   const loadAll = async () => {

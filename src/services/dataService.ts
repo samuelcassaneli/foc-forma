@@ -21,6 +21,7 @@ import { isTurnstileEnabled } from '../lib/turnstile';
 import {
   cacheGet,
   cacheSet,
+  CHECKIN_QUEUE_KEY,
   clearOfflineCache,
   isBrowserOnline,
   isNetworkError,
@@ -64,6 +65,7 @@ import type {
   WorkoutPlan,
   WorkoutTemplate,
 } from '../types/domain';
+import { addDaysToIsoDate, todayIsoLocal } from '../lib/dates';
 
 function generateInviteToken(): string {
   const bytes = new Uint8Array(16);
@@ -226,6 +228,7 @@ function profileRowToUser(
   };
 }
 
+const SUBSCRIPTION_CACHE_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 const ACCOUNT_EXISTS_MESSAGE =
   'Essa conta já existe. Entre com sua senha ou use "Esqueci minha senha" na tela de entrar.';
 
@@ -284,8 +287,9 @@ export const dataService = {
         cacheSet(fresh.id, 'profile', fresh);
         void this.flushPendingCheckins(fresh);
       }
-      // Servidor recusou a sessão (revogada/expirada): remove os dados locais
-      if (!fresh) clearOfflineCache();
+      // Servidor recusou a sessão (revogada/expirada): remove o cache, mas preserva a fila de
+      // check-ins ainda não enviados (sai no próximo login)
+      if (!fresh) clearOfflineCache({ keepCheckinQueue: true });
       return fresh;
     } catch (err) {
       if (isNetworkError(err)) return offlineFallback();
@@ -855,7 +859,12 @@ export const dataService = {
   async signOut(): Promise<void> {
     if (!isSupabaseConfigured) return;
     const supabase = requireSupabaseClient();
-    // Dados de saúde não ficam no aparelho depois do logout
+    // Logout explícito: tenta enviar a fila antes; depois nada fica no aparelho
+    const current = readStoredAuthUser();
+    if (current && isBrowserOnline()) {
+      const actorStub = { id: current.id, role: 'aluno', fullName: '', email: '' } as UserProfile;
+      await this.flushPendingCheckins(actorStub).catch(() => 0);
+    }
     clearOfflineCache();
     await supabase.auth.signOut();
   },
@@ -866,7 +875,7 @@ export const dataService = {
     const supabase = requireSupabaseClient();
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
-        clearOfflineCache();
+        clearOfflineCache({ keepCheckinQueue: true });
         callback();
       }
     });
@@ -899,7 +908,7 @@ export const dataService = {
   },
 
   getPendingCheckins(actor: UserProfile): WorkoutCheckin[] {
-    return (cacheGet<PendingCheckin[]>(actor.id, 'checkin-queue') ?? []).map((q) => q.checkin);
+    return (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY) ?? []).map((q) => q.checkin);
   },
 
   /** Guarda o check-in feito sem rede (1 por aluno/exercício/dia; o mais recente vale). */
@@ -912,18 +921,18 @@ export const dataService = {
       id: `offline-${input.studentId}-${input.workoutExerciseId}-${input.performedDate}`,
       createdAt: new Date().toISOString(),
     };
-    const queue = (cacheGet<PendingCheckin[]>(actor.id, 'checkin-queue') ?? []).filter(
+    const queue = (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY) ?? []).filter(
       (q) => q.checkin.id !== checkin.id
     );
     queue.push({ input, checkin });
-    cacheSet(actor.id, 'checkin-queue', queue);
+    cacheSet(actor.id, CHECKIN_QUEUE_KEY, queue);
     return checkin;
   },
 
   /** Envia a fila de check-ins offline quando a rede volta. Devolve quantos foram enviados. */
   async flushPendingCheckins(actor: UserProfile): Promise<number> {
     if (flushingCheckins || !isBrowserOnline()) return 0;
-    const queue = cacheGet<PendingCheckin[]>(actor.id, 'checkin-queue') ?? [];
+    const queue = cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY) ?? [];
     if (queue.length === 0) return 0;
     flushingCheckins = true;
     let sent = 0;
@@ -932,17 +941,17 @@ export const dataService = {
         try {
           await this.saveCheckinOnline(actor, item.input);
           sent += 1;
-          const rest = (cacheGet<PendingCheckin[]>(actor.id, 'checkin-queue') ?? []).filter(
+          const rest = (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY) ?? []).filter(
             (q) => q.checkin.id !== item.checkin.id
           );
-          cacheSet(actor.id, 'checkin-queue', rest);
+          cacheSet(actor.id, CHECKIN_QUEUE_KEY, rest);
         } catch (err) {
           if (isNetworkError(err)) break;
           // Erro de dados/permissão: descarta para não travar a fila
-          const rest = (cacheGet<PendingCheckin[]>(actor.id, 'checkin-queue') ?? []).filter(
+          const rest = (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY) ?? []).filter(
             (q) => q.checkin.id !== item.checkin.id
           );
-          cacheSet(actor.id, 'checkin-queue', rest);
+          cacheSet(actor.id, CHECKIN_QUEUE_KEY, rest);
         }
       }
     } finally {
@@ -1615,13 +1624,6 @@ export const dataService = {
     if (!student) throw new Error('Acesso negado para registrar check-in.');
 
     const supabase = requireSupabaseClient();
-    const { data: existing } = await supabase
-      .from('workout_checkins')
-      .select('id')
-      .eq('student_id', input.studentId)
-      .eq('workout_exercise_id', input.workoutExerciseId)
-      .eq('performed_date', input.performedDate)
-      .maybeSingle();
 
     const basePayload = {
       student_id: input.studentId,
@@ -1642,10 +1644,14 @@ export const dataService = {
       duration_seconds: input.durationSeconds ?? 0,
     };
 
+    // Upsert atômico (índice único da migração 016): duplo clique ou reenvio da fila offline
+    // atualizam o mesmo check-in do dia em vez de duplicar
     const runSave = async (payload: Record<string, unknown>) =>
-      existing
-        ? supabase.from('workout_checkins').update(payload).eq('id', existing.id).select().single()
-        : supabase.from('workout_checkins').insert(payload).select().single();
+      supabase
+        .from('workout_checkins')
+        .upsert(payload, { onConflict: 'student_id,workout_exercise_id,performed_date' })
+        .select()
+        .single();
 
     let { data, error } = await runSave(fullPayload);
     // Fallback automático caso a migração 003 (sets_completed / duration_seconds) ainda não tenha sido aplicada
@@ -1810,9 +1816,7 @@ export const dataService = {
       circumferences: input.circumferences,
     });
 
-    const nextDate = new Date(`${input.assessedAt}T00:00:00`);
-    nextDate.setDate(nextDate.getDate() + 60);
-    const nextIso = nextDate.toISOString().slice(0, 10);
+    const nextIso = addDaysToIsoDate(input.assessedAt, 60);
 
     const supabase = requireSupabaseClient();
     const { data: inserted, error } = await supabase
@@ -1920,7 +1924,7 @@ export const dataService = {
       throw new Error(error.message);
     }
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = todayIsoLocal();
     return (data ?? []).map((row) => {
       let status = row.status as PaymentStatus;
       if (status === 'pendente' && String(row.due_date) < todayIso) {
@@ -2584,8 +2588,6 @@ export const dataService = {
     if (actor.role !== 'personal') {
       throw new Error('Apenas o personal trainer pode aprovar solicitações.');
     }
-    const nextDue = new Date();
-    nextDue.setDate(nextDue.getDate() + 30);
 
     const createdStudent = await this.createStudent(actor, {
       fullName: req.requesterName,
@@ -2597,7 +2599,7 @@ export const dataService = {
       planName: 'Acompanhamento Personalizado',
       frequencyPerWeek: 3,
       goal: req.goal,
-      nextAssessmentDue: nextDue.toISOString().slice(0, 10),
+      nextAssessmentDue: addDaysToIsoDate(todayIsoLocal(), 30),
       notes: [req.availability && `Disponibilidade: ${req.availability}`, req.message]
         .filter(Boolean)
         .join(' · '),
@@ -3104,7 +3106,7 @@ export const dataService = {
 
     const students = (stRes.data ?? []).map((row) => mapStudentRow(row));
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = todayIsoLocal();
     const payments: StudentPayment[] = payRes.error
       ? []
       : (payRes.data ?? []).map((row) => {
@@ -3199,7 +3201,12 @@ export const dataService = {
         if (!isNetworkError(err)) throw err;
       }
     }
-    const cached = cacheGet<TrainerSubscriptionAccess>(actor.id, 'subscription');
+    // Status da assinatura vale pouco tempo offline: ex-assinante não usa o app por semanas sem rede
+    const cached = cacheGet<TrainerSubscriptionAccess>(
+      actor.id,
+      'subscription',
+      SUBSCRIPTION_CACHE_MAX_AGE_MS
+    );
     if (cached) return cached;
     throw new OfflineError();
   },

@@ -21,6 +21,7 @@ import type {
   StudentPayment,
 } from '../types/domain';
 import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../components/ui';
+import { currentMonthIsoLocal, todayIsoLocal } from '../lib/dates';
 
 function formatBrl(cents: number): string {
   return (cents / 100).toLocaleString('pt-BR', {
@@ -53,13 +54,13 @@ export function PaymentsPage() {
 
   // Formulário de nova cobrança (Personal)
   const [studentId, setStudentId] = useState('');
-  const [referenceMonth, setReferenceMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [referenceMonth, setReferenceMonth] = useState(currentMonthIsoLocal());
   const [description, setDescription] = useState('Mensalidade acompanhamento personal');
   const [amountReais, setAmountReais] = useState('350');
   const [dueDate, setDueDate] = useState(() => {
-    const d = new Date();
-    d.setDate(Math.min(28, d.getDate() + 5));
-    return d.toISOString().slice(0, 10);
+    const today = todayIsoLocal();
+    const day = Number(today.slice(8, 10));
+    return `${today.slice(0, 8)}${String(Math.min(28, day + 5)).padStart(2, '0')}`;
   });
   const [pixKey, setPixKey] = useState('');
   const [checkoutUrl, setCheckoutUrl] = useState('');

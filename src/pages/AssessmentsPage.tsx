@@ -29,6 +29,7 @@ import type {
   Student,
 } from '../types/domain';
 import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../components/ui';
+import { todayIsoLocal } from '../lib/dates';
 
 export function AssessmentsPage() {
   const { user } = useAuth();
@@ -48,7 +49,7 @@ export function AssessmentsPage() {
   const [error, setError] = useState<string | null>(null);
 
   // Estado do formulário de nova avaliação
-  const [assessedAt, setAssessedAt] = useState(new Date().toISOString().slice(0, 10));
+  const [assessedAt, setAssessedAt] = useState(todayIsoLocal());
   const [protocol, setProtocol] = useState<AssessmentProtocol>('pollock_3');
   const [weightKg, setWeightKg] = useState(70);
   const [heightCm, setHeightCm] = useState(170);

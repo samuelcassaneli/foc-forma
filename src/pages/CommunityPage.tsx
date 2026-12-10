@@ -5,6 +5,7 @@ import { useToast } from '../components/ToastProvider';
 import { dataService } from '../services/dataService';
 import type { CommunityChallenge, CommunityPost, Student } from '../types/domain';
 import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../components/ui';
+import { isoDateFromToday, todayIsoLocal } from '../lib/dates';
 
 export function CommunityPage() {
   const { user } = useAuth();
@@ -30,11 +31,7 @@ export function CommunityPage() {
   const [chDesc, setChDesc] = useState('');
   const [chMetric, setChMetric] = useState<'treinos' | 'volume_kg'>('treinos');
   const [chTarget, setChTarget] = useState(12);
-  const [chEndsAt, setChEndsAt] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 30);
-    return d.toISOString().slice(0, 10);
-  });
+  const [chEndsAt, setChEndsAt] = useState(() => isoDateFromToday(30));
   const [savingChallenge, setSavingChallenge] = useState(false);
 
   const load = async () => {
@@ -108,7 +105,7 @@ export function CommunityPage() {
         description: chDesc,
         metric: chMetric,
         targetValue: chTarget,
-        startsAt: new Date().toISOString().slice(0, 10),
+        startsAt: todayIsoLocal(),
         endsAt: chEndsAt,
       });
       setChallenges((prev) => [created, ...prev]);

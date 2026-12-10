@@ -26,6 +26,7 @@ import type {
 } from '../../types/domain';
 import { ExerciseMediaPlayer } from '../../components/ExerciseMediaPlayer';
 import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
+import { todayIsoLocal } from '../../lib/dates';
 
 export function WorkoutsBuilderPage() {
   const { user } = useAuth();
@@ -91,7 +92,7 @@ export function WorkoutsBuilderPage() {
           title: 'Ficha Inicial — Adaptação',
           objective: 'Construir base técnica e consistência semanal',
           active: true,
-          startsAt: new Date().toISOString().slice(0, 10),
+          startsAt: todayIsoLocal(),
           days: [
             {
               id: freshDayId,
@@ -249,7 +250,7 @@ export function WorkoutsBuilderPage() {
     }
     setApplyingTemplateId(tpl.id);
     // Um aluno por vez, com resultado individual: falha em um não interrompe os outros
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = todayIsoLocal();
     const failed: string[] = [];
     let ok = 0;
     for (const stId of batchStudentIds) {
