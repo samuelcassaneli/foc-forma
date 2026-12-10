@@ -226,6 +226,9 @@ function profileRowToUser(
   };
 }
 
+const ACCOUNT_EXISTS_MESSAGE =
+  'Essa conta já existe. Entre com sua senha ou use "Esqueci minha senha" na tela de entrar.';
+
 interface PendingCheckin {
   input: Omit<WorkoutCheckin, 'id' | 'createdAt'>;
   checkin: WorkoutCheckin;
@@ -431,6 +434,7 @@ export const dataService = {
       }
       throw this.mapSignupError(error?.message, 'Não foi possível criar sua conta.');
     }
+    this.assertNotRepeatedSignup(data.user);
 
     if (!data.session) {
       return { user: null, emailConfirmationRequired: true };
@@ -534,6 +538,17 @@ export const dataService = {
     };
   },
 
+  /**
+   * Cadastro repetido: com confirmação de e-mail ligada, o Supabase Auth responde 200 (sem erro e
+   * sem novo e-mail) quando o e-mail já tem conta, devolvendo o usuário com identities vazio.
+   * Nesse caso não dizemos "Conta criada".
+   */
+  assertNotRepeatedSignup(user: { identities?: unknown[] | null } | null | undefined): void {
+    if (user && Array.isArray(user.identities) && user.identities.length === 0) {
+      throw new Error(ACCOUNT_EXISTS_MESSAGE);
+    }
+  },
+
   /** Traduz erros do trigger anti-duplicidade/CPF do banco para mensagens claras em pt-BR. */
   mapSignupError(message: string | undefined, fallback: string): Error {
     const msg = message || '';
@@ -620,6 +635,7 @@ export const dataService = {
     if (error || !data.user) {
       throw this.mapSignupError(error?.message, 'Não foi possível criar sua conta de aluno.');
     }
+    this.assertNotRepeatedSignup(data.user);
     void this.logActivity('cadastro', 'Cadastro gratuito de aluno iniciado', {});
 
     // Confirmação de e-mail obrigatória: sem sessão até o aluno clicar no link.
@@ -788,6 +804,7 @@ export const dataService = {
     if (error || !data.user) {
       throw this.mapSignupError(error?.message, 'Não foi possível criar seu acesso pelo convite.');
     }
+    this.assertNotRepeatedSignup(data.user);
 
     if (!data.session) {
       return { user: null, emailConfirmationRequired: true };
@@ -2850,9 +2867,10 @@ export const dataService = {
     status: Exclude<TrainerSubscriptionStatus, 'sem_assinatura'>,
     periodEnd?: string | null
   ): Promise<void> {
-    // Cortesia passa pela Edge Function, que cancela o preapproval do Mercado Pago antes
-    if (status === 'cortesia') {
-      await this.adminSetCourtesy(actor, trainerId);
+    // Cortesia, cancelamento e inadimplência passam pela Edge Function, que cancela o
+    // preapproval do Mercado Pago antes (o banco recusa o caminho direto: migração 013)
+    if (status === 'cortesia' || status === 'cancelado' || status === 'inadimplente') {
+      await this.adminSubscriptionAction(actor, trainerId, status);
       return;
     }
     await this.adminRpc(actor, 'admin_update_subscription', {
@@ -2871,12 +2889,25 @@ export const dataService = {
     actor: UserProfile,
     trainerId: string
   ): Promise<'sem_preapproval' | 'ja_cancelado' | 'cancelado'> {
+    return this.adminSubscriptionAction(actor, trainerId, 'cortesia');
+  },
+
+  /**
+   * Ações do admin que tiram o personal da cobrança (cortesia, cancelar, inadimplente, excluir).
+   * A Edge Function admin-set-courtesy cancela o preapproval no Mercado Pago antes de gravar;
+   * se o MP falhar, nada muda.
+   */
+  async adminSubscriptionAction(
+    actor: UserProfile,
+    trainerId: string,
+    action: 'cortesia' | 'cancelado' | 'inadimplente' | 'excluir'
+  ): Promise<'sem_preapproval' | 'ja_cancelado' | 'cancelado'> {
     if (actor.role !== 'admin') {
       throw new Error('Acesso restrito ao administrador da plataforma.');
     }
     const supabase = requireSupabaseClient();
     const { data, error } = await supabase.functions.invoke('admin-set-courtesy', {
-      body: { trainerId },
+      body: { trainerId, action },
     });
     if (error || !data?.ok) {
       let code = data?.error as string | undefined;
@@ -2892,7 +2923,10 @@ export const dataService = {
           'Não foi possível cancelar a assinatura no Mercado Pago. Nada foi alterado; tente de novo em instantes.'
         );
       }
-      throw new Error('Não foi possível conceder a cortesia agora. Tente novamente.');
+      if (code === 'personal_nao_encontrado') {
+        throw new Error('PERSONAL_NAO_ENCONTRADO');
+      }
+      throw new Error('Não foi possível alterar a assinatura agora. Tente novamente.');
     }
     return data.preapproval;
   },
@@ -2942,12 +2976,49 @@ export const dataService = {
     await this.adminRpc(actor, 'admin_revoke_courtesy_grant', { p_grant_id: grantId });
   },
 
+  /** Exclui a assinatura cancelando antes o preapproval no Mercado Pago. */
   async adminDeleteSubscription(actor: UserProfile, trainerId: string): Promise<void> {
-    await this.adminRpc(actor, 'admin_delete_subscription', { p_trainer_id: trainerId });
+    await this.adminSubscriptionAction(actor, trainerId, 'excluir');
   },
 
-  async adminDeleteUser(actor: UserProfile, userId: string): Promise<void> {
+  /**
+   * Exclui o usuário (inclusive do Supabase Auth, pela RPC). Se for personal, cancela antes a
+   * assinatura no Mercado Pago, para a cobrança não continuar depois da exclusão.
+   */
+  async adminDeleteUser(actor: UserProfile, userId: string, role?: UserRole): Promise<void> {
+    if (actor.role !== 'admin') {
+      throw new Error('Acesso restrito ao administrador da plataforma.');
+    }
+    if (role === 'personal') {
+      try {
+        await this.adminSubscriptionAction(actor, userId, 'excluir');
+      } catch (err) {
+        if (!(err instanceof Error && err.message === 'PERSONAL_NAO_ENCONTRADO')) throw err;
+      }
+    }
     await this.adminRpc(actor, 'admin_delete_user', { p_user_id: userId });
+  },
+
+  /** Contas do Supabase Auth sem perfil no app (cadastro travado/incompleto), só admin. */
+  async adminListAuthOrphans(actor: UserProfile): Promise<
+    Array<{ userId: string; email: string; createdAt: string; confirmed: boolean; signupRole: string }>
+  > {
+    if (actor.role !== 'admin') {
+      throw new Error('Acesso restrito ao administrador da plataforma.');
+    }
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc('admin_list_auth_orphans');
+    if (error) {
+      if (/could not find the function|does not exist/i.test(error.message)) return [];
+      throw new Error(error.message);
+    }
+    return ((data ?? []) as Array<Record<string, string | null>>).map((r) => ({
+      userId: String(r.user_id),
+      email: String(r.email ?? ''),
+      createdAt: String(r.created_at ?? ''),
+      confirmed: Boolean(r.email_confirmed_at),
+      signupRole: String(r.signup_role ?? ''),
+    }));
   },
 
   async adminDeleteStudentRecord(actor: UserProfile, studentId: string): Promise<void> {

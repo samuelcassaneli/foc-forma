@@ -47,3 +47,30 @@ export async function cancelPreapprovalIfActive(
   await gateway.cancel(id);
   return 'cancelado';
 }
+
+export type AdminSubscriptionAction = 'cortesia' | 'cancelado' | 'inadimplente' | 'excluir';
+
+export function parseAdminSubscriptionAction(raw: unknown): AdminSubscriptionAction | null {
+  const value = raw === undefined || raw === null || raw === '' ? 'cortesia' : String(raw);
+  return value === 'cortesia' || value === 'cancelado' || value === 'inadimplente' || value === 'excluir'
+    ? value
+    : null;
+}
+
+/**
+ * Campos gravados quando o admin encerra a cobrança (cancelada ou inadimplente): sem próxima
+ * cobrança nem carência. O preapproval já foi cancelado no MP antes de chegar aqui.
+ */
+export function stoppedSubscriptionPatch(
+  status: 'cancelado' | 'inadimplente',
+  nowIso: string
+): Record<string, unknown> {
+  return {
+    status,
+    next_billing_date: null,
+    grace_period_ends_at: null,
+    cancel_at_period_end: false,
+    manage_payment_url: null,
+    updated_at: nowIso,
+  };
+}

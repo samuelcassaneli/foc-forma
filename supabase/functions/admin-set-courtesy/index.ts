@@ -1,7 +1,8 @@
-// FOC Forma — Edge Function: admin-set-courtesy
-// O dono/admin troca um personal existente para CORTESIA (isento). Antes de trocar, cancela o
-// preapproval do Mercado Pago (MP_ACCESS_TOKEN) para o personal não ser cobrado.
-// Body: { trainerId: string }
+// FOC Forma — Edge Function: admin-set-courtesy (ações do admin na assinatura do personal)
+// Toda ação que tira o personal da cobrança normal cancela ANTES o preapproval do Mercado Pago
+// (MP_ACCESS_TOKEN), para ninguém ser cobrado depois de cortesia, cancelamento ou exclusão.
+// Body: { trainerId: string, action?: 'cortesia' | 'cancelado' | 'inadimplente' | 'excluir' }
+//   (action omitida = 'cortesia', compatível com a versão anterior)
 // Respostas:
 //   200 { ok: true, preapproval: 'sem_preapproval' | 'ja_cancelado' | 'cancelado' }
 //   401 nao_autenticado | 403 somente_admin | 404 personal_nao_encontrado
@@ -12,6 +13,8 @@ import { MercadoPagoError, mpFetch, type MpPreapproval } from '../_shared/mercad
 import {
   cancelPreapprovalIfActive,
   courtesySubscriptionPatch,
+  parseAdminSubscriptionAction,
+  stoppedSubscriptionPatch,
   type PreapprovalGateway,
 } from '../_shared/courtesy.ts';
 
@@ -43,9 +46,11 @@ Deno.serve(async (req) => {
     if (!authed) return json({ error: 'nao_autenticado' }, 401);
     if (authed.profile.role !== 'admin') return json({ error: 'somente_admin' }, 403);
 
-    const body = (await req.json().catch(() => ({}))) as { trainerId?: string };
+    const body = (await req.json().catch(() => ({}))) as { trainerId?: string; action?: string };
     const trainerId = String(body?.trainerId ?? '').trim();
     if (!/^[0-9a-f-]{36}$/i.test(trainerId)) return json({ error: 'trainer_invalido' }, 400);
+    const adminAction = parseAdminSubscriptionAction(body?.action);
+    if (!adminAction) return json({ error: 'acao_invalida' }, 400);
 
     const admin = getAdminClient();
     const { data: target } = await admin
@@ -69,7 +74,7 @@ Deno.serve(async (req) => {
       outcome = await cancelPreapprovalIfActive(sub?.provider_subscription_id, mpGateway);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      await logActivity(authed.user.id, 'erro', 'Falha ao cancelar preapproval para cortesia', {
+      await logActivity(authed.user.id, 'erro', `Falha ao cancelar preapproval (${adminAction})`, {
         trainer_id: trainerId,
         preapproval_id: sub?.provider_subscription_id ?? null,
         erro: message.slice(0, 300),
@@ -77,16 +82,35 @@ Deno.serve(async (req) => {
       return json({ error: 'mp_cancelamento_falhou', message }, 502);
     }
 
-    const patch = courtesySubscriptionPatch(new Date().toISOString());
-    const { error: upError } = sub
-      ? await admin.from('trainer_subscriptions').update(patch).eq('trainer_id', trainerId)
-      : await admin
-          .from('trainer_subscriptions')
-          .insert({ ...patch, trainer_id: trainerId, provider: 'admin' });
-    if (upError) throw new Error(`erro_gravar_cortesia: ${upError.message}`);
+    const nowIso = new Date().toISOString();
+    let upError: { message: string } | null = null;
+    if (adminAction === 'excluir') {
+      ({ error: upError } = await admin
+        .from('trainer_subscriptions')
+        .delete()
+        .eq('trainer_id', trainerId));
+    } else {
+      const patch =
+        adminAction === 'cortesia'
+          ? courtesySubscriptionPatch(nowIso)
+          : stoppedSubscriptionPatch(adminAction, nowIso);
+      ({ error: upError } = sub
+        ? await admin.from('trainer_subscriptions').update(patch).eq('trainer_id', trainerId)
+        : await admin
+            .from('trainer_subscriptions')
+            .insert({ ...patch, trainer_id: trainerId, provider: 'admin' }));
+    }
+    if (upError) throw new Error(`erro_gravar_assinatura: ${upError.message}`);
 
-    await logActivity(authed.user.id, 'sistema', 'Admin concedeu cortesia ao personal', {
+    const actionLabel: Record<string, string> = {
+      cortesia: 'Admin concedeu cortesia ao personal',
+      cancelado: 'Admin cancelou a assinatura do personal',
+      inadimplente: 'Admin marcou a assinatura como inadimplente',
+      excluir: 'Admin excluiu a assinatura do personal',
+    };
+    await logActivity(authed.user.id, 'sistema', actionLabel[adminAction], {
       trainer_id: trainerId,
+      acao: adminAction,
       status_anterior: sub?.status ?? 'sem_assinatura',
       preapproval_id: sub?.provider_subscription_id ?? null,
       preapproval: outcome,

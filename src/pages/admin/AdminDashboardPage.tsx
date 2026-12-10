@@ -24,6 +24,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { CourtesyGrantsPanel } from '../../components/admin/CourtesyGrantsPanel';
 import { ViewAsPanel } from '../../components/admin/ViewAsPanel';
+import { OrphanAccountsPanel } from '../../components/admin/OrphanAccountsPanel';
 import {
   ADMIN_BILLING_FILTERS,
   computeAdminSnapshot,
@@ -586,6 +587,7 @@ export function AdminDashboardPage() {
       {activeTab === 'usuarios' && (
         <div className="space-y-5">
           {user && <CourtesyGrantsPanel actor={user} />}
+          {user && <OrphanAccountsPanel actor={user} />}
 
           {/* Resumo rápido de usuários */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

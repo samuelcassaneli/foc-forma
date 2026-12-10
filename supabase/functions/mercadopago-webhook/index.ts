@@ -4,6 +4,7 @@
 // Tópicos: subscription_preapproval, subscription_authorized_payment, payment.
 // Responde 200 após processar (inclusive para eventos ignorados); 500 apenas em erro real
 // (para o Mercado Pago reenviar). PCI: nunca grava número completo do cartão nem CVV.
+import { cancelledPreapprovalTransition } from '../_shared/billingRules.ts';
 import { json } from '../_shared/cors.ts';
 import {
   addDays,
@@ -245,9 +246,13 @@ async function handlePreapproval(preapprovalId: string): Promise<string> {
     newStatus = graceEnd.getTime() > now.getTime() ? 'em_carencia' : 'inadimplente';
     action = 'Assinatura pausada no Mercado Pago';
   } else if (pre.status === 'cancelled') {
-    newStatus = 'cancelado';
-    patch.cancel_at_period_end = false;
-    action = 'Assinatura cancelada no Mercado Pago';
+    // Cancelar não tira o acesso já pago: mantém até o fim do período (ou do teste grátis) e
+    // marca cancel_at_period_end; o billing-reminders vira 'cancelado' quando expirar.
+    const transition = cancelledPreapprovalTransition(sub, now);
+    newStatus = transition.status;
+    patch.cancel_at_period_end = transition.cancelAtPeriodEnd;
+    patch.next_billing_date = null;
+    action = transition.action;
   } else if (pre.status === 'pending') {
     // Checkout ainda não concluído: não rebaixa quem já está ativo/trial.
     if (!['ativo', 'trial', 'em_carencia', 'cortesia'].includes(sub.status)) newStatus = 'pendente';

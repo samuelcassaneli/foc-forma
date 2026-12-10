@@ -207,12 +207,14 @@ describe('Cortesia — ações exclusivas do admin', () => {
   });
 
   it('trocar para cortesia vai pela Edge Function que cancela o Mercado Pago, não pela RPC', async () => {
-    const setCourtesy = vi.spyOn(dataService, 'adminSetCourtesy').mockResolvedValue('cancelado');
+    const setCourtesy = vi
+      .spyOn(dataService, 'adminSubscriptionAction')
+      .mockResolvedValue('cancelado');
     const rpc = vi.spyOn(dataService, 'adminRpc').mockResolvedValue();
     await dataService.adminUpdateSubscription(admin, 'tr-1', 'cortesia');
-    expect(setCourtesy).toHaveBeenCalledWith(admin, 'tr-1');
+    expect(setCourtesy).toHaveBeenCalledWith(admin, 'tr-1', 'cortesia');
     expect(rpc).not.toHaveBeenCalled();
-    await dataService.adminUpdateSubscription(admin, 'tr-1', 'cancelado');
+    await dataService.adminUpdateSubscription(admin, 'tr-1', 'trial');
     expect(rpc).toHaveBeenCalledWith(admin, 'admin_update_subscription', expect.anything());
     vi.restoreAllMocks();
   });
@@ -264,5 +266,47 @@ describe('Ver como — exclusivo do admin', () => {
     for (const actor of [personal, studentActor]) {
       await expect(dataService.getViewAsUser(actor, 'qualquer')).rejects.toThrow(/administrador/i);
     }
+  });
+});
+
+describe('A2/A11 — cobrança e exclusão pelo admin', () => {
+  const admin: UserProfile = { id: 'adm', role: 'admin', fullName: 'Dono', email: 'd@x.com' };
+
+  it('cancelar, inadimplente e excluir assinatura passam pela Edge Function (cancela no MP)', async () => {
+    const action = vi.spyOn(dataService, 'adminSubscriptionAction').mockResolvedValue('cancelado');
+    const rpc = vi.spyOn(dataService, 'adminRpc').mockResolvedValue();
+    await dataService.adminUpdateSubscription(admin, 'tr-1', 'cancelado');
+    await dataService.adminUpdateSubscription(admin, 'tr-1', 'inadimplente');
+    await dataService.adminDeleteSubscription(admin, 'tr-1');
+    expect(action.mock.calls.map((c) => c[2])).toEqual(['cancelado', 'inadimplente', 'excluir']);
+    expect(rpc).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('excluir personal cancela a assinatura no MP antes de apagar o usuário; aluno vai direto', async () => {
+    const order: string[] = [];
+    vi.spyOn(dataService, 'adminSubscriptionAction').mockImplementation(async () => {
+      order.push('mp');
+      return 'cancelado';
+    });
+    vi.spyOn(dataService, 'adminRpc').mockImplementation(async (_a, fn) => {
+      order.push(fn);
+    });
+    await dataService.adminDeleteUser(admin, 'tr-1', 'personal');
+    await dataService.adminDeleteUser(admin, 'al-1', 'aluno');
+    expect(order).toEqual(['mp', 'admin_delete_user', 'admin_delete_user']);
+    vi.restoreAllMocks();
+  });
+
+  it('personal/aluno não listam contas sem perfil', async () => {
+    await expect(dataService.adminListAuthOrphans(studentActor)).rejects.toThrow(/administrador/i);
+  });
+
+  it('cadastro repetido (identities vazio) não vira "Conta criada"', () => {
+    expect(() => dataService.assertNotRepeatedSignup({ identities: [] })).toThrow(
+      /Essa conta já existe/
+    );
+    expect(() => dataService.assertNotRepeatedSignup({ identities: [{}] })).not.toThrow();
+    expect(() => dataService.assertNotRepeatedSignup({})).not.toThrow();
   });
 });

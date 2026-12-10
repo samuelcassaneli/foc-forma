@@ -5,6 +5,8 @@
 //   (b) renovação em <= 15 e <= 7 dias       -> e-mail + renewal_notified_at (último aviso do ciclo)
 //   (c) em_carencia com carência vencida     -> 'inadimplente' + e-mail de bloqueio
 //   (d) trial expirado sem pagamento         -> 'pendente'
+//   (e) cancelada no MP com acesso até o fim do período (cancel_at_period_end) e período
+//       (ou teste grátis) já vencido          -> 'cancelado'
 // Sem RESEND_API_KEY: transições de status acontecem, e-mails são pulados (e não marcados).
 // Resposta: 200 { ok, processed, summary: {...} }
 import { json } from '../_shared/cors.ts';
@@ -20,6 +22,8 @@ interface SubRow {
   monthly_amount_cents: number | null;
   trial_starts_at: string | null;
   trial_ends_at: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean | null;
   next_billing_date: string | null;
   grace_period_ends_at: string | null;
   card_brand: string | null;
@@ -38,6 +42,7 @@ interface Summary {
   renewal_7d: number;
   blocked_inadimplente: number;
   trial_expired_pendente: number;
+  cancelled_at_period_end: number;
   emails_sent: number;
   emails_skipped: number;
   emails_failed: number;
@@ -85,6 +90,7 @@ Deno.serve(async (req) => {
     renewal_7d: 0,
     blocked_inadimplente: 0,
     trial_expired_pendente: 0,
+    cancelled_at_period_end: 0,
     emails_sent: 0,
     emails_skipped: 0,
     emails_failed: 0,
@@ -95,7 +101,7 @@ Deno.serve(async (req) => {
   const { data: subsData, error: subsError } = await admin
     .from('trainer_subscriptions')
     .select(
-      'id, trainer_id, status, monthly_amount_cents, trial_starts_at, trial_ends_at, next_billing_date, grace_period_ends_at, card_brand, card_last4, card_exp_month, card_exp_year, card_expiry_notified_15d_at, card_expiry_notified_7d_at, renewal_notified_at'
+      'id, trainer_id, status, monthly_amount_cents, trial_starts_at, trial_ends_at, current_period_end, cancel_at_period_end, next_billing_date, grace_period_ends_at, card_brand, card_last4, card_exp_month, card_exp_year, card_expiry_notified_15d_at, card_expiry_notified_7d_at, renewal_notified_at'
     )
     .neq('status', 'cortesia');
   if (subsError) {
@@ -184,6 +190,19 @@ Deno.serve(async (req) => {
             ctaUrl: manageUrl,
           })
         );
+      }
+
+      // (e) Cancelada no MP: o acesso pago (ou o teste) acabou -> 'cancelado'
+      if (sub.cancel_at_period_end && (status === 'ativo' || status === 'trial')) {
+        const endIso = status === 'ativo' ? sub.current_period_end : sub.trial_ends_at;
+        if (!endIso || new Date(endIso).getTime() <= now.getTime()) {
+          await patchSub(sub.trainer_id, { status: 'cancelado', cancel_at_period_end: false });
+          summary.cancelled_at_period_end++;
+          await logActivity(sub.trainer_id, 'pagamento', 'Assinatura cancelada: fim do período pago', {
+            period_end: endIso,
+          });
+          continue;
+        }
       }
 
       // (d) Trial expirado sem pagamento -> pendente

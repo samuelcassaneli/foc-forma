@@ -148,7 +148,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
           message = 'Assinatura excluída.';
           break;
         case 'deleteUser':
-          if (row.profileId) await dataService.adminDeleteUser(actor, row.profileId);
+          if (row.profileId) await dataService.adminDeleteUser(actor, row.profileId, row.role);
           else await dataService.adminDeleteStudentRecord(actor, row.studentId!);
           removed = true;
           message = 'Usuário excluído definitivamente.';
