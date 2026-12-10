@@ -186,6 +186,8 @@ export interface TrainerSubscriptionAccess {
   cardLast4?: string;
   cardExpMonth?: number;
   cardExpYear?: number;
+  /** Sem rede e sem status em cache: acesso liberado sem confirmação (servidor ainda exige). */
+  offlineUnknown?: boolean;
 }
 
 export interface TrainerSubscription {

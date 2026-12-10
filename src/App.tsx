@@ -63,7 +63,20 @@ function RoleRoute({
     try {
       const status = await dataService.getMySubscriptionStatus(user);
       setSubAccess(status);
-    } catch {
+    } catch (err) {
+      // M14: sem rede e sem status recente em cache não dá para saber — não bloqueia o personal
+      // por falta de internet (o servidor continua exigindo a assinatura para gravar)
+      if (err instanceof Error && err.name === 'OfflineError') {
+        setSubAccess({
+          isExempt: false,
+          hasAccess: true,
+          status: 'sem_assinatura',
+          planCode: 'personal_ilimitado',
+          monthlyAmountCents: 3990,
+          offlineUnknown: true,
+        });
+        return;
+      }
       setSubAccess({
         isExempt: false,
         hasAccess: false,

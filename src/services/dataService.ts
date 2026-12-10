@@ -233,6 +233,8 @@ const SUBSCRIPTION_CACHE_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 const CHECKIN_QUEUE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const EMAIL_NOT_CONFIRMED_MESSAGE =
   'Confirme seu e-mail antes de entrar. Abra o link que enviamos para a sua caixa de entrada.';
+const SIGNUP_BLOCKED_MESSAGE =
+  'Não foi possível criar a conta com estes dados. Se você já tem conta, entre ou use "Esqueci minha senha" na tela de entrar.';
 const ACCOUNT_EXISTS_MESSAGE =
   'Essa conta já existe. Entre com sua senha ou use "Esqueci minha senha" na tela de entrar.';
 
@@ -551,7 +553,9 @@ export const dataService = {
   },
 
   /** Convites pendentes para o e-mail (confirmado) do aluno logado — o vínculo exige aceite. */
-  async listMyPendingInvites(actor: UserProfile): Promise<
+  async listMyPendingInvites(
+    actor: UserProfile
+  ): Promise<
     Array<{ studentId: string; inviteToken: string; trainerName: string; trainerCity?: string }>
   > {
     if (actor.role !== 'aluno') return [];
@@ -647,10 +651,11 @@ export const dataService = {
     // O Auth devolve mensagem genérica quando um trigger do banco recusa o cadastro (ex.: CPF já
     // usado). Mantemos genérica para não confirmar a terceiros que um CPF tem conta.
     // O Supabase Auth esconde o motivo da trigger e devolve só "Database error saving new user".
-    // CPF (dígitos), consentimento e CREF são validados no frontend antes da chamada, então a
-    // recusa que sobra no banco é o CPF já cadastrado (1 CPF = 1 conta).
+    // Sem evidência do motivo (M15), a mensagem é neutra — não afirma "CPF duplicado" (o que
+    // também evita confirmar a terceiros que um CPF tem conta). O erro real vai para o log.
     if (lower.includes('database error saving new user')) {
-      return new Error(CPF_DUPLICATE_MESSAGE);
+      void this.logActivity('erro', 'Cadastro recusado pelo banco', { motivo: msg.slice(0, 200) });
+      return new Error(SIGNUP_BLOCKED_MESSAGE);
     }
     if (lower.includes('already registered')) {
       return new Error(
@@ -985,7 +990,9 @@ export const dataService = {
   },
 
   getPendingCheckins(actor: UserProfile): WorkoutCheckin[] {
-    return (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? []).map((q) => q.checkin);
+    return (
+      cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? []
+    ).map((q) => q.checkin);
   },
 
   /** Guarda o check-in feito sem rede (1 por aluno/exercício/dia; o mais recente vale). */
@@ -998,11 +1005,16 @@ export const dataService = {
       id: `offline-${input.studentId}-${input.workoutExerciseId}-${input.performedDate}`,
       createdAt: new Date().toISOString(),
     };
-    const queue = (cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? []).filter(
-      (q) => q.checkin.id !== checkin.id
-    );
+    const queue = (
+      cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? []
+    ).filter((q) => q.checkin.id !== checkin.id);
     queue.push({ input, checkin });
-    cacheSet(actor.id, CHECKIN_QUEUE_KEY, queue);
+    // M12: sem espaço no aparelho, avisa em vez de fingir que salvou
+    if (!cacheSet(actor.id, CHECKIN_QUEUE_KEY, queue)) {
+      throw new Error(
+        'Sem espaço no aparelho para guardar o check-in offline. Libere espaço ou conecte-se à internet.'
+      );
+    }
     return checkin;
   },
 
@@ -1017,13 +1029,15 @@ export const dataService = {
     options: { retryFailed?: boolean } = {}
   ): Promise<number> {
     if (flushingCheckins || !isBrowserOnline()) return 0;
-    const queue = cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? [];
+    const queue =
+      cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? [];
     const toSend = queue.filter((q) => options.retryFailed || !q.error);
     if (toSend.length === 0) return 0;
     flushingCheckins = true;
     let sent = 0;
     const updateItem = (id: string, next: PendingCheckin | null) => {
-      const current = cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? [];
+      const current =
+        cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? [];
       const rest = current.filter((q) => q.checkin.id !== id);
       cacheSet(actor.id, CHECKIN_QUEUE_KEY, next ? [...rest, next] : rest);
     };
@@ -1056,7 +1070,8 @@ export const dataService = {
   },
 
   discardFailedCheckins(actor: UserProfile): void {
-    const queue = cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? [];
+    const queue =
+      cacheGet<PendingCheckin[]>(actor.id, CHECKIN_QUEUE_KEY, CHECKIN_QUEUE_MAX_AGE_MS) ?? [];
     cacheSet(
       actor.id,
       CHECKIN_QUEUE_KEY,
@@ -1365,7 +1380,11 @@ export const dataService = {
           steps_pt: ex.stepsPt,
           common_mistakes_pt: ex.commonMistakesPt,
         }));
-        const seeded = await supabase.from('exercises').insert(seedRows).select('*').order('name_pt');
+        const seeded = await supabase
+          .from('exercises')
+          .insert(seedRows)
+          .select('*')
+          .order('name_pt');
         if (!seeded.error && seeded.data) {
           data = seeded.data;
         }
@@ -1631,7 +1650,10 @@ export const dataService = {
     });
     if (error || !planId) {
       const msg = error?.message ?? '';
-      if (/could not find the function|save_workout_plan/i.test(msg) && !/FICHA_|ASSINATURA_/.test(msg)) {
+      if (
+        /could not find the function|save_workout_plan/i.test(msg) &&
+        !/FICHA_|ASSINATURA_/.test(msg)
+      ) {
         throw new Error(
           'Atualização pendente no servidor: aplique a migração 015_save_workout_plan_rpc.sql.'
         );
@@ -1732,7 +1754,24 @@ export const dataService = {
     this.validateCheckin(input);
     if (!isBrowserOnline()) return this.queueOfflineCheckin(actor, input);
     try {
-      return await this.saveCheckinOnline(actor, input);
+      // O que está sendo salvo agora substitui o mesmo check-in pendente na fila
+      const slotId = `offline-${input.studentId}-${input.workoutExerciseId}-${input.performedDate}`;
+      const queue = cacheGet<PendingCheckin[]>(
+        actor.id,
+        CHECKIN_QUEUE_KEY,
+        CHECKIN_QUEUE_MAX_AGE_MS
+      );
+      if (queue?.some((q) => q.checkin.id === slotId)) {
+        cacheSet(
+          actor.id,
+          CHECKIN_QUEUE_KEY,
+          queue.filter((q) => q.checkin.id !== slotId)
+        );
+      }
+      const saved = await this.saveCheckinOnline(actor, input);
+      // M13: com rede de volta, envia o resto da fila sem esperar revalidação de sessão
+      void this.flushPendingCheckins(actor);
+      return saved;
     } catch (err) {
       if (isNetworkError(err)) return this.queueOfflineCheckin(actor, input);
       throw err;
@@ -3087,7 +3126,9 @@ export const dataService = {
     });
     if (error) {
       if (/could not find the function|does not exist/i.test(error.message)) {
-        throw new Error('Ação indisponível: aplique a migração 011_courtesy_grants.sql no Supabase.');
+        throw new Error(
+          'Ação indisponível: aplique a migração 011_courtesy_grants.sql no Supabase.'
+        );
       }
       throw new Error(error.message.replace(/^USUARIO_EXISTENTE:\s*/, ''));
     }
@@ -3134,8 +3175,16 @@ export const dataService = {
   },
 
   /** Contas do Supabase Auth sem perfil no app (cadastro travado/incompleto), só admin. */
-  async adminListAuthOrphans(actor: UserProfile): Promise<
-    Array<{ userId: string; email: string; createdAt: string; confirmed: boolean; signupRole: string }>
+  async adminListAuthOrphans(
+    actor: UserProfile
+  ): Promise<
+    Array<{
+      userId: string;
+      email: string;
+      createdAt: string;
+      confirmed: boolean;
+      signupRole: string;
+    }>
   > {
     if (actor.role !== 'admin') {
       throw new Error('Acesso restrito ao administrador da plataforma.');
@@ -3400,7 +3449,9 @@ export const dataService = {
             hasAccess: Boolean(row.has_access),
             status: (row.status as TrainerSubscriptionStatus) || 'sem_assinatura',
             planCode: row.plan_code || BILLING_CONFIG.planCode,
-            monthlyAmountCents: Number(row.monthly_amount_cents ?? BILLING_CONFIG.monthlyPriceCents),
+            monthlyAmountCents: Number(
+              row.monthly_amount_cents ?? BILLING_CONFIG.monthlyPriceCents
+            ),
             trialEndsAt: row.trial_ends_at ?? undefined,
             currentPeriodEnd: row.current_period_end ?? undefined,
             nextBillingDate: row.next_billing_date ?? undefined,
@@ -3426,7 +3477,9 @@ export const dataService = {
 
       if (sub && (sub.status === 'ativo' || sub.status === 'cortesia')) {
         // 'ativo' só vale com período pago vigente; prazo nulo é exclusivo da cortesia
-        const periodEnd = sub.current_period_end ? new Date(sub.current_period_end).getTime() : null;
+        const periodEnd = sub.current_period_end
+          ? new Date(sub.current_period_end).getTime()
+          : null;
         const valid = sub.status === 'cortesia' || (periodEnd !== null && periodEnd > Date.now());
         return {
           isExempt: sub.status === 'cortesia',
@@ -3472,11 +3525,31 @@ export const dataService = {
       void this.logActivity('pagamento', 'Checkout Mercado Pago aberto', {});
       return { checkoutUrl: String(data.url) };
     }
+    // M23: mostra o motivo real
+    let code = data?.error as string | undefined;
+    const ctx = (error as { context?: Response } | null)?.context;
+    if (!code && ctx && typeof ctx.json === 'function') {
+      code = await ctx
+        .json()
+        .then((b: { error?: string }) => b?.error)
+        .catch(() => undefined);
+    }
+    const messages: Record<string, string> = {
+      nao_autenticado: 'Sua sessão expirou. Entre novamente para continuar o pagamento.',
+      somente_personal: 'A assinatura é só para contas de personal trainer.',
+      mercadopago_erro: 'O Mercado Pago não respondeu agora. Tente novamente em alguns minutos.',
+      mercadopago_nao_configurado:
+        'O pagamento pelo Mercado Pago está sendo ativado. Tente novamente mais tarde ou fale com o suporte FOC Forma.',
+      email_ausente: 'Sua conta está sem e-mail. Fale com o suporte FOC Forma.',
+    };
+    if (!code && !isBrowserOnline()) {
+      return { checkoutUrl: null, message: 'Sem conexão com a internet. Conecte-se para pagar.' };
+    }
     return {
       checkoutUrl: null,
-      pendingSetup: true,
+      pendingSetup: code === 'mercadopago_nao_configurado',
       message:
-        'O pagamento pelo Mercado Pago está sendo ativado. Tente novamente em alguns minutos ou fale com o suporte FOC Forma.',
+        (code && messages[code]) || 'Não foi possível abrir o pagamento agora. Tente novamente.',
     };
   },
 
@@ -3589,10 +3662,15 @@ export const dataService = {
    * Dispara um evento de notificação no servidor (fire-and-forget).
    * O destinatário é derivado no servidor; falhas nunca interrompem o fluxo do usuário.
    */
-  async notifyEvent(kind: 'treino_finalizado', payload: Record<string, unknown> = {}): Promise<void> {
+  async notifyEvent(
+    kind: 'treino_finalizado',
+    payload: Record<string, unknown> = {}
+  ): Promise<void> {
     try {
       const supabase = requireSupabaseClient();
-      await supabase.functions.invoke('send-push-notification', { body: { event: kind, ...payload } });
+      await supabase.functions.invoke('send-push-notification', {
+        body: { event: kind, ...payload },
+      });
     } catch {
       // silencioso: push é um extra
     }

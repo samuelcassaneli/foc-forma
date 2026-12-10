@@ -683,6 +683,143 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     await vi.waitFor(() => expect(listStudents.mock.calls.length).toBeGreaterThan(calls));
   });
 
+  it('M14: personal sem internet e sem status em cache não é bloqueado pelo paywall', async () => {
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'tr-off',
+      role: 'personal',
+      fullName: 'Personal Offline',
+      email: 'off@personal.com',
+      trainerOnboardingCompleted: true,
+      cpfRegistered: true,
+    });
+    const offline = new Error('Sem conexão com a internet.');
+    offline.name = 'OfflineError';
+    vi.spyOn(dataService, 'getMySubscriptionStatus').mockRejectedValue(offline);
+    for (const fn of [
+      'listStudents',
+      'listExercises',
+      'listWorkoutPlans',
+      'listCheckins',
+      'listAssessments',
+      'listPayments',
+      'listTrainingRequests',
+    ] as const) {
+      vi.spyOn(dataService, fn).mockResolvedValue([]);
+    }
+    renderAt('/app/personal');
+    expect(
+      await screen.findByRole('heading', { name: /^Painel do Personal$/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Ative sua assinatura/i)).not.toBeInTheDocument();
+  });
+
+  it('M20: desmarcar o exercício concluído grava concluído=falso e zera as séries', async () => {
+    const aluno = {
+      id: 'al-1',
+      role: 'aluno' as const,
+      fullName: 'Aluno',
+      email: 'a@x.com',
+      studentRecordId: 'st-1',
+    };
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue(aluno);
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([
+      {
+        id: 'st-1',
+        trainerId: 'tr-1',
+        userId: 'al-1',
+        fullName: 'Aluno',
+        email: 'a@x.com',
+        phone: '',
+        birthDate: '2000-01-01',
+        sex: 'M',
+        status: 'ativo',
+        planName: 'x',
+        frequencyPerWeek: 3,
+        goal: 'x',
+        nextAssessmentDue: '2027-01-01',
+        inviteStatus: 'ativo',
+        lgpdHealthConsent: true,
+        lgpdPhotoConsent: false,
+        onboardingCompleted: true,
+        createdAt: '2026-12-01',
+      },
+    ]);
+    vi.spyOn(dataService, 'listExercises').mockResolvedValue([
+      {
+        id: 'ex-1',
+        namePt: 'Supino Reto',
+        muscleGroup: 'Peito',
+        secondaryMuscles: [],
+        equipment: 'Barra',
+        mediaType: 'svg_fallback',
+        stepsPt: [],
+        commonMistakesPt: [],
+        animationPattern: 'press',
+        isCustomUpload: false,
+      },
+    ]);
+    vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([
+      {
+        id: 'pl-1',
+        trainerId: 'tr-1',
+        studentId: 'st-1',
+        title: 'Ficha',
+        objective: '',
+        active: true,
+        startsAt: '2026-12-01',
+        days: [
+          {
+            id: 'd-1',
+            code: 'A',
+            name: 'Peito',
+            weekdayHint: '',
+            sortOrder: 0,
+            exercises: [
+              {
+                id: 'we-1',
+                exerciseId: 'ex-1',
+                sortOrder: 0,
+                sets: 3,
+                reps: '12',
+                loadKg: 20,
+                restSeconds: 60,
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+    const { todayIsoLocal } = await import('./lib/dates');
+    vi.spyOn(dataService, 'listCheckins').mockResolvedValue([
+      {
+        id: 'c-1',
+        studentId: 'st-1',
+        workoutDayId: 'd-1',
+        workoutExerciseId: 'we-1',
+        exerciseId: 'ex-1',
+        performedDate: todayIsoLocal(),
+        completed: true,
+        actualLoadKg: 20,
+        actualReps: '3x12',
+        setsCompleted: 3,
+        createdAt: 'x',
+      },
+    ]);
+    const upsert = vi
+      .spyOn(dataService, 'upsertCheckin')
+      .mockImplementation(async (_a, i) => ({ ...i, id: 'c-1', createdAt: 'x' }));
+    renderAt('/app/aluno');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Desmarcar conclusão de Supino Reto' })
+    );
+    await vi.waitFor(() =>
+      expect(upsert).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ completed: false, setsCompleted: 0 })
+      )
+    );
+  });
+
   it('esqueci minha senha: envia o link de redefinição a partir da tela de entrar', async () => {
     const reset = vi.spyOn(dataService, 'sendPasswordReset').mockResolvedValue();
     renderAt('/app/entrar');

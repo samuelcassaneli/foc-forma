@@ -176,4 +176,51 @@ describe('Offline-first — cache local e fila de check-ins', () => {
       dataService.upsertCheckin(aluno, { ...input, actualLoadKg: 10, rpe: 11 })
     ).rejects.toThrow(/RPE/);
   });
+
+  it('M12: sem espaço no aparelho, o check-in offline avisa em vez de fingir que salvou', async () => {
+    setOnline(false);
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('cota', 'QuotaExceededError');
+    });
+    await expect(
+      dataService.upsertCheckin(aluno, {
+        studentId: 'st-off',
+        workoutDayId: 'day-1',
+        workoutExerciseId: 'we-q',
+        exerciseId: 'ex-1',
+        performedDate: '2026-12-09',
+        completed: true,
+        actualLoadKg: 10,
+        actualReps: '10',
+      })
+    ).rejects.toThrow(/Sem espaço no aparelho/);
+  });
+
+  it('M13: check-in online substitui o pendente do mesmo dia e envia o resto da fila', async () => {
+    const base = {
+      studentId: 'st-off',
+      workoutDayId: 'day-1',
+      exerciseId: 'ex-1',
+      performedDate: '2026-12-09',
+      completed: true,
+      actualLoadKg: 10,
+      actualReps: '10',
+    };
+    setOnline(false);
+    await dataService.upsertCheckin(aluno, { ...base, workoutExerciseId: 'we-a' });
+    await dataService.upsertCheckin(aluno, { ...base, workoutExerciseId: 'we-b' });
+    setOnline(true);
+    const saved: string[] = [];
+    vi.spyOn(dataService, 'saveCheckinOnline').mockImplementation(async (_a, i) => {
+      saved.push(`${i.workoutExerciseId}:${i.actualLoadKg}`);
+      return { ...i, id: 'srv', createdAt: 'x' };
+    });
+    await dataService.upsertCheckin(aluno, {
+      ...base,
+      workoutExerciseId: 'we-a',
+      actualLoadKg: 30,
+    });
+    await vi.waitFor(() => expect(dataService.getPendingCheckins(aluno)).toHaveLength(0));
+    expect(saved).toEqual(['we-a:30', 'we-b:10']);
+  });
 });

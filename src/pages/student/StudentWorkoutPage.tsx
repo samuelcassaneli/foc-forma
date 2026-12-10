@@ -172,6 +172,19 @@ export function StudentWorkoutPage() {
       ),
     [checkins, todayIso]
   );
+  // Inclui check-ins parciais (séries marcadas sem concluir o exercício)
+  const todayAnyCheckinByWex = useMemo(
+    () =>
+      new Map(
+        checkins.filter((c) => c.performedDate === todayIso).map((c) => [c.workoutExerciseId, c])
+      ),
+    [checkins, todayIso]
+  );
+  const savedSetsFor = (wexId: string, totalSets: number): number[] => {
+    if (todayCheckinByWex.has(wexId)) return Array.from({ length: totalSets }, (_, i) => i + 1);
+    const partial = todayAnyCheckinByWex.get(wexId)?.setsCompleted ?? 0;
+    return Array.from({ length: Math.min(partial, totalSets) }, (_, i) => i + 1);
+  };
 
   const dayStats = useMemo(() => {
     if (!activeDay) {
@@ -348,7 +361,7 @@ export function StudentWorkoutPage() {
     setNumber: number
   ) => {
     startSessionIfNeeded();
-    const current = completedSetsMap[item.id] ?? [];
+    const current = completedSetsMap[item.id] ?? savedSetsFor(item.id, item.sets);
     const next = current.includes(setNumber)
       ? current.filter((n) => n !== setNumber)
       : [...current, setNumber].sort((a, b) => a - b);
@@ -359,20 +372,20 @@ export function StudentWorkoutPage() {
       startRest(item.restSeconds);
     }
 
-    // Quando completa todas as séries prescritas, marca check-in automaticamente
-    if (next.length >= item.sets) {
-      await persistExerciseCheckin(item, true, next.length);
+    // Toda série marcada ou desmarcada é gravada: completa todas = exercício concluído; desmarcar
+    // uma série de um exercício concluído volta para parcial (não fica "concluído" no servidor)
+    if (next.length > 0 || todayAnyCheckinByWex.has(item.id)) {
+      await persistExerciseCheckin(item, next.length >= item.sets, next.length);
     }
   };
 
   const handleToggleCheckin = async (item: NonNullable<typeof activeDay>['exercises'][number]) => {
     const existing = todayCheckinByWex.get(item.id);
     const nextCompleted = !existing;
-    if (nextCompleted) {
-      const allSets = Array.from({ length: item.sets }, (_, i) => i + 1);
-      setCompletedSetsMap((prev) => ({ ...prev, [item.id]: allSets }));
-    }
-    await persistExerciseCheckin(item, nextCompleted, item.sets);
+    const nextSets = nextCompleted ? Array.from({ length: item.sets }, (_, i) => i + 1) : [];
+    setCompletedSetsMap((prev) => ({ ...prev, [item.id]: nextSets }));
+    // Desmarcar zera as séries do dia no servidor
+    await persistExerciseCheckin(item, nextCompleted, nextSets.length);
   };
 
   const durationMinutes =
@@ -644,9 +657,7 @@ export function StudentWorkoutPage() {
                 item.loadKg;
               const currentRpe = rpeDrafts[item.id] ?? existing?.rpe ?? 8;
               const currentNote = noteDrafts[item.id] ?? existing?.studentNote ?? '';
-              const checkedSets =
-                completedSetsMap[item.id] ??
-                (done ? Array.from({ length: item.sets }, (_, i) => i + 1) : []);
+              const checkedSets = completedSetsMap[item.id] ?? savedSetsFor(item.id, item.sets);
 
               const progress = computeExerciseProgress(
                 checkins,

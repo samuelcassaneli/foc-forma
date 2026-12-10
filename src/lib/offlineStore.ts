@@ -52,11 +52,15 @@ export function cacheGet<T>(userId: string, key: string, maxAgeMs: number = MAX_
   }
 }
 
-export function cacheSet<T>(userId: string, key: string, value: T): void {
+/** Grava no cache. Devolve false se não deu (cota cheia / armazenamento bloqueado). */
+export function cacheSet<T>(userId: string, key: string, value: T): boolean {
+  const store = storage();
+  if (!store) return false;
   try {
-    storage()?.setItem(`${PREFIX}${userId}:${key}`, JSON.stringify({ v: value, at: Date.now() }));
+    store.setItem(`${PREFIX}${userId}:${key}`, JSON.stringify({ v: value, at: Date.now() }));
+    return true;
   } catch {
-    // Cota cheia: segue online sem cache
+    return false;
   }
 }
 

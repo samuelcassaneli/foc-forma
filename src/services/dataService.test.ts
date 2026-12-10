@@ -140,8 +140,10 @@ describe('Cadastro do personal — CPF e CREF (migração 009)', () => {
     );
     expect(map('CPF_CONSENTIMENTO: autorize')).toBe('Autorize o uso do CPF para continuar.');
     expect(map('CREF_INVALIDO: formato')).toBe('CREF inválido, use o formato 012345-G/UF.');
-    // O Supabase Auth esconde o motivo da trigger: com CPF/CREF já validados no front, é CPF duplicado
-    expect(map('Database error saving new user')).toMatch(/^Este CPF já tem uma conta/);
+    // M15: o Auth esconde o motivo da trigger — mensagem neutra, sem afirmar CPF duplicado
+    expect(map('Database error saving new user')).toMatch(
+      /^Não foi possível criar a conta com estes dados/
+    );
     expect(map('database error querying schema')).toBe('Não foi possível criar sua conta.');
     for (const raw of ['Database error saving new user', 'database error x']) {
       expect(map(raw)).not.toMatch(/database error/i);
