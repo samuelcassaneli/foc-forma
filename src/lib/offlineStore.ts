@@ -1,0 +1,91 @@
+/**
+ * Cache offline do FOC Forma (localStorage, por usuário): o essencial para o aluno treinar sem
+ * rede (perfil, ficha, exercícios, check-ins, assinatura) + fila de check-ins feitos offline.
+ * Limpo no logout para não deixar dados de saúde em aparelho compartilhado.
+ */
+const PREFIX = 'foc_offline:';
+
+function storage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isBrowserOnline(): boolean {
+  return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+}
+
+/** Falha de rede (sem conexão / DNS / timeout), não erro de permissão ou de dados. */
+export function isNetworkError(err: unknown): boolean {
+  if (!isBrowserOnline()) return true;
+  if (!err) return false;
+  const e = err as { name?: string; message?: string; status?: number };
+  if (e.name === 'AuthRetryableFetchError') return true;
+  return /failed to fetch|networkerror|network request failed|load failed|fetch failed|err_internet_disconnected|err_network/i.test(
+    e.message ?? String(err)
+  );
+}
+
+export class OfflineError extends Error {
+  constructor() {
+    super('Sem conexão com a internet.');
+    this.name = 'OfflineError';
+  }
+}
+
+export function cacheGet<T>(userId: string, key: string): T | null {
+  const raw = storage()?.getItem(`${PREFIX}${userId}:${key}`);
+  if (!raw) return null;
+  try {
+    return (JSON.parse(raw) as { v: T }).v;
+  } catch {
+    return null;
+  }
+}
+
+export function cacheSet<T>(userId: string, key: string, value: T): void {
+  try {
+    storage()?.setItem(`${PREFIX}${userId}:${key}`, JSON.stringify({ v: value, at: Date.now() }));
+  } catch {
+    // Cota cheia: segue online sem cache
+  }
+}
+
+/** Remove todo o cache offline (logout). */
+export function clearOfflineCache(): void {
+  const s = storage();
+  if (!s) return;
+  const keys: string[] = [];
+  for (let i = 0; i < s.length; i++) {
+    const k = s.key(i);
+    if (k?.startsWith(PREFIX)) keys.push(k);
+  }
+  keys.forEach((k) => s.removeItem(k));
+}
+
+/**
+ * Usuário da sessão salva pelo Supabase Auth no localStorage (sb-<ref>-auth-token), lido sem
+ * rede. Usado quando o access token venceu offline e o client não consegue renovar.
+ */
+export function readStoredAuthUser(): {
+  id: string;
+  email?: string;
+  user_metadata?: Record<string, unknown>;
+} | null {
+  const s = storage();
+  if (!s) return null;
+  for (let i = 0; i < s.length; i++) {
+    const k = s.key(i);
+    if (!k || !/^sb-.+-auth-token$/.test(k)) continue;
+    try {
+      const parsed = JSON.parse(s.getItem(k) || 'null');
+      const user = parsed?.user ?? parsed?.currentSession?.user;
+      if (user?.id) return user;
+    } catch {
+      // ignora
+    }
+  }
+  return null;
+}

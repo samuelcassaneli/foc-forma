@@ -12,6 +12,15 @@ import { BILLING_CONFIG } from '../lib/billingConfig';
 import { cleanCpf, isValidCpf } from '../domain/cpf';
 import { CREF_FORMAT_ERROR, normalizeCref } from '../domain/cref';
 import { isTurnstileEnabled } from '../lib/turnstile';
+import {
+  cacheGet,
+  cacheSet,
+  clearOfflineCache,
+  isBrowserOnline,
+  isNetworkError,
+  OfflineError,
+  readStoredAuthUser,
+} from '../lib/offlineStore';
 import type {
   ActivityEventType,
   ActivityLog,
@@ -166,23 +175,80 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   convite: true,
 };
 
+interface PendingCheckin {
+  input: Omit<WorkoutCheckin, 'id' | 'createdAt'>;
+  checkin: WorkoutCheckin;
+}
+let flushingCheckins = false;
+
 export const dataService = {
   isSupabaseReady(): boolean {
     return isSupabaseConfigured;
   },
 
+  /**
+   * Usuário logado, offline-first: a sessão vem do armazenamento local (getSession, sem rede).
+   * Com rede, valida no servidor (getUser) e atualiza o perfil em cache. Sem rede ou com falha
+   * de rede, mantém o usuário logado com o perfil em cache — nunca desloga porque a rede caiu.
+   * Só devolve null quando não há sessão salva ou o servidor recusa a sessão.
+   */
   async getSessionUser(): Promise<UserProfile | null> {
     if (!isSupabaseConfigured) return null;
     const supabase = requireSupabaseClient();
 
-    const { data } = await supabase.auth.getUser();
+    let storedUser = readStoredAuthUser();
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user) storedUser = data.session.user;
+    } catch {
+      // renovação do token falhou sem rede: segue com a sessão salva
+    }
+    if (!storedUser) return null;
+
+    const cached = cacheGet<UserProfile>(storedUser.id, 'profile');
+    const offlineFallback = (): UserProfile | null => {
+      if (cached) return cached;
+      const meta = (storedUser?.user_metadata ?? {}) as Record<string, unknown>;
+      if (meta.role !== 'aluno' && meta.role !== 'personal') return null;
+      return {
+        id: storedUser!.id,
+        role: meta.role,
+        fullName: String(meta.full_name || storedUser!.email || 'Usuário FOC Forma'),
+        email: (storedUser!.email ?? '').toLowerCase(),
+      };
+    };
+
+    if (!isBrowserOnline()) return offlineFallback();
+    try {
+      const fresh = await this.getSessionUserOnline();
+      // Vínculo do aluno não carregou (falha parcial de rede): mantém o do cache
+      if (fresh && fresh.role === 'aluno' && !fresh.studentRecordId && cached?.studentRecordId) {
+        fresh.studentRecordId = cached.studentRecordId;
+      }
+      if (fresh) {
+        cacheSet(fresh.id, 'profile', fresh);
+        void this.flushPendingCheckins(fresh);
+      }
+      return fresh;
+    } catch (err) {
+      if (isNetworkError(err)) return offlineFallback();
+      throw err;
+    }
+  },
+
+  async getSessionUserOnline(): Promise<UserProfile | null> {
+    const supabase = requireSupabaseClient();
+
+    const { data, error: userError } = await supabase.auth.getUser();
+    if (userError && isNetworkError(userError)) throw new OfflineError();
     if (!data.user) return null;
 
-    let { data: profile } = await supabase
+    let { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', data.user.id)
       .maybeSingle();
+    if (profileError && isNetworkError(profileError)) throw new OfflineError();
 
     // Auto-cria o perfil no primeiro login após confirmação de e-mail (respeita RLS profiles_insert_own)
     if (!profile) {
@@ -758,21 +824,102 @@ export const dataService = {
   async signOut(): Promise<void> {
     if (!isSupabaseConfigured) return;
     const supabase = requireSupabaseClient();
+    // Dados de saúde não ficam no aparelho depois do logout
+    clearOfflineCache();
     await supabase.auth.signOut();
+  },
+
+  // --------------------------------------------------------------------------
+  // OFFLINE-FIRST: leitura com cache local + fila de check-ins sem rede
+  // --------------------------------------------------------------------------
+  /** Lê do servidor e guarda em cache; sem rede (ou falha de rede) devolve o último cache. */
+  async offlineRead<T>(userId: string, key: string, fetcher: () => Promise<T>): Promise<T> {
+    if (!isBrowserOnline()) {
+      const cached = cacheGet<T>(userId, key);
+      if (cached !== null) return cached;
+      throw new OfflineError();
+    }
+    try {
+      const value = await fetcher();
+      cacheSet(userId, key, value);
+      return value;
+    } catch (err) {
+      if (isNetworkError(err)) {
+        const cached = cacheGet<T>(userId, key);
+        if (cached !== null) return cached;
+      }
+      throw err;
+    }
+  },
+
+  getPendingCheckins(actor: UserProfile): WorkoutCheckin[] {
+    return (cacheGet<PendingCheckin[]>(actor.id, 'checkin-queue') ?? []).map((q) => q.checkin);
+  },
+
+  /** Guarda o check-in feito sem rede (1 por aluno/exercício/dia; o mais recente vale). */
+  queueOfflineCheckin(
+    actor: UserProfile,
+    input: Omit<WorkoutCheckin, 'id' | 'createdAt'>
+  ): WorkoutCheckin {
+    const checkin: WorkoutCheckin = {
+      ...input,
+      id: `offline-${input.studentId}-${input.workoutExerciseId}-${input.performedDate}`,
+      createdAt: new Date().toISOString(),
+    };
+    const queue = (cacheGet<PendingCheckin[]>(actor.id, 'checkin-queue') ?? []).filter(
+      (q) => q.checkin.id !== checkin.id
+    );
+    queue.push({ input, checkin });
+    cacheSet(actor.id, 'checkin-queue', queue);
+    return checkin;
+  },
+
+  /** Envia a fila de check-ins offline quando a rede volta. Devolve quantos foram enviados. */
+  async flushPendingCheckins(actor: UserProfile): Promise<number> {
+    if (flushingCheckins || !isBrowserOnline()) return 0;
+    const queue = cacheGet<PendingCheckin[]>(actor.id, 'checkin-queue') ?? [];
+    if (queue.length === 0) return 0;
+    flushingCheckins = true;
+    let sent = 0;
+    try {
+      for (const item of queue) {
+        try {
+          await this.saveCheckinOnline(actor, item.input);
+          sent += 1;
+          const rest = (cacheGet<PendingCheckin[]>(actor.id, 'checkin-queue') ?? []).filter(
+            (q) => q.checkin.id !== item.checkin.id
+          );
+          cacheSet(actor.id, 'checkin-queue', rest);
+        } catch (err) {
+          if (isNetworkError(err)) break;
+          // Erro de dados/permissão: descarta para não travar a fila
+          const rest = (cacheGet<PendingCheckin[]>(actor.id, 'checkin-queue') ?? []).filter(
+            (q) => q.checkin.id !== item.checkin.id
+          );
+          cacheSet(actor.id, 'checkin-queue', rest);
+        }
+      }
+    } finally {
+      flushingCheckins = false;
+    }
+    if (sent > 0) void this.logActivity('login', 'Check-ins offline sincronizados', { sent });
+    return sent;
   },
 
   // --------------------------------------------------------------------------
   // ALUNOS (RLS no Postgres: personal vê seus alunos; aluno vê só seu registro)
   // --------------------------------------------------------------------------
   async listStudents(actor: UserProfile): Promise<Student[]> {
-    const supabase = requireSupabaseClient();
-    const query = supabase.from('students').select('*').order('full_name');
-    const { data, error } =
-      actor.role === 'personal'
-        ? await query.eq('trainer_id', actor.id)
-        : await query.eq('user_id', actor.id);
-    if (error) throw new Error(error.message);
-    return (data ?? []).map((row) => mapStudentRow(row));
+    return this.offlineRead(actor.id, 'students', async () => {
+      const supabase = requireSupabaseClient();
+      const query = supabase.from('students').select('*').order('full_name');
+      const { data, error } =
+        actor.role === 'personal'
+          ? await query.eq('trainer_id', actor.id)
+          : await query.eq('user_id', actor.id);
+      if (error) throw new Error(error.message);
+      return (data ?? []).map((row) => mapStudentRow(row));
+    });
   },
 
   async getStudentById(actor: UserProfile, studentId: string): Promise<Student | null> {
@@ -1035,68 +1182,70 @@ export const dataService = {
   // EXERCÍCIOS (Catálogo pt-BR + Upload de GIF/vídeo próprio do Personal)
   // --------------------------------------------------------------------------
   async listExercises(actor: UserProfile): Promise<Exercise[]> {
-    const supabase = requireSupabaseClient();
-    let { data, error } = await supabase.from('exercises').select('*').order('name_pt');
-    if (error) throw new Error(error.message);
+    return this.offlineRead(actor.id, 'exercises', async () => {
+      const supabase = requireSupabaseClient();
+      let { data, error } = await supabase.from('exercises').select('*').order('name_pt');
+      if (error) throw new Error(error.message);
 
-    // Semeia catálogo base pt-BR no primeiro acesso do personal trainer com UUIDs reais
-    if ((!data || data.length === 0) && actor.role === 'personal') {
-      const seedRows = BASE_EXERCISES_CATALOG.map((ex) => ({
-        trainer_id: actor.id,
-        exercisedb_id: ex.exercisedbId ?? null,
-        name_pt: ex.namePt,
-        name_en: ex.nameEn ?? null,
-        muscle_group: ex.muscleGroup,
-        secondary_muscles: ex.secondaryMuscles,
-        equipment: ex.equipment,
-        media_url: ex.mediaUrl ?? null,
-        media_type: ex.mediaType,
-        is_custom_upload: false,
-        attribution: ex.attribution ?? null,
-        steps_pt: ex.stepsPt,
-        common_mistakes_pt: ex.commonMistakesPt,
-      }));
-      const seeded = await supabase.from('exercises').insert(seedRows).select('*').order('name_pt');
-      if (!seeded.error && seeded.data) {
-        data = seeded.data;
+      // Semeia catálogo base pt-BR no primeiro acesso do personal trainer com UUIDs reais
+      if ((!data || data.length === 0) && actor.role === 'personal') {
+        const seedRows = BASE_EXERCISES_CATALOG.map((ex) => ({
+          trainer_id: actor.id,
+          exercisedb_id: ex.exercisedbId ?? null,
+          name_pt: ex.namePt,
+          name_en: ex.nameEn ?? null,
+          muscle_group: ex.muscleGroup,
+          secondary_muscles: ex.secondaryMuscles,
+          equipment: ex.equipment,
+          media_url: ex.mediaUrl ?? null,
+          media_type: ex.mediaType,
+          is_custom_upload: false,
+          attribution: ex.attribution ?? null,
+          steps_pt: ex.stepsPt,
+          common_mistakes_pt: ex.commonMistakesPt,
+        }));
+        const seeded = await supabase.from('exercises').insert(seedRows).select('*').order('name_pt');
+        if (!seeded.error && seeded.data) {
+          data = seeded.data;
+        }
       }
-    }
 
-    if (!data || data.length === 0) {
-      return [];
-    }
+      if (!data || data.length === 0) {
+        return [];
+      }
 
-    const patternByExDb = new Map(
-      BASE_EXERCISES_CATALOG.filter((e) => e.exercisedbId).map((e) => [
-        e.exercisedbId!,
-        e.animationPattern,
-      ])
-    );
+      const patternByExDb = new Map(
+        BASE_EXERCISES_CATALOG.filter((e) => e.exercisedbId).map((e) => [
+          e.exercisedbId!,
+          e.animationPattern,
+        ])
+      );
 
-    const patternByName = new Map(
-      BASE_EXERCISES_CATALOG.map((e) => [e.namePt.toLowerCase(), e.animationPattern])
-    );
+      const patternByName = new Map(
+        BASE_EXERCISES_CATALOG.map((e) => [e.namePt.toLowerCase(), e.animationPattern])
+      );
 
-    return data.map((row) => ({
-      id: row.id,
-      trainerId: row.trainer_id,
-      exercisedbId: row.exercisedb_id ?? undefined,
-      namePt: row.name_pt,
-      nameEn: row.name_en ?? undefined,
-      muscleGroup: row.muscle_group,
-      secondaryMuscles: row.secondary_muscles ?? [],
-      equipment: row.equipment,
-      mediaUrl: row.media_url ?? undefined,
-      mediaType: row.media_type,
-      isCustomUpload: row.is_custom_upload,
-      attribution: row.attribution ?? undefined,
-      stepsPt: row.steps_pt ?? [],
-      commonMistakesPt: row.common_mistakes_pt ?? [],
-      animationPattern:
-        (row.exercisedb_id && patternByExDb.get(row.exercisedb_id)) ||
-        patternByName.get(String(row.name_pt ?? '').toLowerCase()) ||
-        'press',
-    }));
+      return data.map((row) => ({
+        id: row.id,
+        trainerId: row.trainer_id,
+        exercisedbId: row.exercisedb_id ?? undefined,
+        namePt: row.name_pt,
+        nameEn: row.name_en ?? undefined,
+        muscleGroup: row.muscle_group,
+        secondaryMuscles: row.secondary_muscles ?? [],
+        equipment: row.equipment,
+        mediaUrl: row.media_url ?? undefined,
+        mediaType: row.media_type,
+        isCustomUpload: row.is_custom_upload,
+        attribution: row.attribution ?? undefined,
+        stepsPt: row.steps_pt ?? [],
+        commonMistakesPt: row.common_mistakes_pt ?? [],
+        animationPattern:
+          (row.exercisedb_id && patternByExDb.get(row.exercisedb_id)) ||
+          patternByName.get(String(row.name_pt ?? '').toLowerCase()) ||
+          'press',
+      }));
+    });
   },
 
   async syncBaseExercisesCatalog(actor: UserProfile): Promise<number> {
@@ -1203,59 +1352,61 @@ export const dataService = {
   // --------------------------------------------------------------------------
   // FICHAS DE TREINO
   // --------------------------------------------------------------------------
-  async listWorkoutPlans(_actor: UserProfile, studentId?: string): Promise<WorkoutPlan[]> {
-    const supabase = requireSupabaseClient();
-    let query = supabase
-      .from('workout_plans')
-      .select(
-        `
-        *,
-        workout_days (
+  async listWorkoutPlans(actor: UserProfile, studentId?: string): Promise<WorkoutPlan[]> {
+    return this.offlineRead(actor.id, `plans:${studentId ?? 'all'}`, async () => {
+      const supabase = requireSupabaseClient();
+      let query = supabase
+        .from('workout_plans')
+        .select(
+          `
           *,
-          workout_exercises (*)
+          workout_days (
+            *,
+            workout_exercises (*)
+          )
+        `
         )
-      `
-      )
-      .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false });
 
-    if (studentId) {
-      query = query.eq('student_id', studentId);
-    }
+      if (studentId) {
+        query = query.eq('student_id', studentId);
+      }
 
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
 
-    return (data ?? []).map((row) => ({
-      id: row.id,
-      trainerId: row.trainer_id,
-      studentId: row.student_id,
-      title: row.title,
-      objective: row.objective ?? '',
-      active: row.active,
-      startsAt: row.starts_at,
-      endsAt: row.ends_at ?? undefined,
-      days: ((row.workout_days ?? []) as Array<Record<string, unknown>>)
-        .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
-        .map((d) => ({
-          id: String(d.id),
-          code: String(d.code),
-          name: String(d.name),
-          weekdayHint: String(d.weekday_hint ?? ''),
-          sortOrder: Number(d.sort_order ?? 0),
-          exercises: ((d.workout_exercises ?? []) as Array<Record<string, unknown>>)
-            .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
-            .map((ex) => ({
-              id: String(ex.id),
-              exerciseId: String(ex.exercise_id),
-              sortOrder: Number(ex.sort_order ?? 0),
-              sets: Number(ex.sets),
-              reps: String(ex.reps),
-              loadKg: Number(ex.load_kg ?? 0),
-              restSeconds: Number(ex.rest_seconds ?? 60),
-              notes: ex.notes ? String(ex.notes) : undefined,
-            })),
-        })),
-    }));
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        trainerId: row.trainer_id,
+        studentId: row.student_id,
+        title: row.title,
+        objective: row.objective ?? '',
+        active: row.active,
+        startsAt: row.starts_at,
+        endsAt: row.ends_at ?? undefined,
+        days: ((row.workout_days ?? []) as Array<Record<string, unknown>>)
+          .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+          .map((d) => ({
+            id: String(d.id),
+            code: String(d.code),
+            name: String(d.name),
+            weekdayHint: String(d.weekday_hint ?? ''),
+            sortOrder: Number(d.sort_order ?? 0),
+            exercises: ((d.workout_exercises ?? []) as Array<Record<string, unknown>>)
+              .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
+              .map((ex) => ({
+                id: String(ex.id),
+                exerciseId: String(ex.exercise_id),
+                sortOrder: Number(ex.sort_order ?? 0),
+                sets: Number(ex.sets),
+                reps: String(ex.reps),
+                loadKg: Number(ex.load_kg ?? 0),
+                restSeconds: Number(ex.rest_seconds ?? 60),
+                notes: ex.notes ? String(ex.notes) : undefined,
+              })),
+          })),
+      }));
+    });
   },
 
   async saveWorkoutPlan(actor: UserProfile, plan: WorkoutPlan): Promise<WorkoutPlan> {
@@ -1358,33 +1509,49 @@ export const dataService = {
   // --------------------------------------------------------------------------
   // CHECK-INS DE TREINO
   // --------------------------------------------------------------------------
-  async listCheckins(_actor: UserProfile, studentId?: string): Promise<WorkoutCheckin[]> {
-    const supabase = requireSupabaseClient();
-    let query = supabase
-      .from('workout_checkins')
-      .select('*')
-      .order('performed_date', { ascending: false });
-    if (studentId) {
-      query = query.eq('student_id', studentId);
-    }
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    return (data ?? []).map((row) => ({
-      id: row.id,
-      studentId: row.student_id,
-      workoutDayId: row.workout_day_id,
-      workoutExerciseId: row.workout_exercise_id,
-      exerciseId: row.exercise_id,
-      performedDate: row.performed_date,
-      completed: row.completed,
-      actualLoadKg: Number(row.actual_load_kg ?? 0),
-      actualReps: row.actual_reps ?? '',
-      setsCompleted: row.sets_completed ?? undefined,
-      durationSeconds: row.duration_seconds ?? undefined,
-      rpe: row.rpe ?? undefined,
-      studentNote: row.student_note ?? undefined,
-      createdAt: row.created_at,
-    }));
+  /** Check-ins do servidor (ou do cache offline) + check-ins feitos offline ainda na fila. */
+  async listCheckins(actor: UserProfile, studentId?: string): Promise<WorkoutCheckin[]> {
+    const base = await this.listCheckinsOnline(actor, studentId);
+    const pending = this.getPendingCheckins(actor).filter(
+      (c) => !studentId || c.studentId === studentId
+    );
+    if (pending.length === 0) return base;
+    const sameSlot = (a: WorkoutCheckin, b: WorkoutCheckin) =>
+      a.studentId === b.studentId &&
+      a.workoutExerciseId === b.workoutExerciseId &&
+      a.performedDate === b.performedDate;
+    return [...pending, ...base.filter((c) => !pending.some((p) => sameSlot(p, c)))];
+  },
+
+  async listCheckinsOnline(actor: UserProfile, studentId?: string): Promise<WorkoutCheckin[]> {
+    return this.offlineRead(actor.id, `checkins:${studentId ?? 'all'}`, async () => {
+      const supabase = requireSupabaseClient();
+      let query = supabase
+        .from('workout_checkins')
+        .select('*')
+        .order('performed_date', { ascending: false });
+      if (studentId) {
+        query = query.eq('student_id', studentId);
+      }
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        studentId: row.student_id,
+        workoutDayId: row.workout_day_id,
+        workoutExerciseId: row.workout_exercise_id,
+        exerciseId: row.exercise_id,
+        performedDate: row.performed_date,
+        completed: row.completed,
+        actualLoadKg: Number(row.actual_load_kg ?? 0),
+        actualReps: row.actual_reps ?? '',
+        setsCompleted: row.sets_completed ?? undefined,
+        durationSeconds: row.duration_seconds ?? undefined,
+        rpe: row.rpe ?? undefined,
+        studentNote: row.student_note ?? undefined,
+        createdAt: row.created_at,
+      }));
+    });
   },
 
   subscribeCheckinsRealtime(onChange: () => void): () => void {
@@ -1403,6 +1570,19 @@ export const dataService = {
   },
 
   async upsertCheckin(
+    actor: UserProfile,
+    input: Omit<WorkoutCheckin, 'id' | 'createdAt'>
+  ): Promise<WorkoutCheckin> {
+    if (!isBrowserOnline()) return this.queueOfflineCheckin(actor, input);
+    try {
+      return await this.saveCheckinOnline(actor, input);
+    } catch (err) {
+      if (isNetworkError(err)) return this.queueOfflineCheckin(actor, input);
+      throw err;
+    }
+  },
+
+  async saveCheckinOnline(
     actor: UserProfile,
     input: Omit<WorkoutCheckin, 'id' | 'createdAt'>
   ): Promise<WorkoutCheckin> {
@@ -1450,6 +1630,7 @@ export const dataService = {
       error = retry.error;
     }
 
+    if (error && isNetworkError(error)) throw new OfflineError();
     if (error || !data) throw new Error(error?.message || 'Erro ao registrar check-in.');
     return {
       id: data.id,
@@ -1473,97 +1654,99 @@ export const dataService = {
   // AVALIAÇÕES FÍSICAS E FOTOS DE EVOLUÇÃO (COM GUARDA LGPD)
   // --------------------------------------------------------------------------
   async listAssessments(actor: UserProfile, studentId?: string): Promise<PhysicalAssessment[]> {
-    const supabase = requireSupabaseClient();
-    let query = supabase
-      .from('assessments')
-      .select('*, assessment_photos (*)')
-      .order('assessed_at', { ascending: false });
-    if (studentId) {
-      query = query.eq('student_id', studentId);
-    }
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-
-    const students = await this.listStudents(actor);
-    const studentMap = new Map(students.map((s) => [s.id, s]));
-
-    const results: PhysicalAssessment[] = [];
-    for (const row of data ?? []) {
-      const st = studentMap.get(row.student_id);
-      const circumferences = {
-        chestCm: row.circ_chest_cm ?? undefined,
-        waistCm: row.circ_waist_cm ?? undefined,
-        abdomenCm: row.circ_abdomen_cm ?? undefined,
-        hipCm: row.circ_hip_cm ?? undefined,
-        rightArmCm: row.circ_right_arm_cm ?? undefined,
-        leftArmCm: row.circ_left_arm_cm ?? undefined,
-        rightThighCm: row.circ_right_thigh_cm ?? undefined,
-        leftThighCm: row.circ_left_thigh_cm ?? undefined,
-        calfCm: row.circ_calf_cm ?? undefined,
-      };
-      const skinfolds = {
-        chestMm: row.sf_chest_mm ?? undefined,
-        midaxillaryMm: row.sf_midaxillary_mm ?? undefined,
-        tricepsMm: row.sf_triceps_mm ?? undefined,
-        subscapularMm: row.sf_subscapular_mm ?? undefined,
-        abdomenMm: row.sf_abdomen_mm ?? undefined,
-        suprailiacMm: row.sf_suprailiac_mm ?? undefined,
-        thighMm: row.sf_thigh_mm ?? undefined,
-      };
-      const composition = calculateBodyComposition({
-        weightKg: Number(row.weight_kg),
-        heightCm: Number(row.height_cm),
-        ageYears: st ? calculateAge(st.birthDate, row.assessed_at) : 30,
-        sex: st?.sex ?? 'M',
-        protocol: row.protocol,
-        skinfolds,
-        circumferences,
-      });
-
-      const photos: AssessmentPhoto[] = [];
-      for (const ph of (row.assessment_photos ?? []) as Array<Record<string, unknown>>) {
-        const storagePath = String(ph.storage_path);
-        const { data: signed } = await supabase.storage
-          .from('evolution-photos')
-          .createSignedUrl(storagePath, 3600);
-        if (signed?.signedUrl) {
-          photos.push({
-            id: String(ph.id),
-            assessmentId: String(ph.assessment_id),
-            studentId: String(ph.student_id),
-            angle: ph.angle as PhotoAngle,
-            url: signed.signedUrl,
-            consentVerified: Boolean(ph.consent_verified),
-            takenAt: String(ph.taken_at),
-          });
-        }
+    return this.offlineRead(actor.id, `assessments:${studentId ?? 'all'}`, async () => {
+      const supabase = requireSupabaseClient();
+      let query = supabase
+        .from('assessments')
+        .select('*, assessment_photos (*)')
+        .order('assessed_at', { ascending: false });
+      if (studentId) {
+        query = query.eq('student_id', studentId);
       }
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
 
-      results.push({
-        id: row.id,
-        trainerId: row.trainer_id,
-        studentId: row.student_id,
-        assessedAt: row.assessed_at,
-        protocol: row.protocol,
-        anamnesis: {
-          goals: row.anamnesis_goals ?? '',
-          injuries: row.anamnesis_injuries ?? '',
-          medications: row.anamnesis_medications ?? '',
-          activityLevel: row.anamnesis_activity_level ?? 'Intermediário',
-          sleepHours: Number(row.anamnesis_sleep_hours ?? 7),
-          parqCleared: Boolean(row.anamnesis_parq_cleared),
-        },
-        weightKg: Number(row.weight_kg),
-        heightCm: Number(row.height_cm),
-        circumferences,
-        skinfolds,
-        composition,
-        recommendations: row.recommendations ?? '',
-        photos,
-        createdAt: row.created_at,
-      });
-    }
-    return results;
+      const students = await this.listStudents(actor);
+      const studentMap = new Map(students.map((s) => [s.id, s]));
+
+      const results: PhysicalAssessment[] = [];
+      for (const row of data ?? []) {
+        const st = studentMap.get(row.student_id);
+        const circumferences = {
+          chestCm: row.circ_chest_cm ?? undefined,
+          waistCm: row.circ_waist_cm ?? undefined,
+          abdomenCm: row.circ_abdomen_cm ?? undefined,
+          hipCm: row.circ_hip_cm ?? undefined,
+          rightArmCm: row.circ_right_arm_cm ?? undefined,
+          leftArmCm: row.circ_left_arm_cm ?? undefined,
+          rightThighCm: row.circ_right_thigh_cm ?? undefined,
+          leftThighCm: row.circ_left_thigh_cm ?? undefined,
+          calfCm: row.circ_calf_cm ?? undefined,
+        };
+        const skinfolds = {
+          chestMm: row.sf_chest_mm ?? undefined,
+          midaxillaryMm: row.sf_midaxillary_mm ?? undefined,
+          tricepsMm: row.sf_triceps_mm ?? undefined,
+          subscapularMm: row.sf_subscapular_mm ?? undefined,
+          abdomenMm: row.sf_abdomen_mm ?? undefined,
+          suprailiacMm: row.sf_suprailiac_mm ?? undefined,
+          thighMm: row.sf_thigh_mm ?? undefined,
+        };
+        const composition = calculateBodyComposition({
+          weightKg: Number(row.weight_kg),
+          heightCm: Number(row.height_cm),
+          ageYears: st ? calculateAge(st.birthDate, row.assessed_at) : 30,
+          sex: st?.sex ?? 'M',
+          protocol: row.protocol,
+          skinfolds,
+          circumferences,
+        });
+
+        const photos: AssessmentPhoto[] = [];
+        for (const ph of (row.assessment_photos ?? []) as Array<Record<string, unknown>>) {
+          const storagePath = String(ph.storage_path);
+          const { data: signed } = await supabase.storage
+            .from('evolution-photos')
+            .createSignedUrl(storagePath, 3600);
+          if (signed?.signedUrl) {
+            photos.push({
+              id: String(ph.id),
+              assessmentId: String(ph.assessment_id),
+              studentId: String(ph.student_id),
+              angle: ph.angle as PhotoAngle,
+              url: signed.signedUrl,
+              consentVerified: Boolean(ph.consent_verified),
+              takenAt: String(ph.taken_at),
+            });
+          }
+        }
+
+        results.push({
+          id: row.id,
+          trainerId: row.trainer_id,
+          studentId: row.student_id,
+          assessedAt: row.assessed_at,
+          protocol: row.protocol,
+          anamnesis: {
+            goals: row.anamnesis_goals ?? '',
+            injuries: row.anamnesis_injuries ?? '',
+            medications: row.anamnesis_medications ?? '',
+            activityLevel: row.anamnesis_activity_level ?? 'Intermediário',
+            sleepHours: Number(row.anamnesis_sleep_hours ?? 7),
+            parqCleared: Boolean(row.anamnesis_parq_cleared),
+          },
+          weightKg: Number(row.weight_kg),
+          heightCm: Number(row.height_cm),
+          circumferences,
+          skinfolds,
+          composition,
+          recommendations: row.recommendations ?? '',
+          photos,
+          createdAt: row.created_at,
+        });
+      }
+      return results;
+    });
   },
 
   async createAssessment(
@@ -2921,85 +3104,89 @@ export const dataService = {
   // ASSINATURA DO PERSONAL + HARD PAYWALL + BYPASS DO DONO + MERCADO PAGO
   // --------------------------------------------------------------------------
   async getMySubscriptionStatus(actor: UserProfile): Promise<TrainerSubscriptionAccess> {
-    // Bypass do dono no frontend (espelhado no backend por public.is_owner_exempt())
-    if (isOwnerExempt(actor)) {
-      return {
-        isExempt: true,
-        hasAccess: true,
-        status: 'cortesia',
-        planCode: 'owner_exempt',
-        monthlyAmountCents: 0,
-        provider: 'manual',
-      };
-    }
-
-    if (actor.role !== 'personal') {
-      return {
-        isExempt: true,
-        hasAccess: true,
-        status: 'cortesia',
-        planCode: 'student_included',
-        monthlyAmountCents: 0,
-      };
-    }
-
-    const supabase = requireSupabaseClient();
-    const { data, error } = await supabase.rpc('get_my_subscription_status');
-    if (!error && data) {
-      const row = Array.isArray(data) ? data[0] : data;
-      if (row) {
+    return this.offlineRead(actor.id, 'subscription', async () => {
+      // Bypass do dono no frontend (espelhado no backend por public.is_owner_exempt())
+      if (isOwnerExempt(actor)) {
         return {
-          isExempt: Boolean(row.is_exempt),
-          hasAccess: Boolean(row.has_access),
-          status: (row.status as TrainerSubscriptionStatus) || 'sem_assinatura',
-          planCode: row.plan_code || BILLING_CONFIG.planCode,
-          monthlyAmountCents: Number(row.monthly_amount_cents ?? BILLING_CONFIG.monthlyPriceCents),
-          trialEndsAt: row.trial_ends_at ?? undefined,
-          currentPeriodEnd: row.current_period_end ?? undefined,
-          nextBillingDate: row.next_billing_date ?? undefined,
-          gracePeriodEndsAt: row.grace_period_ends_at ?? undefined,
-          lastPaymentFailureReason: row.last_payment_failure_reason ?? undefined,
-          retryAttempts: Number(row.retry_attempts ?? 0),
-          provider: row.provider ?? BILLING_CONFIG.provider,
-          managePaymentUrl: row.manage_payment_url ?? undefined,
-          cardBrand: row.card_brand ?? undefined,
-          cardLast4: row.card_last4 ?? undefined,
-          cardExpMonth: row.card_exp_month ?? undefined,
-          cardExpYear: row.card_exp_year ?? undefined,
+          isExempt: true,
+          hasAccess: true,
+          status: 'cortesia',
+          planCode: 'owner_exempt',
+          monthlyAmountCents: 0,
+          provider: 'manual',
         };
       }
-    }
 
-    // Fallback (fail-closed): sem a RPC da migração 007, só libera assinatura ativa/cortesia vigente
-    const { data: sub } = await supabase
-      .from('trainer_subscriptions')
-      .select('*')
-      .eq('trainer_id', actor.id)
-      .maybeSingle();
+      if (actor.role !== 'personal') {
+        return {
+          isExempt: true,
+          hasAccess: true,
+          status: 'cortesia',
+          planCode: 'student_included',
+          monthlyAmountCents: 0,
+        };
+      }
 
-    if (sub && (sub.status === 'ativo' || sub.status === 'cortesia')) {
-      // 'ativo' só vale com período pago vigente; prazo nulo é exclusivo da cortesia
-      const periodEnd = sub.current_period_end ? new Date(sub.current_period_end).getTime() : null;
-      const valid = sub.status === 'cortesia' || (periodEnd !== null && periodEnd > Date.now());
+      const supabase = requireSupabaseClient();
+      const { data, error } = await supabase.rpc('get_my_subscription_status');
+      // Sem rede: não cair no fallback "sem assinatura" (usa o último status em cache)
+      if (error && isNetworkError(error)) throw new OfflineError();
+      if (!error && data) {
+        const row = Array.isArray(data) ? data[0] : data;
+        if (row) {
+          return {
+            isExempt: Boolean(row.is_exempt),
+            hasAccess: Boolean(row.has_access),
+            status: (row.status as TrainerSubscriptionStatus) || 'sem_assinatura',
+            planCode: row.plan_code || BILLING_CONFIG.planCode,
+            monthlyAmountCents: Number(row.monthly_amount_cents ?? BILLING_CONFIG.monthlyPriceCents),
+            trialEndsAt: row.trial_ends_at ?? undefined,
+            currentPeriodEnd: row.current_period_end ?? undefined,
+            nextBillingDate: row.next_billing_date ?? undefined,
+            gracePeriodEndsAt: row.grace_period_ends_at ?? undefined,
+            lastPaymentFailureReason: row.last_payment_failure_reason ?? undefined,
+            retryAttempts: Number(row.retry_attempts ?? 0),
+            provider: row.provider ?? BILLING_CONFIG.provider,
+            managePaymentUrl: row.manage_payment_url ?? undefined,
+            cardBrand: row.card_brand ?? undefined,
+            cardLast4: row.card_last4 ?? undefined,
+            cardExpMonth: row.card_exp_month ?? undefined,
+            cardExpYear: row.card_exp_year ?? undefined,
+          };
+        }
+      }
+
+      // Fallback (fail-closed): sem a RPC da migração 007, só libera assinatura ativa/cortesia vigente
+      const { data: sub } = await supabase
+        .from('trainer_subscriptions')
+        .select('*')
+        .eq('trainer_id', actor.id)
+        .maybeSingle();
+
+      if (sub && (sub.status === 'ativo' || sub.status === 'cortesia')) {
+        // 'ativo' só vale com período pago vigente; prazo nulo é exclusivo da cortesia
+        const periodEnd = sub.current_period_end ? new Date(sub.current_period_end).getTime() : null;
+        const valid = sub.status === 'cortesia' || (periodEnd !== null && periodEnd > Date.now());
+        return {
+          isExempt: sub.status === 'cortesia',
+          hasAccess: valid,
+          status: sub.status as TrainerSubscriptionStatus,
+          planCode: sub.plan_code || BILLING_CONFIG.planCode,
+          monthlyAmountCents: Number(sub.monthly_amount_cents ?? BILLING_CONFIG.monthlyPriceCents),
+          currentPeriodEnd: sub.current_period_end ?? undefined,
+          provider: sub.provider ?? BILLING_CONFIG.provider,
+        };
+      }
+
       return {
-        isExempt: sub.status === 'cortesia',
-        hasAccess: valid,
-        status: sub.status as TrainerSubscriptionStatus,
-        planCode: sub.plan_code || BILLING_CONFIG.planCode,
-        monthlyAmountCents: Number(sub.monthly_amount_cents ?? BILLING_CONFIG.monthlyPriceCents),
-        currentPeriodEnd: sub.current_period_end ?? undefined,
-        provider: sub.provider ?? BILLING_CONFIG.provider,
+        isExempt: false,
+        hasAccess: false,
+        status: (sub?.status as TrainerSubscriptionStatus) || 'sem_assinatura',
+        planCode: BILLING_CONFIG.planCode,
+        monthlyAmountCents: BILLING_CONFIG.monthlyPriceCents,
+        provider: BILLING_CONFIG.provider,
       };
-    }
-
-    return {
-      isExempt: false,
-      hasAccess: false,
-      status: (sub?.status as TrainerSubscriptionStatus) || 'sem_assinatura',
-      planCode: BILLING_CONFIG.planCode,
-      monthlyAmountCents: BILLING_CONFIG.monthlyPriceCents,
-      provider: BILLING_CONFIG.provider,
-    };
+    });
   },
 
   /**

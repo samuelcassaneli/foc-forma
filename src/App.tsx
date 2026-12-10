@@ -118,7 +118,13 @@ function RoleRoute({
 
 function AppRootRedirect() {
   const { user, loading } = useAuth();
-  if (loading) return null;
+  if (loading) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] text-sm text-[#4a5058]">
+        Carregando FOC Forma...
+      </div>
+    );
+  }
   if (!user) return <Navigate to={appPath('/entrar')} replace />;
   return <Navigate to={homePathForRole(user.role)} replace />;
 }

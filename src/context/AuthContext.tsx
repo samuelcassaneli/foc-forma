@@ -39,11 +39,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((sessionUser) => {
         if (active) setUser(sessionUser);
       })
+      .catch(() => {
+        if (active) setUser(null);
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
 
-    const handleOnline = () => setIsOnline(true);
+    // Rede voltou: revalida a sessão em segundo plano (sem pedir login) e envia a fila offline
+    const handleOnline = () => {
+      setIsOnline(true);
+      void dataService
+        .getSessionUser()
+        .then((sessionUser) => {
+          if (active && sessionUser) setUser(sessionUser);
+        })
+        .catch(() => {});
+    };
     const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
