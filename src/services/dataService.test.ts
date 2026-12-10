@@ -310,3 +310,51 @@ describe('A2/A11 — cobrança e exclusão pelo admin', () => {
     expect(() => dataService.assertNotRepeatedSignup({})).not.toThrow();
   });
 });
+
+describe('A5 — validação da ficha antes de salvar', () => {
+  const trainer: UserProfile = { id: 'tr', role: 'personal', fullName: 'T', email: 't@x.com' };
+  const base = {
+    id: '',
+    trainerId: 'tr',
+    studentId: 'st',
+    title: 'Ficha A',
+    objective: '',
+    active: true,
+    startsAt: '2026-12-10',
+    days: [
+      {
+        id: 'd1',
+        code: 'A',
+        name: 'Peito',
+        weekdayHint: '',
+        sortOrder: 0,
+        exercises: [
+          {
+            id: 'w1',
+            exerciseId: 'e1',
+            sortOrder: 0,
+            sets: 3,
+            reps: '12',
+            loadKg: 20,
+            restSeconds: 60,
+          },
+        ],
+      },
+    ],
+  };
+
+  it('recusa ficha sem título, sem exercícios, com carga negativa ou descanso curto', async () => {
+    const bad = (patch: (p: typeof base) => void) => {
+      const p = structuredClone(base);
+      patch(p);
+      return dataService.saveWorkoutPlan(trainer, p);
+    };
+    await expect(bad((p) => (p.title = '  '))).rejects.toThrow(/título/);
+    await expect(bad((p) => (p.days[0].exercises = []))).rejects.toThrow(/pelo menos um exercício/);
+    await expect(bad((p) => (p.days[0].exercises[0].loadKg = -1))).rejects.toThrow(/negativa/);
+    await expect(bad((p) => (p.days[0].exercises[0].restSeconds = 5))).rejects.toThrow(
+      /15 segundos/
+    );
+    await expect(bad((p) => (p.days[0].exercises[0].sets = 0))).rejects.toThrow(/1 série/);
+  });
+});

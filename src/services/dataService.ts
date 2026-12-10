@@ -1455,95 +1455,74 @@ export const dataService = {
     });
   },
 
+  /** Validação da ficha antes de salvar (o banco valida de novo em save_workout_plan). */
+  validateWorkoutPlan(plan: WorkoutPlan): void {
+    if (!plan.title.trim()) throw new Error('Informe o título da ficha.');
+    if (plan.days.length === 0) throw new Error('A ficha precisa de pelo menos uma divisão.');
+    for (const day of plan.days) {
+      if (day.exercises.length === 0) {
+        throw new Error(`A divisão "${day.name || day.code}" precisa de pelo menos um exercício.`);
+      }
+      for (const ex of day.exercises) {
+        if (!Number.isFinite(ex.sets) || ex.sets < 1) {
+          throw new Error('Cada exercício precisa de pelo menos 1 série.');
+        }
+        if (!Number.isFinite(ex.loadKg) || ex.loadKg < 0) {
+          throw new Error('A carga não pode ser negativa.');
+        }
+        if (!Number.isFinite(ex.restSeconds) || ex.restSeconds < 15) {
+          throw new Error('O descanso mínimo é de 15 segundos.');
+        }
+      }
+    }
+  },
+
+  /**
+   * Salva a ficha numa única transação (RPC save_workout_plan, migração 015): atualiza no lugar,
+   * preserva o histórico de check-ins e mantém só uma ficha ativa por aluno.
+   */
   async saveWorkoutPlan(actor: UserProfile, plan: WorkoutPlan): Promise<WorkoutPlan> {
     if (actor.role !== 'personal') {
       throw new Error('Apenas o personal trainer pode montar ou editar fichas de treino.');
     }
-    const student = await this.getStudentById(actor, plan.studentId);
-    if (!student) throw new Error('Aluno não pertence a este personal.');
+    this.validateWorkoutPlan(plan);
 
     const supabase = requireSupabaseClient();
-    let planId = plan.id;
-
-    if (planId) {
-      const { error: updErr } = await supabase
-        .from('workout_plans')
-        .update({
-          title: plan.title,
-          objective: plan.objective,
-          active: plan.active,
-          starts_at: plan.startsAt,
-          ends_at: plan.endsAt ?? null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', planId)
-        .eq('trainer_id', actor.id);
-      if (updErr) throw new Error(updErr.message);
-
-      const { error: delDaysErr } = await supabase
-        .from('workout_days')
-        .delete()
-        .eq('plan_id', planId);
-      if (delDaysErr) throw new Error(delDaysErr.message);
-    } else {
-      if (plan.active) {
-        await supabase
-          .from('workout_plans')
-          .update({ active: false })
-          .eq('student_id', plan.studentId)
-          .eq('trainer_id', actor.id);
-      }
-      const { data: insertedPlan, error: insErr } = await supabase
-        .from('workout_plans')
-        .insert({
-          trainer_id: actor.id,
-          student_id: plan.studentId,
-          title: plan.title,
-          objective: plan.objective,
-          active: plan.active,
-          starts_at: plan.startsAt,
-          ends_at: plan.endsAt ?? null,
-        })
-        .select()
-        .single();
-      if (insErr || !insertedPlan) {
-        throw new Error(insErr?.message || 'Erro ao criar ficha de treino.');
-      }
-      planId = insertedPlan.id;
-    }
-
-    for (let dIdx = 0; dIdx < plan.days.length; dIdx++) {
-      const day = plan.days[dIdx];
-      const { data: insertedDay, error: dayErr } = await supabase
-        .from('workout_days')
-        .insert({
-          plan_id: planId,
+    const { data: planId, error } = await supabase.rpc('save_workout_plan', {
+      p_plan: {
+        id: plan.id || null,
+        student_id: plan.studentId,
+        title: plan.title.trim(),
+        objective: plan.objective,
+        active: plan.active,
+        starts_at: plan.startsAt,
+        ends_at: plan.endsAt ?? null,
+        days: plan.days.map((day) => ({
+          id: day.id,
           code: day.code,
           name: day.name,
           weekday_hint: day.weekdayHint || null,
-          sort_order: dIdx,
-        })
-        .select()
-        .single();
-      if (dayErr || !insertedDay) {
-        throw new Error(dayErr?.message || 'Erro ao salvar divisão de treino.');
-      }
-
-      if (day.exercises.length > 0) {
-        const { error: exErr } = await supabase.from('workout_exercises').insert(
-          day.exercises.map((item, eIdx) => ({
-            workout_day_id: insertedDay.id,
+          exercises: day.exercises.map((item) => ({
+            id: item.id,
             exercise_id: item.exerciseId,
-            sort_order: eIdx,
             sets: item.sets,
             reps: item.reps,
             load_kg: item.loadKg,
             rest_seconds: item.restSeconds,
             notes: item.notes || null,
-          }))
+          })),
+        })),
+      },
+    });
+    if (error || !planId) {
+      const msg = error?.message ?? '';
+      if (/could not find the function|save_workout_plan/i.test(msg) && !/FICHA_|ASSINATURA_/.test(msg)) {
+        throw new Error(
+          'Atualização pendente no servidor: aplique a migração 015_save_workout_plan_rpc.sql.'
         );
-        if (exErr) throw new Error(exErr.message);
       }
+      const coded = msg.match(/^(?:FICHA_\w+|ASSINATURA_\w+):\s*(.+)$/);
+      throw new Error(coded ? coded[1] : 'Não foi possível salvar a ficha. Nada foi alterado.');
     }
 
     const refreshed = await this.listWorkoutPlans(actor, plan.studentId);

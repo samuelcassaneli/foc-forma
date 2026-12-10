@@ -34,6 +34,7 @@ export function WorkoutsBuilderPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [reloadKey, setReloadKey] = useState(0);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
     searchParams.get('aluno') || ''
   );
@@ -107,7 +108,7 @@ export function WorkoutsBuilderPage() {
       }
       setSavedMsg(null);
     });
-  }, [user, selectedStudentId]);
+  }, [user, selectedStudentId, reloadKey]);
 
   const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
   const activeDay = plan?.days.find((d) => d.id === activeDayId) ?? plan?.days[0] ?? null;
@@ -158,10 +159,7 @@ export function WorkoutsBuilderPage() {
     });
   };
 
-  const updateExerciseItem = (
-    itemId: string,
-    patch: Partial<WorkoutExerciseItem>
-  ) => {
+  const updateExerciseItem = (itemId: string, patch: Partial<WorkoutExerciseItem>) => {
     if (!plan || !activeDay) return;
     updateDayField(activeDay.id, {
       exercises: activeDay.exercises.map((item) =>
@@ -189,7 +187,10 @@ export function WorkoutsBuilderPage() {
     setSavedMsg(null);
     try {
       const saved = await dataService.saveWorkoutPlan(user, plan);
+      // Divisões novas ganham id do banco: mantém aberta a mesma divisão (pela posição)
+      const activeIdx = plan.days.findIndex((d) => d.id === activeDayId);
       setPlan(saved);
+      setActiveDayId(saved.days[Math.max(activeIdx, 0)]?.id ?? '');
       const msg = 'Ficha de treino salva e sincronizada para o acesso do aluno.';
       setSavedMsg(msg);
       toast.success('Ficha salva com sucesso', msg);
@@ -218,10 +219,7 @@ export function WorkoutsBuilderPage() {
         `"${created.title}" agora pode ser aplicado em segundos para outros alunos.`
       );
     } catch (err) {
-      toast.error(
-        'Erro ao salvar modelo',
-        err instanceof Error ? err.message : 'Tente novamente.'
-      );
+      toast.error('Erro ao salvar modelo', err instanceof Error ? err.message : 'Tente novamente.');
     }
   };
 
@@ -235,7 +233,10 @@ export function WorkoutsBuilderPage() {
       days: clonedDays,
     });
     setActiveDayId(clonedDays[0]?.id ?? '');
-    toast.info('Modelo carregado', 'Ajuste cargas se necessário e clique em "Salvar ficha do aluno".');
+    toast.info(
+      'Modelo carregado',
+      'Ajuste cargas se necessário e clique em "Salvar ficha do aluno".'
+    );
   };
 
   const handleBatchApplyTemplate = async (tpl: WorkoutTemplate) => {
@@ -247,9 +248,12 @@ export function WorkoutsBuilderPage() {
       return;
     }
     setApplyingTemplateId(tpl.id);
-    try {
-      const todayIso = new Date().toISOString().slice(0, 10);
-      for (const stId of batchStudentIds) {
+    // Um aluno por vez, com resultado individual: falha em um não interrompe os outros
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const failed: string[] = [];
+    let ok = 0;
+    for (const stId of batchStudentIds) {
+      try {
         await dataService.saveWorkoutPlan(user, {
           id: '',
           trainerId: user.id,
@@ -260,20 +264,25 @@ export function WorkoutsBuilderPage() {
           startsAt: todayIso,
           days: structuredClone(tpl.days),
         });
+        ok += 1;
+      } catch (err) {
+        const name = students.find((st) => st.id === stId)?.fullName ?? 'Aluno';
+        failed.push(`${name}: ${err instanceof Error ? err.message : 'erro'}`);
       }
+    }
+    if (ok > 0) {
       toast.success(
         'Modelo prescrito em lote',
-        `"${tpl.title}" foi salvo como ficha ativa para ${batchStudentIds.length} aluno(s).`
+        `"${tpl.title}" agora é a ficha ativa de ${ok} aluno(s).`
       );
-      setBatchStudentIds([]);
-    } catch (err) {
-      toast.error(
-        'Erro ao aplicar modelo',
-        err instanceof Error ? err.message : 'Tente novamente.'
-      );
-    } finally {
-      setApplyingTemplateId(null);
     }
+    if (failed.length > 0) {
+      toast.error(`Não aplicado para ${failed.length} aluno(s)`, failed.join(' · '));
+    }
+    // Recarrega a ficha aberta se o aluno selecionado recebeu o modelo
+    if (batchStudentIds.includes(selectedStudentId)) setReloadKey((k) => k + 1);
+    setBatchStudentIds([]);
+    setApplyingTemplateId(null);
   };
 
   const handleDeleteTemplate = async (tplId: string) => {
@@ -283,7 +292,10 @@ export function WorkoutsBuilderPage() {
       setTemplates((prev) => prev.filter((t) => t.id !== tplId));
       toast.info('Modelo removido');
     } catch (err) {
-      toast.error('Erro ao remover modelo', err instanceof Error ? err.message : 'Tente novamente.');
+      toast.error(
+        'Erro ao remover modelo',
+        err instanceof Error ? err.message : 'Tente novamente.'
+      );
     }
   };
 
@@ -350,31 +362,33 @@ export function WorkoutsBuilderPage() {
                     Aplicação rápida em lote (selecione os alunos):
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {students.map((st) => {
-                      const checked = batchStudentIds.includes(st.id);
-                      return (
-                        <label
-                          key={st.id}
-                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs ${
-                            checked
-                              ? 'border-[#0E7482] bg-[#e6f7f9] font-semibold text-[#0E7482]'
-                              : 'border-[#dce1de] bg-white text-[#4a5058]'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() =>
-                              setBatchStudentIds((prev) =>
-                                checked ? prev.filter((id) => id !== st.id) : [...prev, st.id]
-                              )
-                            }
-                            className="h-3.5 w-3.5 accent-[#0E7482]"
-                          />
-                          {st.fullName}
-                        </label>
-                      );
-                    })}
+                    {students
+                      .filter((st) => st.status === 'ativo')
+                      .map((st) => {
+                        const checked = batchStudentIds.includes(st.id);
+                        return (
+                          <label
+                            key={st.id}
+                            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs ${
+                              checked
+                                ? 'border-[#0E7482] bg-[#e6f7f9] font-semibold text-[#0E7482]'
+                                : 'border-[#dce1de] bg-white text-[#4a5058]'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setBatchStudentIds((prev) =>
+                                  checked ? prev.filter((id) => id !== st.id) : [...prev, st.id]
+                                )
+                              }
+                              className="h-3.5 w-3.5 accent-[#0E7482]"
+                            />
+                            {st.fullName}
+                          </label>
+                        );
+                      })}
                   </div>
                 </div>
               )}
@@ -457,42 +471,42 @@ export function WorkoutsBuilderPage() {
       ) : (
         /* Seleção do Aluno e Cabeçalho da Ficha */
         <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Field label="Aluno" htmlFor="wb-student">
-            <select
-              id="wb-student"
-              value={selectedStudentId}
-              onChange={(e) => handleSelectStudent(e.target.value)}
-              className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
-            >
-              {students.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.fullName} ({st.status})
-                </option>
-              ))}
-            </select>
-          </Field>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <Field label="Aluno" htmlFor="wb-student">
+              <select
+                id="wb-student"
+                value={selectedStudentId}
+                onChange={(e) => handleSelectStudent(e.target.value)}
+                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
+              >
+                {students.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.fullName} ({st.status})
+                  </option>
+                ))}
+              </select>
+            </Field>
 
-          {plan && (
-            <>
-              <Field label="Título da ficha" htmlFor="wb-title">
-                <TextInput
-                  id="wb-title"
-                  value={plan.title}
-                  onChange={(e) => setPlan({ ...plan, title: e.target.value })}
-                />
-              </Field>
-              <Field label="Objetivo do ciclo" htmlFor="wb-obj">
-                <TextInput
-                  id="wb-obj"
-                  value={plan.objective}
-                  onChange={(e) => setPlan({ ...plan, objective: e.target.value })}
-                />
-              </Field>
-            </>
-          )}
-        </div>
-      </section>
+            {plan && (
+              <>
+                <Field label="Título da ficha" htmlFor="wb-title">
+                  <TextInput
+                    id="wb-title"
+                    value={plan.title}
+                    onChange={(e) => setPlan({ ...plan, title: e.target.value })}
+                  />
+                </Field>
+                <Field label="Objetivo do ciclo" htmlFor="wb-obj">
+                  <TextInput
+                    id="wb-obj"
+                    value={plan.objective}
+                    onChange={(e) => setPlan({ ...plan, objective: e.target.value })}
+                  />
+                </Field>
+              </>
+            )}
+          </div>
+        </section>
       )}
 
       {plan && (
@@ -513,7 +527,12 @@ export function WorkoutsBuilderPage() {
                 Treino {day.code} ({day.exercises.length})
               </button>
             ))}
-            <Button type="button" variant="secondary" onClick={addSplitDay} className="min-h-10 px-3 text-xs">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={addSplitDay}
+              className="min-h-10 px-3 text-xs"
+            >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Nova divisão
             </Button>
@@ -615,9 +634,7 @@ export function WorkoutsBuilderPage() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setPreviewExerciseId(
-                                    previewExerciseId === ex.id ? null : ex.id
-                                  )
+                                  setPreviewExerciseId(previewExerciseId === ex.id ? null : ex.id)
                                 }
                                 className="text-xs font-semibold text-[#0E7482] hover:underline"
                               >
@@ -640,8 +657,7 @@ export function WorkoutsBuilderPage() {
                           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#b7e6ec] bg-[#f2fafb] px-3 py-2 text-xs tabular-nums">
                             <span className="inline-flex items-center gap-1.5 text-[#16181C]">
                               <History className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
-                              Última carga executada:{' '}
-                              <strong>{loadHist.lastLoadKg} kg</strong> (
+                              Última carga executada: <strong>{loadHist.lastLoadKg} kg</strong> (
                               {formatDatePtBr(loadHist.lastDate ?? '')})
                               {loadHist.bestLoadKg !== null &&
                               loadHist.bestLoadKg > loadHist.lastLoadKg
@@ -713,13 +729,14 @@ export function WorkoutsBuilderPage() {
                           </Field>
                         </div>
 
-                        <Field label="Observações técnicas para o aluno" htmlFor={`notes-${item.id}`}>
+                        <Field
+                          label="Observações técnicas para o aluno"
+                          htmlFor={`notes-${item.id}`}
+                        >
                           <TextInput
                             id={`notes-${item.id}`}
                             value={item.notes ?? ''}
-                            onChange={(e) =>
-                              updateExerciseItem(item.id, { notes: e.target.value })
-                            }
+                            onChange={(e) => updateExerciseItem(item.id, { notes: e.target.value })}
                             placeholder="Ex.: Cadência controlada, pausa de 1s no pico..."
                           />
                         </Field>
