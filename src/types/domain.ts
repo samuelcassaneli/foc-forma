@@ -505,4 +505,6 @@ export interface CourtesyGrant {
   createdAt: string;
   redeemedAt?: string;
   revokedAt?: string;
+  /** Personal que já tem conta com este e-mail (concessão ainda não aplicada). */
+  existingUserId?: string;
 }

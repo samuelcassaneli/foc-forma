@@ -227,7 +227,7 @@ async function handlePreapproval(preapprovalId: string): Promise<string> {
       patch.trial_ends_at = trialEnd.toISOString();
       if (!nextPayment) patch.next_billing_date = trialEnd.toISOString();
       action = 'Assinatura autorizada no Mercado Pago (trial de 7 dias iniciado)';
-    } else if (!sub.current_period_end) {
+    } else if (!sub.current_period_end && !sub.trial_starts_at) {
       // Autorizada sem trial: o acesso só vale de fato após o pagamento aprovado
       // (subscription_authorized_payment define o período de 1 mês). Até lá, janela
       // provisória curta, concedida UMA única vez (só quando nunca houve período definido),
@@ -321,6 +321,12 @@ async function applyPayment(ctx: PaymentContext): Promise<string> {
     .maybeSingle();
   if (invError) throw new Error(`erro_busca_fatura: ${invError.message}`);
   const alreadySameStatus = existingInvoice?.status === invoiceStatus;
+
+  // M17: reentrega de pagamento já aprovado não estende o período de novo (a busca do pagamento
+  // pode falhar e cair em "agora + 1 mês" a cada entrega)
+  if (existingInvoice?.status === 'aprovado' && invoiceStatus === 'aprovado') {
+    return 'pagamento_aprovado_repetido';
+  }
 
   // Metadados PCI-safe do cartão (somente bandeira, 4 últimos dígitos e validade).
   const last4Raw = payment?.card?.last_four_digits ?? null;
@@ -488,8 +494,32 @@ async function handlePayment(paymentId: string): Promise<string> {
   const subscriptionId = payment.point_of_interaction?.transaction_data?.subscription_id ?? null;
   const trainerId = payment.external_reference ?? null;
   // Só processa pagamentos ligados a uma assinatura de personal existente.
-  const sub = await findSubscription(trainerId, subscriptionId);
-  if (!sub) return 'payment_ignorado';
+  let sub = await findSubscription(trainerId, subscriptionId);
+  // M24: cobrança recorrente nem sempre traz a assinatura: tenta pela fatura já registrada
+  if (!sub) {
+    const { data: inv } = await getAdminClient()
+      .from('trainer_invoices')
+      .select('trainer_id')
+      .eq('provider_payment_id', String(payment.id))
+      .maybeSingle();
+    if (inv?.trainer_id) sub = await findSubscription(inv.trainer_id, null);
+  }
+  if (!sub) {
+    // Só alerta quando parece ser do FOC Forma (a conta MP pode ter outras vendas)
+    const looksOurs =
+      Boolean(trainerId) ||
+      Boolean(subscriptionId) ||
+      /foc forma/i.test(String((payment as { description?: string }).description ?? ''));
+    if (looksOurs) {
+      await logActivity(null, 'erro', 'Pagamento do Mercado Pago sem assinatura vinculada', {
+        payment_id: String(payment.id),
+        status: payment.status ?? null,
+        external_reference: trainerId,
+        subscription_id: subscriptionId,
+      });
+    }
+    return 'payment_ignorado';
+  }
   return applyPayment({
     sub,
     providerPaymentId: String(payment.id),

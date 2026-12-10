@@ -91,8 +91,9 @@ Deno.serve(async (req) => {
       return json({ url: sub.manage_payment_url || MP_MANAGE_URL, manage: true });
     }
 
-    // Reaproveita uma preapproval ainda pendente (evita assinaturas duplicadas) ou
-    // cancela a antiga que não está mais pagando antes de criar uma nova.
+    // Reaproveita uma preapproval ainda pendente (evita assinaturas duplicadas). Uma antiga
+    // autorizada/pausada só é cancelada DEPOIS que a nova existir (M16).
+    let oldToCancel: string | null = null;
     if (sub?.provider_subscription_id) {
       try {
         const existing = await mpFetch<MpPreapproval>(
@@ -102,10 +103,7 @@ Deno.serve(async (req) => {
           return json({ url: existing.init_point });
         }
         if (existing.status === 'authorized' || existing.status === 'paused') {
-          await mpFetch(`/preapproval/${encodeURIComponent(existing.id)}`, {
-            method: 'PUT',
-            body: { status: 'cancelled' },
-          });
+          oldToCancel = existing.id;
         }
       } catch (err) {
         // Preapproval antiga inexistente/inacessível: segue criando uma nova.
@@ -128,8 +126,9 @@ Deno.serve(async (req) => {
       autoRecurring.free_trial = { frequency: TRIAL_DAYS, frequency_type: 'days' };
     }
 
-    // Chave de idempotência estável por personal e janela de 1 minuto (cliques duplos).
-    const idempotencyKey = `focforma-preapproval-${trainerId}-${Math.floor(Date.now() / 60000)}`;
+    // Chave estável por personal + preapproval anterior: cliques repetidos (mesmo minutos depois)
+    // devolvem a mesma assinatura em vez de criar outra (M16).
+    const idempotencyKey = `focforma-preapproval-${trainerId}-${sub?.provider_subscription_id ?? 'primeira'}`;
 
     const preapproval = await mpFetch<MpPreapproval>('/preapproval', {
       method: 'POST',
@@ -165,6 +164,20 @@ Deno.serve(async (req) => {
       { onConflict: 'trainer_id' }
     );
     if (upsertError) throw new Error(`erro_upsert_assinatura: ${upsertError.message}`);
+
+    if (oldToCancel) {
+      try {
+        await mpFetch(`/preapproval/${encodeURIComponent(oldToCancel)}`, {
+          method: 'PUT',
+          body: { status: 'cancelled' },
+        });
+      } catch (err) {
+        await logActivity(trainerId, 'erro', 'Falha ao cancelar preapproval antiga após criar a nova', {
+          preapproval_antiga: oldToCancel,
+          erro: err instanceof Error ? err.message.slice(0, 200) : String(err),
+        });
+      }
+    }
 
     await logActivity(trainerId, 'pagamento', 'Checkout de assinatura Mercado Pago criado', {
       preapproval_id: preapproval.id,

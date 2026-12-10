@@ -3050,6 +3050,20 @@ export const dataService = {
       if (/courtesy_grants/i.test(error.message)) return [];
       throw new Error(error.message);
     }
+    // M22: concessões pendentes de quem já tem conta (o cadastro não aplicou, ex.: havia MP)
+    const pendingEmails = (data ?? [])
+      .filter((row) => !row.redeemed_at && !row.revoked_at)
+      .map((row) => String(row.email).toLowerCase());
+    const userByEmail = new Map<string, string>();
+    if (pendingEmails.length > 0) {
+      const { data: profs } = await supabase
+        .from('profiles')
+        .select('id, email, role')
+        .in('email', pendingEmails);
+      for (const pr of profs ?? []) {
+        if (pr.role === 'personal') userByEmail.set(String(pr.email).toLowerCase(), pr.id);
+      }
+    }
     return (data ?? []).map((row) => ({
       id: row.id,
       email: row.email,
@@ -3057,6 +3071,7 @@ export const dataService = {
       createdAt: row.created_at,
       redeemedAt: row.redeemed_at ?? undefined,
       revokedAt: row.revoked_at ?? undefined,
+      existingUserId: userByEmail.get(String(row.email).toLowerCase()),
     }));
   },
 
@@ -3076,6 +3091,19 @@ export const dataService = {
       }
       throw new Error(error.message.replace(/^USUARIO_EXISTENTE:\s*/, ''));
     }
+  },
+
+  /** Aplica a cortesia pendente de quem já tem conta: cancela o MP e marca a concessão. */
+  async adminApplyPendingCourtesyGrant(
+    actor: UserProfile,
+    grantId: string,
+    userId: string
+  ): Promise<void> {
+    await this.adminSubscriptionAction(actor, userId, 'cortesia');
+    await this.adminRpc(actor, 'admin_redeem_courtesy_grant', {
+      p_grant_id: grantId,
+      p_user_id: userId,
+    });
   },
 
   async adminRevokeCourtesyGrant(actor: UserProfile, grantId: string): Promise<void> {

@@ -23,6 +23,24 @@ export function CourtesyGrantsPanel({ actor }: { actor: UserProfile }) {
   const [revokeBusy, setRevokeBusy] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
 
+  const [applyingId, setApplyingId] = useState<string | null>(null);
+  const handleApplyNow = async (g: CourtesyGrant) => {
+    if (!g.existingUserId) return;
+    setApplyingId(g.id);
+    try {
+      await dataService.adminApplyPendingCourtesyGrant(actor, g.id, g.existingUserId);
+      toast.success('Cortesia aplicada', `${g.email} agora usa sem cobrança.`);
+      await load();
+    } catch (err) {
+      toast.error(
+        'Não foi possível aplicar',
+        err instanceof Error ? err.message : 'Tente de novo.'
+      );
+    } finally {
+      setApplyingId(null);
+    }
+  };
+
   const load = async () => {
     try {
       setGrants(await dataService.adminListCourtesyGrants(actor));
@@ -140,7 +158,18 @@ export function CourtesyGrantsPanel({ actor }: { actor: UserProfile }) {
                   <StatusBadge tone="success">Usada em {formatDatePtBr(g.redeemedAt)}</StatusBadge>
                 ) : (
                   <>
-                    <StatusBadge tone="brand">Aguardando cadastro</StatusBadge>
+                    {g.existingUserId ? (
+                      <Button
+                        type="button"
+                        variant="dark"
+                        disabled={applyingId === g.id}
+                        onClick={() => handleApplyNow(g)}
+                      >
+                        {applyingId === g.id ? 'Aplicando...' : 'Conta já existe: aplicar agora'}
+                      </Button>
+                    ) : (
+                      <StatusBadge tone="brand">Aguardando cadastro</StatusBadge>
+                    )}
                     <Button type="button" variant="secondary" onClick={() => setRevoking(g)}>
                       Revogar
                     </Button>

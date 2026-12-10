@@ -7,6 +7,8 @@
 //   (d) trial expirado sem pagamento         -> 'pendente'
 //   (e) cancelada no MP com acesso até o fim do período (cancel_at_period_end) e período
 //       (ou teste grátis) já vencido          -> 'cancelado'
+//   (f) 'ativo' com período pago vencido há mais de 2 dias, sem nova cobrança aprovada
+//                                            -> 'inadimplente' + e-mail
 // Sem RESEND_API_KEY: transições de status acontecem, e-mails são pulados (e não marcados).
 // Resposta: 200 { ok, processed, summary: {...} }
 import { json } from '../_shared/cors.ts';
@@ -43,6 +45,7 @@ interface Summary {
   blocked_inadimplente: number;
   trial_expired_pendente: number;
   cancelled_at_period_end: number;
+  expired_active_inadimplente: number;
   emails_sent: number;
   emails_skipped: number;
   emails_failed: number;
@@ -91,6 +94,7 @@ Deno.serve(async (req) => {
     blocked_inadimplente: 0,
     trial_expired_pendente: 0,
     cancelled_at_period_end: 0,
+    expired_active_inadimplente: 0,
     emails_sent: 0,
     emails_skipped: 0,
     emails_failed: 0,
@@ -205,6 +209,52 @@ Deno.serve(async (req) => {
           await logActivity(sub.trainer_id, 'pagamento', 'Assinatura cancelada: fim do período pago', {
             period_end: endIso,
           });
+          continue;
+        }
+      }
+
+      // (f) Ativo com período pago vencido e nenhuma renovação aprovada (webhook perdido ou
+      // cobrança que nunca aconteceu) -> inadimplente. Tolerância de 2 dias para o MP processar.
+      if (
+        status === 'ativo' &&
+        !sub.cancel_at_period_end &&
+        sub.current_period_end &&
+        new Date(sub.current_period_end).getTime() + 2 * DAY_MS <= now.getTime()
+      ) {
+        const { count, error } = await admin
+          .from('trainer_invoices')
+          .select('id', { count: 'exact', head: true })
+          .eq('trainer_id', sub.trainer_id)
+          .eq('status', 'aprovado')
+          .gt('billing_period_end', sub.current_period_end);
+        if (error) throw new Error(`erro_faturas: ${error.message}`);
+        if (!count) {
+          await patchSub(sub.trainer_id, { status: 'inadimplente' });
+          status = 'inadimplente';
+          summary.expired_active_inadimplente++;
+          await logActivity(sub.trainer_id, 'pagamento', 'Período pago vencido sem renovação: inadimplente', {
+            current_period_end: sub.current_period_end,
+          });
+          await pushTrainer(
+            sub.trainer_id,
+            `vencida:${sub.current_period_end}`,
+            'Assinatura vencida',
+            'Não recebemos a renovação da sua assinatura. Atualize o pagamento para voltar ao painel.'
+          );
+          await notify(
+            profile?.email,
+            'Sua assinatura do FOC Forma venceu',
+            emailLayout({
+              title: 'Assinatura vencida',
+              paragraphs: [
+                `Olá, ${firstName}.`,
+                'O período pago da sua assinatura terminou e não recebemos a renovação. Por isso, o acesso ao painel do personal foi pausado.',
+                'Seus alunos, treinos e avaliações continuam guardados. Assim que o pagamento for confirmado, tudo volta a funcionar.',
+              ],
+              ctaLabel: 'Regularizar assinatura',
+              ctaUrl: appUrl('/personal/assinatura'),
+            })
+          );
           continue;
         }
       }

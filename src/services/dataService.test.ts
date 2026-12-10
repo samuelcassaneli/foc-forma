@@ -366,3 +366,20 @@ describe('M7/M8 — vínculo só com aceite', () => {
     expect(await dataService.listMyPendingInvites(personal)).toEqual([]);
   });
 });
+
+describe('M22 — cortesia pendente de quem já tem conta', () => {
+  it('aplica pela Edge Function (cancela o MP) e só depois marca a concessão', async () => {
+    const admin: UserProfile = { id: 'adm', role: 'admin', fullName: 'Dono', email: 'd@x.com' };
+    const order: string[] = [];
+    vi.spyOn(dataService, 'adminSubscriptionAction').mockImplementation(async (_a, _id, action) => {
+      order.push(`edge:${action}`);
+      return 'cancelado';
+    });
+    vi.spyOn(dataService, 'adminRpc').mockImplementation(async (_a, fn) => {
+      order.push(fn);
+    });
+    await dataService.adminApplyPendingCourtesyGrant(admin, 'g1', 'tr-1');
+    expect(order).toEqual(['edge:cortesia', 'admin_redeem_courtesy_grant']);
+    vi.restoreAllMocks();
+  });
+});
