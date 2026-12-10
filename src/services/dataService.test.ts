@@ -234,3 +234,12 @@ describe('Senha — validações antes de chamar o Supabase Auth', () => {
     ).toMatch(/Senha fraca/);
   });
 });
+
+describe('Ver como — exclusivo do admin', () => {
+  it('personal e aluno não carregam perfil de outro usuário', async () => {
+    const personal: UserProfile = { id: 'p', role: 'personal', fullName: 'P', email: 'p@x.com' };
+    for (const actor of [personal, studentActor]) {
+      await expect(dataService.getViewAsUser(actor, 'qualquer')).rejects.toThrow(/administrador/i);
+    }
+  });
+});

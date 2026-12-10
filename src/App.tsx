@@ -48,12 +48,14 @@ function RoleRoute({
   requireActiveSubscription?: boolean;
   children: ReactNode;
 }) {
-  const { user, loading } = useAuth();
+  const { user, loading, viewAs } = useAuth();
   const [subAccess, setSubAccess] = useState<TrainerSubscriptionAccess | null>(null);
 
   // Todo personal (exceto o dono/admin) carrega o status da assinatura; o bloqueio só vale
   // nas rotas com requireActiveSubscription (a área "Minha Assinatura" fica sempre acessível).
-  const needsPaywallCheck = Boolean(user) && user?.role === 'personal' && !isOwnerExempt(user);
+  // "Ver como" do admin: sem paywall (a assinatura consultada seria a do próprio admin)
+  const needsPaywallCheck =
+    Boolean(user) && user?.role === 'personal' && !isOwnerExempt(user) && !viewAs;
 
   const checkSubscription = async () => {
     if (!user || !needsPaywallCheck) return;

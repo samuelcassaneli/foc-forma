@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
@@ -688,5 +688,177 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       'novaSenha123',
       'novaSenha123'
     );
+  });
+
+  describe('Ver como (admin, somente leitura)', () => {
+    const admin = {
+      id: 'adm-1',
+      role: 'admin' as const,
+      fullName: 'Dono FOC Forma',
+      email: 'dono@focsmart.com.br',
+    };
+    const overview = {
+      profiles: [
+        { ...admin, createdAt: '2026-11-01T10:00:00Z' },
+        {
+          id: 'tr-1',
+          role: 'personal' as const,
+          fullName: 'Personal Silva',
+          email: 'silva@personal.com',
+          trainerOnboardingCompleted: true,
+          createdAt: '2026-12-01T10:00:00Z',
+        },
+        {
+          id: 'al-1',
+          role: 'aluno' as const,
+          fullName: 'Carla Aluna',
+          email: 'carla@aluno.com',
+          createdAt: '2026-12-05T10:00:00Z',
+        },
+      ],
+      students: [
+        {
+          id: 'st-1',
+          trainerId: 'tr-1',
+          userId: 'al-1',
+          fullName: 'Carla Aluna',
+          email: 'carla@aluno.com',
+          phone: '11999990000',
+          birthDate: '1995-05-05',
+          sex: 'F' as const,
+          status: 'ativo' as const,
+          planName: 'Online',
+          frequencyPerWeek: 3,
+          goal: 'Emagrecimento',
+          nextAssessmentDue: '2027-01-10',
+          inviteStatus: 'ativo' as const,
+          lgpdHealthConsent: true,
+          lgpdPhotoConsent: false,
+          onboardingCompleted: true,
+          createdAt: '2026-12-05T10:00:00Z',
+        },
+      ],
+      payments: [],
+      subscriptions: [],
+      logs: [],
+      invoices: [],
+      missingTables: [],
+    };
+
+    beforeEach(() => {
+      window.sessionStorage.clear();
+      vi.spyOn(dataService, 'getSessionUser').mockResolvedValue(admin);
+      vi.spyOn(dataService, 'getAdminOverview').mockResolvedValue(overview);
+      vi.spyOn(dataService, 'listStudents').mockResolvedValue(overview.students);
+      vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listAssessments').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
+      vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
+    });
+
+    afterEach(() => {
+      dataService.setViewAsReadOnly(false);
+      window.sessionStorage.clear();
+    });
+
+    it('admin vê como um aluno específico, com banner e sem poder gravar, e volta ao admin', async () => {
+      vi.spyOn(dataService, 'getViewAsUser').mockResolvedValue({
+        id: 'al-1',
+        role: 'aluno',
+        fullName: 'Carla Aluna',
+        email: 'carla@aluno.com',
+        studentRecordId: 'st-1',
+      });
+      renderAt('/app/admin');
+
+      fireEvent.change(await screen.findByLabelText(/^Papel$/i), { target: { value: 'aluno' } });
+      fireEvent.change(screen.getByLabelText(/^Aluno$/i), { target: { value: 'al-1' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Ver como$/i }));
+
+      expect(
+        await screen.findByText(/Você está vendo como Aluno — modo de teste/i)
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Carla Aluna/, { selector: 'span' })).toBeInTheDocument();
+      expect(dataService.getViewAsUser).toHaveBeenCalledWith(
+        expect.objectContaining({ role: 'admin' }),
+        'al-1'
+      );
+      await expect(
+        dataService.upsertCheckin(admin, {
+          studentId: 'st-1',
+          workoutDayId: 'd',
+          workoutExerciseId: 'we',
+          exerciseId: 'ex',
+          performedDate: '2026-12-09',
+          completed: true,
+          actualLoadKg: 10,
+          actualReps: '10',
+        })
+      ).rejects.toThrow(/somente leitura/i);
+
+      fireEvent.click(screen.getByRole('button', { name: /Sair e voltar ao admin/i }));
+      expect(await screen.findByRole('heading', { name: /Painel do Dono/i })).toBeInTheDocument();
+      expect(screen.queryByText(/modo de teste/i)).not.toBeInTheDocument();
+      expect(dataService.isViewAsReadOnly()).toBe(false);
+    });
+
+    it('admin vê como personal: painel do personal sem paywall e sem gravar', async () => {
+      const subSpy = vi.spyOn(dataService, 'getMySubscriptionStatus');
+      vi.spyOn(dataService, 'getViewAsUser').mockResolvedValue({
+        id: 'tr-1',
+        role: 'personal',
+        fullName: 'Personal Silva',
+        email: 'silva@personal.com',
+        trainerOnboardingCompleted: true,
+      });
+      renderAt('/app/admin');
+
+      fireEvent.change(await screen.findByLabelText(/^Personal$/i), { target: { value: 'tr-1' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Ver como$/i }));
+
+      expect(
+        await screen.findByText(/Você está vendo como Personal — modo de teste/i)
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { name: /^Painel do Personal$/i })
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Ative sua assinatura/i)).not.toBeInTheDocument();
+      expect(subSpy).not.toHaveBeenCalled();
+      await expect(
+        dataService.createStudent(
+          { id: 'tr-1', role: 'personal', fullName: 'P', email: 'p@x.com' },
+          {
+            fullName: 'Novo',
+            email: 'n@x.com',
+            phone: '1',
+            birthDate: '2000-01-01',
+            sex: 'M',
+            status: 'ativo',
+            planName: 'x',
+            frequencyPerWeek: 3,
+            goal: 'x',
+            nextAssessmentDue: '2027-01-01',
+          }
+        )
+      ).rejects.toThrow(/somente leitura/i);
+    });
+
+    it('personal e aluno não veem o controle Ver como', async () => {
+      vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+        id: 'tr-1',
+        role: 'personal',
+        fullName: 'Personal Silva',
+        email: 'silva@personal.com',
+        trainerOnboardingCompleted: true,
+      });
+      renderAt('/app/admin');
+      expect(
+        await screen.findByRole('heading', { name: /^Painel do Personal$/i })
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Ver como$/i })).not.toBeInTheDocument();
+      expect(screen.queryByText(/modo de teste/i)).not.toBeInTheDocument();
+    });
   });
 });

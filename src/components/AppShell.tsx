@@ -5,6 +5,7 @@ import {
   ClipboardCheck,
   CreditCard,
   Dumbbell,
+  Eye,
   Globe,
   KeyRound,
   LayoutDashboard,
@@ -78,7 +79,7 @@ const ADMIN_NAV: NavItem[] = [
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, isOnline, signOut } = useAuth();
+  const { user, isOnline, signOut, viewAs, stopViewAs } = useAuth();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -230,6 +231,34 @@ export function AppShell({ children }: { children: ReactNode }) {
               <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Sem conexão — exibindo conteúdo em cache offline</span>
             </div>
+          </div>
+        )}
+
+        {viewAs && (
+          <div
+            role="status"
+            className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#9A5B00] bg-[#fef4e4] px-4 py-3 md:top-0 md:px-8"
+          >
+            <p className="flex items-start gap-2 text-sm text-[#5c3700]">
+              <Eye className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>
+                  Você está vendo como {viewAs.role === 'aluno' ? 'Aluno' : 'Personal'} — modo de
+                  teste
+                </strong>{' '}
+                ({viewAs.fullName}). Somente leitura: nada é criado, editado ou excluído.
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                stopViewAs();
+                navigate('/app/admin', { replace: true });
+              }}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#16181C] px-4 text-sm font-semibold text-white hover:bg-[#262a31]"
+            >
+              Sair e voltar ao admin
+            </button>
           </div>
         )}
 

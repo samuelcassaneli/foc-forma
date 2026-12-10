@@ -23,6 +23,7 @@ import {
 } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import { CourtesyGrantsPanel } from '../../components/admin/CourtesyGrantsPanel';
+import { ViewAsPanel } from '../../components/admin/ViewAsPanel';
 import {
   ADMIN_BILLING_FILTERS,
   computeAdminSnapshot,
@@ -359,6 +360,8 @@ export function AdminDashboardPage() {
           </p>
         </div>
       </section>
+
+      <ViewAsPanel rows={snapshot.supportUsers} />
 
       {/* Navegação das 3 seções do Admin */}
       <div
