@@ -3581,6 +3581,8 @@ export const dataService = {
       mercadopago_nao_configurado:
         'O pagamento pelo Mercado Pago está sendo ativado. Tente novamente mais tarde ou fale com o suporte FOC Forma.',
       email_ausente: 'Sua conta está sem e-mail. Fale com o suporte FOC Forma.',
+      cpf_obrigatorio:
+        'Registre seu CPF no painel (Configuração inicial) antes de assinar. Cada CPF pode ter uma conta.',
     };
     if (!code && !isBrowserOnline()) {
       return { checkoutUrl: null, message: 'Sem conexão com a internet. Conecte-se para pagar.' };

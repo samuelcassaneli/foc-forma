@@ -84,6 +84,14 @@ Deno.serve(async (req) => {
 
     if (isCurrentlyActive(sub)) return json({ alreadyActive: true });
 
+    // 1 CPF = 1 conta: sem CPF registrado não há assinatura nem teste grátis
+    const { data: sensitive } = await admin
+      .from('profile_sensitive')
+      .select('user_id')
+      .eq('user_id', trainerId)
+      .maybeSingle();
+    if (!sensitive) return json({ error: 'cpf_obrigatorio' }, 403);
+
     if (!isMercadoPagoConfigured()) return json({ error: 'mercadopago_nao_configurado' }, 503);
 
     // Em carência: o Mercado Pago continua tentando a cobrança; o personal só precisa trocar o cartão.
