@@ -5,6 +5,7 @@ import { ToastProvider } from './components/ToastProvider';
 import { AppShell } from './components/AppShell';
 import { TrainerPaywallGate } from './components/TrainerPaywallGate';
 import { StudentBasicDataStep } from './components/StudentBasicDataStep';
+import { AccessModeChooser } from './components/AccessModeSwitch';
 import { SubscriptionAccessContext } from './context/SubscriptionAccessContext';
 import { LandingPage } from './pages/LandingPage';
 import { SubscribePage } from './pages/SubscribePage';
@@ -51,7 +52,7 @@ function RoleRoute({
   requireActiveSubscription?: boolean;
   children: ReactNode;
 }) {
-  const { user, loading, viewAs } = useAuth();
+  const { user, loading, viewAs, isDualAccount, accessMode } = useAuth();
   const [subAccess, setSubAccess] = useState<TrainerSubscriptionAccess | null>(null);
 
   // Todo personal (exceto o dono/admin) carrega o status da assinatura; o bloqueio só vale
@@ -107,6 +108,10 @@ function RoleRoute({
   }
   if (!user) {
     return <Navigate to={appPath('/entrar')} replace />;
+  }
+  // Conta dupla (personal/admin que também é aluno): escolhe o modo antes de entrar
+  if (isDualAccount && !viewAs && !accessMode) {
+    return <AccessModeChooser />;
   }
   if (user.role !== allowedRole) {
     return <Navigate to={homePathForRole(user.role)} replace />;

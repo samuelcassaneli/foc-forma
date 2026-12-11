@@ -49,6 +49,14 @@ export interface UserProfile {
   cpfRegistered?: boolean;
   createdAt?: string;
   studentRecordId?: string; // quando role === 'aluno', vincula ao registro em students
+  /** Conta dupla: ficha de aluno vinculada a esta conta de personal/admin (students.user_id). */
+  ownStudentRecordId?: string;
+  /** Conta dupla: personal responsável pela ficha acima (igual ao id = aluno de si mesmo). */
+  ownStudentTrainerId?: string;
+  /** Conta dupla em modo aluno: papel real da conta no banco (role aqui vira 'aluno' só na tela). */
+  accountRole?: UserRole;
+  /** Conta dupla em modo aluno: a ficha é dele mesmo (sem cobrança nem consultoria consigo). */
+  selfCoached?: boolean;
   /** Aluno: nascimento e sexo informados por ele mesmo no onboarding (vazio = não informado). */
   birthDate?: string;
   sex?: Sex;

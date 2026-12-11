@@ -1,0 +1,186 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { UserProfile } from '../types/domain';
+
+// Conta dupla (CONTA-DUPLA-SPEC.md): supabase falso que registra o que o dataService envia.
+const calls: Array<{ table: string; op: string; payload?: unknown; filters: Array<[string, unknown]> }> = [];
+let insertResult: { data: unknown; error: unknown } = { data: null, error: null };
+let selectRows: unknown[] = [];
+
+function builder(table: string) {
+  const entry = { table, op: 'select', payload: undefined as unknown, filters: [] as Array<[string, unknown]> };
+  calls.push(entry);
+  const b: Record<string, unknown> = {};
+  const chain = () => b;
+  Object.assign(b, {
+    select: chain,
+    order: chain,
+    limit: chain,
+    insert: (payload: unknown) => {
+      entry.op = 'insert';
+      entry.payload = payload;
+      return b;
+    },
+    update: (payload: unknown) => {
+      entry.op = 'update';
+      entry.payload = payload;
+      return b;
+    },
+    eq: (col: string, val: unknown) => {
+      entry.filters.push([col, val]);
+      return b;
+    },
+    single: async () => insertResult,
+    maybeSingle: async () => ({ data: null, error: null }),
+    then: (resolve: (v: unknown) => void) => resolve({ data: selectRows, error: null }),
+  });
+  return b;
+}
+
+const fakeClient = {
+  from: (table: string) => builder(table),
+  rpc: vi.fn(async () => ({ data: null, error: null })),
+};
+
+vi.mock('../lib/supabase', () => ({
+  isSupabaseConfigured: true,
+  getSupabaseClient: () => fakeClient,
+  requireSupabaseClient: () => fakeClient,
+  RECOVERY_LINK_DETECTED: false,
+  AUTH_LINK_ERROR: false,
+}));
+
+const { dataService, SELF_CHARGE_MESSAGE, SELF_CONSULTORIA_MESSAGE } = await import('./dataService');
+const { asStudentMode } = await import('../context/AuthContext');
+
+const PERSONAL: UserProfile = {
+  id: 'tr-1',
+  role: 'personal',
+  fullName: 'Marcos Personal',
+  email: 'marcos@x.com',
+  ownStudentRecordId: 'st-self',
+  ownStudentTrainerId: 'tr-1',
+};
+
+const studentInput = {
+  fullName: 'Marcos',
+  email: '',
+  phone: '(11) 99999-0000',
+  status: 'ativo' as const,
+  planName: 'x',
+  frequencyPerWeek: 3,
+  goal: 'x',
+  nextAssessmentDue: '2027-01-10',
+};
+
+beforeEach(() => {
+  calls.length = 0;
+  selectRows = [];
+  vi.spyOn(dataService, 'logActivity').mockResolvedValue(undefined as never);
+});
+
+describe('conta dupla — cadastro do aluno', () => {
+  it('próprio e-mail: ficha nasce vinculada, ativa e sem convite', async () => {
+    insertResult = {
+      data: { id: 'st-self', trainer_id: 'tr-1', user_id: 'tr-1', full_name: 'Marcos', email: 'marcos@x.com', invite_status: 'ativo' },
+      error: null,
+    };
+    const created = await dataService.createStudent(
+      { ...PERSONAL, ownStudentRecordId: undefined },
+      { ...studentInput, email: '  Marcos@X.com ' }
+    );
+    const payload = calls.find((c) => c.op === 'insert')!.payload as Record<string, unknown>;
+    expect(payload).toMatchObject({
+      trainer_id: 'tr-1',
+      user_id: 'tr-1',
+      invite_status: 'ativo',
+      invite_token: null,
+      email: 'marcos@x.com',
+    });
+    expect(payload).not.toHaveProperty('invited_at');
+    expect(created.userId).toBe('tr-1');
+  });
+
+  it('e-mail de terceiro: convite normal, sem vínculo', async () => {
+    insertResult = {
+      data: { id: 'st-2', trainer_id: 'tr-1', user_id: null, full_name: 'Bia', email: 'bia@x.com', invite_status: 'pendente', invite_token: 'tok' },
+      error: null,
+    };
+    await dataService.createStudent(PERSONAL, { ...studentInput, email: 'bia@x.com' });
+    const payload = calls.find((c) => c.op === 'insert')!.payload as Record<string, unknown>;
+    expect(payload).not.toHaveProperty('user_id');
+    expect(payload.invite_status).toBe('pendente');
+    expect(typeof payload.invite_token).toBe('string');
+  });
+
+  it('conta já é aluna de outro personal: mensagem clara', async () => {
+    insertResult = {
+      data: null,
+      error: { code: '23505', message: 'duplicate key value violates unique constraint "students_user_id_key"' },
+    };
+    await expect(
+      dataService.createStudent({ ...PERSONAL, ownStudentRecordId: undefined }, { ...studentInput, email: 'marcos@x.com' })
+    ).rejects.toThrow(/já está vinculada como aluno de outro personal/);
+  });
+});
+
+describe('conta dupla — bom senso na própria ficha', () => {
+  it('não cria cobrança para a própria ficha', async () => {
+    await expect(
+      dataService.createPayment(PERSONAL, {
+        studentId: 'st-self',
+        referenceMonth: '2026-12',
+        description: 'x',
+        amountCents: 100,
+        dueDate: '2026-12-20',
+      })
+    ).rejects.toThrow(SELF_CHARGE_MESSAGE);
+    expect(calls.some((c) => c.op === 'insert')).toBe(false);
+  });
+
+  it('não agenda consultoria consigo (nem como aluno, nem como personal)', async () => {
+    const asAluno = asStudentMode(PERSONAL);
+    await expect(
+      dataService.solicitarConsultoria(asAluno, { personalId: 'tr-1', dataHora: '2027-01-01T10:00:00Z', modo: 'online', objetivo: 'teste' })
+    ).rejects.toThrow(SELF_CONSULTORIA_MESSAGE);
+    await expect(
+      dataService.agendarConsultoriaParaAluno(PERSONAL, { studentId: 'st-self', dataHora: '2027-01-01T10:00:00Z', modo: 'online', objetivo: 'teste' })
+    ).rejects.toThrow(SELF_CONSULTORIA_MESSAGE);
+    expect(fakeClient.rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('conta dupla — modo aluno', () => {
+  it('modo aluno vira role aluno com a ficha vinculada, sem mudar a conta', () => {
+    const asAluno = asStudentMode(PERSONAL);
+    expect(asAluno).toMatchObject({ id: 'tr-1', role: 'aluno', accountRole: 'personal', studentRecordId: 'st-self', selfCoached: true });
+    expect(PERSONAL.role).toBe('personal');
+    expect(asStudentMode({ ...PERSONAL, ownStudentTrainerId: 'tr-9' }).selfCoached).toBe(false);
+  });
+
+  it('guarda de aluno aceita personal em modo aluno (nascimento/sexo dele mesmo)', async () => {
+    const asAluno = asStudentMode(PERSONAL);
+    await expect(dataService.updateMyBasicData(PERSONAL, { birthDate: '1993-05-01', sex: 'M' })).rejects.toThrow(
+      /Apenas o aluno/
+    );
+    const updated = await dataService.updateMyBasicData(asAluno, { birthDate: '1993-05-01', sex: 'M' });
+    expect(updated.birthDate).toBe('1993-05-01');
+  });
+
+  it('leituras do modo aluno filtram pela própria ficha (o RLS de personal vê todos os alunos dele)', async () => {
+    const asAluno = asStudentMode(PERSONAL);
+    await dataService.listWorkoutPlans(asAluno);
+    await dataService.listCheckinsOnline(asAluno, 'st-outro');
+    await dataService.listPayments(asAluno);
+    await dataService.listStudents(asAluno);
+    const byTable = (t: string) => calls.filter((c) => c.table === t).flatMap((c) => c.filters);
+    expect(byTable('workout_plans')).toContainEqual(['student_id', 'st-self']);
+    expect(byTable('workout_checkins')).toContainEqual(['student_id', 'st-self']);
+    expect(byTable('workout_checkins')).not.toContainEqual(['student_id', 'st-outro']);
+    expect(byTable('student_payments')).toContainEqual(['student_id', 'st-self']);
+    expect(byTable('students')).toContainEqual(['user_id', 'tr-1']);
+    // Personal no modo personal: sem filtro forçado
+    calls.length = 0;
+    await dataService.listWorkoutPlans(PERSONAL);
+    expect(byTable('workout_plans')).toEqual([]);
+  });
+});

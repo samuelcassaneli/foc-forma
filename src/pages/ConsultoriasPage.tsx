@@ -14,7 +14,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import { ConsultoriaRequestForm } from '../components/ConsultoriaRequestForm';
-import { dataService } from '../services/dataService';
+import { dataService, isOwnStudentRecord } from '../services/dataService';
 import {
   canMarkDone,
   consultoriaStatusLabel,
@@ -90,9 +90,14 @@ export function ConsultoriasPage() {
     void load();
     if (!user) return;
     if (user.role === 'aluno') {
-      dataService.getMyTrainerSummary(user).then(setTrainer).catch(() => setTrainer(null));
+      // Aluno de si mesmo (conta dupla): sem consultoria consigo
+      if (user.selfCoached) setTrainer(null);
+      else dataService.getMyTrainerSummary(user).then(setTrainer).catch(() => setTrainer(null));
     } else if (user.role === 'personal') {
-      dataService.listStudents(user).then(setStudents).catch(() => setStudents([]));
+      dataService
+        .listStudents(user)
+        .then((list) => setStudents(list.filter((s) => !isOwnStudentRecord(user, s))))
+        .catch(() => setStudents([]));
     }
   }, [user?.id]);
 
@@ -209,7 +214,18 @@ export function ConsultoriasPage() {
         />
       )}
 
-      {!isTrainer && !trainer && (
+      {!isTrainer && user?.selfCoached && (
+        <p className="rounded-xl border border-[#dce1de] bg-white p-4 text-sm text-[#4a5058]">
+          Você é o seu próprio personal, então não há consultoria consigo mesmo. Para uma consultoria
+          com outro profissional, escolha um em{' '}
+          <Link to="/app/personais" className="font-semibold text-[#0E7482] hover:underline">
+            Encontre seu personal
+          </Link>
+          .
+        </p>
+      )}
+
+      {!isTrainer && !trainer && !user?.selfCoached && (
         <p className="rounded-xl border border-[#dce1de] bg-white p-4 text-sm text-[#4a5058]">
           Ainda sem personal? Escolha um em{' '}
           <Link to="/app/personais" className="font-semibold text-[#0E7482] hover:underline">

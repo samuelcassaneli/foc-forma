@@ -101,6 +101,7 @@ export function isoToLocalInput(iso: string): string {
 }
 
 const ERROR_MESSAGES: Array<[RegExp, string]> = [
+  [/CONSULTORIA_CONSIGO/, 'Você não agenda consultoria consigo mesmo.'],
   [/PERSONAL_INDISPONIVEL/, 'Este personal não está recebendo agendamentos no momento.'],
   [/SOMENTE_ALUNO/, 'Entre com uma conta de aluno para agendar.'],
   [/HORARIO_INVALIDO/, 'Escolha um horário a partir de 30 minutos a partir de agora (até 120 dias).'],

@@ -250,6 +250,30 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   convite: true,
 };
 
+/**
+ * Conta dupla (personal em modo aluno): o RLS de personal enxerga todos os alunos dele, então as
+ * leituras do modo aluno filtram sempre pela própria ficha. Aluno comum e personal: sem mudança.
+ */
+export const SELF_CHARGE_MESSAGE = 'Você não cobra de si mesmo: esta é a sua própria ficha de aluno.';
+export const SELF_CONSULTORIA_MESSAGE = 'Você não agenda consultoria consigo mesmo.';
+const NO_STUDENT_ID = '00000000-0000-0000-0000-000000000000';
+function isDualStudentMode(actor: UserProfile): boolean {
+  return actor.role === 'aluno' && Boolean(actor.accountRole);
+}
+function ownStudentScope(actor: UserProfile, studentId?: string): string | undefined {
+  if (!isDualStudentMode(actor)) return studentId;
+  return actor.studentRecordId ?? NO_STUDENT_ID;
+}
+/** Cache offline separado por modo (mesma conta, dados de personal x dados de aluno). */
+function modeCacheKey(actor: UserProfile, key: string): string {
+  return isDualStudentMode(actor) ? `aluno:${key}` : key;
+}
+
+/** Ficha de aluno da própria conta (personal treinando consigo mesmo ou com outro personal). */
+export function isOwnStudentRecord(actor: UserProfile, student: { userId?: string }): boolean {
+  return Boolean(student.userId) && student.userId === actor.id;
+}
+
 /** Linha de public.profiles -> UserProfile (sessão real e modo "Ver como" do admin). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function profileRowToUser(
@@ -437,6 +461,17 @@ export const dataService = {
       }
     }
 
+    // Conta dupla: personal/admin que também é aluno (ficha com students.user_id = a conta)
+    let ownStudent: { id: string; trainer_id: string } | null = null;
+    if (profile.role !== 'aluno') {
+      const { data: own } = await supabase
+        .from('students')
+        .select('id, trainer_id')
+        .eq('user_id', data.user.id)
+        .maybeSingle();
+      ownStudent = own ?? null;
+    }
+
     // CPF do personal (migração 009): só se sabe SE existe; o número nunca sai do banco aqui
     let cpfRegistered: boolean | undefined;
     if (profile.role === 'personal') {
@@ -449,7 +484,12 @@ export const dataService = {
       cpfRegistered = sensErr ? false : Boolean(sens);
     }
 
-    return profileRowToUser(profile, data.user.email, studentRecordId, cpfRegistered);
+    const sessionUser = profileRowToUser(profile, data.user.email, studentRecordId, cpfRegistered);
+    if (ownStudent) {
+      sessionUser.ownStudentRecordId = ownStudent.id;
+      sessionUser.ownStudentTrainerId = ownStudent.trainer_id;
+    }
+    return sessionUser;
   },
 
   async signIn(email: string, password: string): Promise<UserProfile> {
@@ -1196,7 +1236,7 @@ export const dataService = {
   // ALUNOS (RLS no Postgres: personal vê seus alunos; aluno vê só seu registro)
   // --------------------------------------------------------------------------
   async listStudents(actor: UserProfile): Promise<Student[]> {
-    return this.offlineRead(actor.id, 'students', async () => {
+    return this.offlineRead(actor.id, modeCacheKey(actor, 'students'), async () => {
       const supabase = requireSupabaseClient();
       const query = supabase.from('students').select('*').order('full_name');
       const { data, error } =
@@ -1226,10 +1266,14 @@ export const dataService = {
 
     const supabase = requireSupabaseClient();
     const inviteToken = generateInviteToken();
+    const cleanEmail = input.email.trim().toLowerCase();
+    // Conta dupla: o personal cadastrou o próprio e-mail — a ficha já nasce vinculada a ele
+    // (sem convite pendente e sem e-mail de ativação). E-mail de terceiro segue o convite normal.
+    const isSelf = Boolean(actor.email) && cleanEmail === actor.email.trim().toLowerCase();
     const basePayload = {
       trainer_id: actor.id,
       full_name: input.fullName.trim(),
-      email: input.email.trim().toLowerCase(),
+      email: cleanEmail,
       phone: input.phone.trim(),
       // Vazio fica vazio: nunca inventar nascimento/sexo (o aluno informa no onboarding)
       birth_date: input.birthDate || null,
@@ -1245,16 +1289,25 @@ export const dataService = {
 
     let { data, error } = await supabase
       .from('students')
-      .insert({
-        ...basePayload,
-        invite_token: inviteToken,
-        invite_status: 'pendente',
-        invited_at: new Date().toISOString(),
-      })
+      .insert(
+        isSelf
+          ? { ...basePayload, user_id: actor.id, invite_token: null, invite_status: 'ativo' }
+          : {
+              ...basePayload,
+              invite_token: inviteToken,
+              invite_status: 'pendente',
+              invited_at: new Date().toISOString(),
+            }
+      )
       .select()
       .single();
 
-    if (error && /column .* does not exist/i.test(error.message)) {
+    if (isSelf && error?.code === '23505' && /user_id/i.test(`${error.message} ${error.details ?? ''}`)) {
+      throw new Error(
+        'Sua conta já está vinculada como aluno de outro personal. Uma conta tem uma ficha de aluno só.'
+      );
+    }
+    if (!isSelf && error && /column .* does not exist/i.test(error.message)) {
       const retry = await supabase.from('students').insert(basePayload).select().single();
       data = retry.data;
       error = retry.error;
@@ -1265,6 +1318,10 @@ export const dataService = {
     }
     if (error || !data) throw new Error('Não foi possível salvar o aluno. Tente novamente.');
     const created = mapStudentRow(data);
+    if (isSelf) {
+      void this.logActivity('convite', 'Personal se cadastrou como o próprio aluno', {});
+      return created;
+    }
     void this.logActivity('convite', `Convite criado para ${created.fullName}`, {
       studentEmail: created.email,
     });
@@ -1668,8 +1725,9 @@ export const dataService = {
   // --------------------------------------------------------------------------
   // FICHAS DE TREINO
   // --------------------------------------------------------------------------
-  async listWorkoutPlans(actor: UserProfile, studentId?: string): Promise<WorkoutPlan[]> {
-    return this.offlineRead(actor.id, `plans:${studentId ?? 'all'}`, async () => {
+  async listWorkoutPlans(actor: UserProfile, requestedStudentId?: string): Promise<WorkoutPlan[]> {
+    const studentId = ownStudentScope(actor, requestedStudentId);
+    return this.offlineRead(actor.id, modeCacheKey(actor, `plans:${studentId ?? 'all'}`), async () => {
       const supabase = requireSupabaseClient();
       let query = supabase
         .from('workout_plans')
@@ -1808,7 +1866,8 @@ export const dataService = {
   // CHECK-INS DE TREINO
   // --------------------------------------------------------------------------
   /** Check-ins do servidor (ou do cache offline) + check-ins feitos offline ainda na fila. */
-  async listCheckins(actor: UserProfile, studentId?: string): Promise<WorkoutCheckin[]> {
+  async listCheckins(actor: UserProfile, requestedStudentId?: string): Promise<WorkoutCheckin[]> {
+    const studentId = ownStudentScope(actor, requestedStudentId);
     const base = await this.listCheckinsOnline(actor, studentId);
     const pending = this.getPendingCheckins(actor).filter(
       (c) => !studentId || c.studentId === studentId
@@ -1821,8 +1880,12 @@ export const dataService = {
     return [...pending, ...base.filter((c) => !pending.some((p) => sameSlot(p, c)))];
   },
 
-  async listCheckinsOnline(actor: UserProfile, studentId?: string): Promise<WorkoutCheckin[]> {
-    return this.offlineRead(actor.id, `checkins:${studentId ?? 'all'}`, async () => {
+  async listCheckinsOnline(
+    actor: UserProfile,
+    requestedStudentId?: string
+  ): Promise<WorkoutCheckin[]> {
+    const studentId = ownStudentScope(actor, requestedStudentId);
+    return this.offlineRead(actor.id, modeCacheKey(actor, `checkins:${studentId ?? 'all'}`), async () => {
       const supabase = requireSupabaseClient();
       let query = supabase
         .from('workout_checkins')
@@ -1984,7 +2047,11 @@ export const dataService = {
   // --------------------------------------------------------------------------
   // AVALIAÇÕES FÍSICAS E FOTOS DE EVOLUÇÃO (COM GUARDA LGPD)
   // --------------------------------------------------------------------------
-  async listAssessments(actor: UserProfile, studentId?: string): Promise<PhysicalAssessment[]> {
+  async listAssessments(
+    actor: UserProfile,
+    requestedStudentId?: string
+  ): Promise<PhysicalAssessment[]> {
+    const studentId = ownStudentScope(actor, requestedStudentId);
     const supabase = requireSupabaseClient();
     let query = supabase
       .from('assessments')
@@ -2209,7 +2276,8 @@ export const dataService = {
   // --------------------------------------------------------------------------
   // GESTÃO DE PAGAMENTOS (Personal gerencia; Aluno visualiza e paga no app)
   // --------------------------------------------------------------------------
-  async listPayments(actor: UserProfile, studentId?: string): Promise<StudentPayment[]> {
+  async listPayments(actor: UserProfile, requestedStudentId?: string): Promise<StudentPayment[]> {
+    const studentId = ownStudentScope(actor, requestedStudentId);
     const supabase = requireSupabaseClient();
     let query = supabase
       .from('student_payments')
@@ -2273,6 +2341,9 @@ export const dataService = {
     if (actor.role !== 'personal') {
       throw new Error('Apenas o personal trainer pode gerar cobranças.');
     }
+    if (actor.ownStudentRecordId && input.studentId === actor.ownStudentRecordId) {
+      throw new Error(SELF_CHARGE_MESSAGE);
+    }
     const supabase = requireSupabaseClient();
     const { data, error } = await supabase
       .from('student_payments')
@@ -2289,6 +2360,7 @@ export const dataService = {
       })
       .select()
       .single();
+    if (error && /AUTO_COBRANCA/.test(error.message)) throw new Error(SELF_CHARGE_MESSAGE);
     if (error || !data) throw new Error(error?.message || 'Erro ao criar cobrança.');
     void this.logActivity('pagamento', `Cobrança criada: ${data.description}`, {
       amountCents: Number(data.amount_cents),
@@ -2714,6 +2786,7 @@ export const dataService = {
     input: { personalId: string; dataHora: string; modo: ConsultoriaModo; objetivo: string }
   ): Promise<string> {
     if (actor.role !== 'aluno') throw new Error('Entre com uma conta de aluno para agendar.');
+    if (input.personalId === actor.id) throw new Error(SELF_CONSULTORIA_MESSAGE);
     if (!input.objetivo.trim()) throw new Error('Descreva o objetivo da consultoria.');
     const id = String(
       await this.consultoriaRpc('solicitar_consultoria', {
@@ -2740,6 +2813,9 @@ export const dataService = {
     }
   ): Promise<string> {
     if (actor.role !== 'personal') throw new Error('Apenas o personal agenda para um aluno.');
+    if (actor.ownStudentRecordId && input.studentId === actor.ownStudentRecordId) {
+      throw new Error(SELF_CONSULTORIA_MESSAGE);
+    }
     const id = String(
       await this.consultoriaRpc('personal_agendar_consultoria', {
         p_student_id: input.studentId,

@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { BillingAlertsBanner } from './BillingAlertsBanner';
+import { AccessModeMenuButton } from './AccessModeSwitch';
 import { useAuth } from '../context/AuthContext';
 import { BrandMark } from './ui';
 
@@ -91,9 +92,19 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const isAdmin = user.role === 'admin';
   const isTrainer = user.role === 'personal';
-  const navItems = isAdmin ? ADMIN_NAV : isTrainer ? TRAINER_NAV : STUDENT_NAV;
+  // Aluno de si mesmo (conta dupla): sem cobrança para si, então sem Pagamentos
+  const studentNav = user.selfCoached
+    ? STUDENT_NAV.filter((item) => item.to !== '/app/aluno/pagamentos')
+    : STUDENT_NAV;
+  const navItems = isAdmin ? ADMIN_NAV : isTrainer ? TRAINER_NAV : studentNav;
   const primarySet = new Set(
-    isAdmin ? ['/app/admin'] : isTrainer ? TRAINER_MOBILE_PRIMARY : STUDENT_MOBILE_PRIMARY
+    isAdmin
+      ? ['/app/admin']
+      : isTrainer
+        ? TRAINER_MOBILE_PRIMARY
+        : user.selfCoached
+          ? [...STUDENT_MOBILE_PRIMARY, '/app/aluno/avaliacoes']
+          : STUDENT_MOBILE_PRIMARY
   );
   const mobileNavItems = navItems.filter((item) => primarySet.has(item.to)).slice(0, 5);
 
@@ -117,7 +128,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 ? 'Área do Dono · Admin'
                 : isTrainer
                   ? 'Área do Personal Trainer'
-                  : 'Área do Aluno'}
+                  : user.accountRole
+                    ? 'Área do Aluno · sua conta de personal'
+                    : 'Área do Aluno'}
             </p>
             <p className="truncate text-sm font-semibold text-[#f7f8f7] mt-0.5">
               {user.fullName}
@@ -151,7 +164,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-[#272b33] p-3">
+        <div className="border-t border-[#272b33] p-3 space-y-1">
+          <AccessModeMenuButton />
           <button
             type="button"
             onClick={handleLogout}
@@ -202,6 +216,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             aria-label="Menu completo"
             className="border-b border-[#dce1de] bg-white px-4 py-3 shadow-sm md:hidden"
           >
+            <div className="mb-2">
+              <AccessModeMenuButton tone="light" onDone={() => setMobileMenuOpen(false)} />
+            </div>
             <div className="grid grid-cols-2 gap-1.5">
               {navItems.map((item) => {
                 const Icon = item.icon;

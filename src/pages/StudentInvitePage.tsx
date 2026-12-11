@@ -21,7 +21,7 @@ import { isTurnstileEnabled } from '../lib/turnstile';
 export function StudentInvitePage() {
   const { token = '' } = useParams();
   const navigate = useNavigate();
-  const { user, signIn, acceptStudentInviteSignUp, refreshSession } = useAuth();
+  const { user, signIn, acceptStudentInviteSignUp, refreshSession, switchAccessMode } = useAuth();
 
   const [invite, setInvite] = useState<StudentInviteInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,10 +45,18 @@ export function StudentInvitePage() {
         if (!active) return;
         setInvite(info);
         // Se o aluno já estiver autenticado (ex.: voltou do link de confirmação de e-mail), vincula direto
-        if (info && user && user.role === 'aluno') {
+        // Conta dupla: personal/admin sem ficha de aluno aceita convite feito para o próprio e-mail
+        const accountAcceptsAsStudent =
+          user &&
+          user.role !== 'aluno' &&
+          !user.ownStudentRecordId &&
+          info &&
+          user.email.toLowerCase() === info.studentEmail.toLowerCase();
+        if (info && user && (user.role === 'aluno' || accountAcceptsAsStudent)) {
           const linked = await dataService.acceptStudentInviteExistingSession(token);
           if (linked) {
             await refreshSession();
+            if (accountAcceptsAsStudent) switchAccessMode('aluno');
             navigate(appPath('/aluno'), { replace: true });
           } else if (active) {
             // Antes falhava em silêncio: explica por que o vínculo não aconteceu

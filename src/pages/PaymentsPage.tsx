@@ -13,7 +13,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import { EmptyStudentState } from '../components/EmptyStudentState';
-import { dataService } from '../services/dataService';
+import { dataService, isOwnStudentRecord } from '../services/dataService';
 import type {
   PaymentMethod,
   PaymentStatus,
@@ -79,10 +79,12 @@ export function PaymentsPage() {
         dataService.listStudents(user),
         dataService.listPayments(user),
       ]);
-      setStudents(stList);
+      // Sem cobrança para si mesmo: a própria ficha de aluno (conta dupla) fica fora da lista
+      const billable = stList.filter((s) => !isOwnStudentRecord(user, s));
+      setStudents(billable);
       setPayments(payList);
-      if (!studentId && stList[0]) {
-        setStudentId(stList[0].id);
+      if (!studentId && billable[0]) {
+        setStudentId(billable[0].id);
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erro ao carregar pagamentos.';
@@ -213,6 +215,21 @@ export function PaymentsPage() {
       setNotifyingId(null);
     }
   };
+
+  // Conta dupla: aluno de si mesmo não tem mensalidade (rota direta cai aqui)
+  if (user?.selfCoached) {
+    return (
+      <div className="space-y-4">
+        <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          Meus Pagamentos
+        </h1>
+        <p className="rounded-xl border border-[#dce1de] bg-white p-5 text-sm text-[#4a5058]">
+          Sem cobrança: você é o seu próprio personal. Mensalidades aparecem aqui só quando outro
+          personal acompanha você.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

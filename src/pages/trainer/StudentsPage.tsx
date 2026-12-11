@@ -33,7 +33,7 @@ import { assertValidPhone } from '../../domain/phone';
 type StudentsTab = 'alunos' | 'convites' | 'solicitacoes';
 
 export function StudentsPage() {
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -151,6 +151,25 @@ export function StudentsPage() {
         nextAssessmentDue,
         notes,
       });
+
+      // Conta dupla: o próprio e-mail vira a sua ficha de aluno, já ativa (sem convite)
+      if (created.userId && created.userId === user.id) {
+        await refreshSession();
+        await loadAll();
+        setFullName('');
+        setEmail('');
+        setPhone('');
+        setNotes('');
+        setShowForm(false);
+        if (searchParams.get('novo')) {
+          setSearchParams({});
+        }
+        const selfNote =
+          'A ficha já está ativa, sem convite. Monte seu treino aqui e use "Entrar como Aluno" no menu para treinar.';
+        setFeedback(`Você se cadastrou como seu próprio aluno. ${selfNote}`);
+        toast.success('Você se cadastrou como seu próprio aluno', selfNote);
+        return;
+      }
 
       let inviteNote = 'Link único e QR Code prontos abaixo para enviar no WhatsApp.';
       if (sendInviteOnCreate) {
@@ -731,6 +750,9 @@ export function StudentsPage() {
                       <StatusBadge tone={student.status === 'ativo' ? 'success' : 'neutral'}>
                         {student.status === 'ativo' ? 'Ativo' : 'Pausado'}
                       </StatusBadge>
+                      {user && student.userId === user.id && (
+                        <StatusBadge tone="brand">Você (sua ficha de aluno)</StatusBadge>
+                      )}
                       {!student.userId ? (
                         <StatusBadge tone="warning">Convite pendente</StatusBadge>
                       ) : student.onboardingCompleted ? (

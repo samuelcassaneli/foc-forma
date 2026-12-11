@@ -256,7 +256,8 @@ export function PublicTrainerProfilePage() {
               Quero treinar com ele
             </Button>
 
-            {user?.role !== 'personal' && user?.role !== 'admin' && (
+            {/* Sem consultoria consigo mesmo (conta dupla em modo aluno no próprio perfil) */}
+            {user?.role !== 'personal' && user?.role !== 'admin' && user?.id !== profile.id && (
               <Button
                 type="button"
                 variant="secondary"

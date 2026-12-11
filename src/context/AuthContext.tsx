@@ -1,6 +1,17 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import { dataService } from '../services/dataService';
 import type { UserProfile } from '../types/domain';
+
+/** Conta dupla: modo de tela da mesma conta (o papel no banco não muda). */
+export type AccessMode = 'personal' | 'aluno';
 
 type SignUpResult = { user: UserProfile | null; emailConfirmationRequired: boolean };
 
@@ -27,6 +38,34 @@ interface AuthContextValue {
   viewAs: UserProfile | null;
   startViewAs: (target: UserProfile) => void;
   stopViewAs: () => void;
+  /** Conta dupla: personal/admin com ficha de aluno vinculada (escolhe o modo ao entrar). */
+  isDualAccount: boolean;
+  /** Modo atual da conta dupla (null = ainda não escolheu neste aparelho). */
+  accessMode: AccessMode | null;
+  /** Troca o modo sem deslogar e lembra a escolha neste aparelho. */
+  switchAccessMode: (mode: AccessMode) => void;
+}
+
+const ACCESS_MODE_PREFIX = 'foc_access_mode:';
+
+function readStoredAccessMode(userId: string): AccessMode | null {
+  try {
+    const raw = window.localStorage.getItem(`${ACCESS_MODE_PREFIX}${userId}`);
+    return raw === 'aluno' || raw === 'personal' ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Mesma conta vista como aluno: só contexto de tela; o RLS continua sendo a barreira. */
+export function asStudentMode(account: UserProfile): UserProfile {
+  return {
+    ...account,
+    role: 'aluno',
+    accountRole: account.role,
+    studentRecordId: account.ownStudentRecordId,
+    selfCoached: account.ownStudentTrainerId === account.id,
+  };
 }
 
 const VIEW_AS_KEY = 'foc_view_as';
@@ -75,6 +114,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     dataService.setViewAsReadOnly(false);
     setViewAsTarget(null);
   }, []);
+  const isDualAccount = Boolean(user && user.role !== 'aluno' && user.ownStudentRecordId);
+  const [modeChoice, setModeChoice] = useState<{ userId: string; mode: AccessMode | null } | null>(
+    null
+  );
+  const accessMode: AccessMode | null =
+    isDualAccount && user
+      ? modeChoice?.userId === user.id
+        ? modeChoice.mode
+        : readStoredAccessMode(user.id)
+      : null;
+
+  const switchAccessMode = useCallback(
+    (mode: AccessMode) => {
+      if (!user) return;
+      try {
+        window.localStorage.setItem(`${ACCESS_MODE_PREFIX}${user.id}`, mode);
+      } catch {
+        // segue só em memória
+      }
+      setModeChoice({ userId: user.id, mode });
+    },
+    [user]
+  );
+
+  // Memorizado: telas com useEffect([user]) não podem receber objeto novo a cada render
+  const studentModeUser = useMemo(
+    () => (isDualAccount && accessMode === 'aluno' && user ? asStudentMode(user) : null),
+    [isDualAccount, accessMode, user]
+  );
+
   const [loading, setLoading] = useState(true);
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -174,11 +243,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider
       value={{
-        user: viewAs ?? user,
+        user: viewAs ?? studentModeUser ?? user,
         realUser: user,
         viewAs,
         startViewAs,
         stopViewAs,
+        isDualAccount,
+        accessMode,
+        switchAccessMode,
         loading,
         isSupabaseReady: dataService.isSupabaseReady(),
         isOnline,
