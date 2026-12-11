@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './components/ToastProvider';
 import { AppShell } from './components/AppShell';
 import { TrainerPaywallGate } from './components/TrainerPaywallGate';
+import { StudentBasicDataStep } from './components/StudentBasicDataStep';
 import { SubscriptionAccessContext } from './context/SubscriptionAccessContext';
 import { LandingPage } from './pages/LandingPage';
 import { SubscribePage } from './pages/SubscribePage';
@@ -126,9 +127,13 @@ function RoleRoute({
     }
   }
 
+  // F5: aluno sem personal informa nascimento e sexo antes de usar o app (nada inventado)
+  const needsBasicData =
+    user.role === 'aluno' && !viewAs && !user.studentRecordId && (!user.birthDate || !user.sex);
+
   return (
     <SubscriptionAccessContext.Provider value={{ access: subAccess, refresh: checkSubscription }}>
-      <AppShell>{children}</AppShell>
+      <AppShell>{needsBasicData ? <StudentBasicDataStep /> : children}</AppShell>
     </SubscriptionAccessContext.Provider>
   );
 }

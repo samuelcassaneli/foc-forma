@@ -11,7 +11,14 @@ import type { Consultoria, Student, UserProfile } from './types/domain';
 // Fluxo de consultoria agendada (foc-forma-consultoria.md) com um "banco" em memória que segue
 // as mesmas regras das RPCs da migração 024 (status, dono, link https).
 
-const ALUNO: UserProfile = { id: 'al-1', role: 'aluno', fullName: 'Ana Souza', email: 'ana@x.com' };
+const ALUNO: UserProfile = {
+  id: 'al-1',
+  role: 'aluno',
+  fullName: 'Ana Souza',
+  email: 'ana@x.com',
+  birthDate: '1998-03-10',
+  sex: 'F',
+};
 const PERSONAL: UserProfile = {
   id: 'tr-1',
   role: 'personal',
@@ -160,7 +167,15 @@ function setupFakeBackend() {
     return id;
   });
   vi.spyOn(dataService, 'ensureStudentForConsultoria').mockImplementation(async (_actor, c) => {
-    const student: Student = { ...STUDENT, id: 'st-novo', userId: undefined, fullName: c.alunoNome, email: c.alunoEmail };
+    const student: Student = {
+      ...STUDENT,
+      id: 'st-novo',
+      userId: undefined,
+      fullName: c.alunoNome,
+      email: c.alunoEmail,
+      birthDate: undefined,
+      sex: undefined,
+    };
     students = [...students, student];
     return { student, created: true };
   });
@@ -402,5 +417,33 @@ describe('Consultoria agendada — fluxo completo', () => {
     renderAs(ALUNO, '/app/entrar?voltar=https%3A%2F%2Fevil.example');
     await waitFor(() => expect(screen.queryByText(/Entrar no FOC Forma/i)).not.toBeInTheDocument());
     expect(screen.getAllByText(/Meu Treino/i).length).toBeGreaterThan(0);
+  });
+
+  it('F5: aluno sem personal informa nascimento e sexo antes de usar o app (campos vazios, nada pré-preenchido)', async () => {
+    const semDados: UserProfile = { id: 'al-5', role: 'aluno', fullName: 'Caio Novo', email: 'caio@x.com' };
+    const update = vi
+      .spyOn(dataService, 'updateMyBasicData')
+      .mockResolvedValue({ ...semDados, birthDate: '2000-02-29', sex: 'M' });
+    renderAs(semDados, '/app/aluno/consultorias');
+    const form = await screen.findByRole('form', { name: /Seus dados/i });
+    expect(within(form).getByLabelText(/Data de nascimento/i)).toHaveValue('');
+    expect(within(form).getByLabelText(/Sexo biológico/i)).toHaveValue('');
+    fireEvent.click(within(form).getByRole('button', { name: /Salvar e continuar/i }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(update).not.toHaveBeenCalled(); // vazio não salva (campos obrigatórios)
+    fireEvent.change(within(form).getByLabelText(/Data de nascimento/i), { target: { value: '2000-02-29' } });
+    fireEvent.change(within(form).getByLabelText(/Sexo biológico/i), { target: { value: 'M' } });
+    fireEvent.click(within(form).getByRole('button', { name: /Salvar e continuar/i }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(semDados, { birthDate: '2000-02-29', sex: 'M' })
+    );
+  });
+
+  it('F5: aluno vindo da consultoria aparece para o personal com nascimento e sexo "não informado"', async () => {
+    students = [{ ...STUDENT, id: 'st-cons', userId: undefined, birthDate: undefined, sex: undefined, fullName: 'Ana Souza' }];
+    vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
+    renderAs(PERSONAL, '/app/personal/alunos');
+    expect(await screen.findByText(/Nascimento não informado · Sexo não informado/i)).toBeInTheDocument();
+    expect(screen.queryByText(/1995/)).not.toBeInTheDocument();
   });
 });

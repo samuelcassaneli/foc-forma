@@ -432,3 +432,48 @@ describe('DataService — Consultoria agendada', () => {
     notify.mockRestore();
   });
 });
+
+describe('DataService — F5: nunca inventar nascimento/sexo do aluno', () => {
+  const trainer: UserProfile = { id: 'tr-1', role: 'personal', fullName: 'Paula', email: 'p@x.com' };
+
+  it('Criar treino a partir da consultoria cadastra o aluno sem nascimento nem sexo', async () => {
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+    const create = vi.spyOn(dataService, 'createStudent').mockImplementation(async (_a, input) => ({
+      ...(input as any),
+      id: 'st-1',
+      trainerId: 'tr-1',
+      lgpdHealthConsent: false,
+      lgpdPhotoConsent: false,
+      createdAt: '2026-12-11',
+    }));
+    vi.spyOn(dataService, 'sendStudentActivationEmail').mockResolvedValue(undefined);
+    await dataService.ensureStudentForConsultoria(trainer, {
+      id: 'c-1', personalId: 'tr-1', alunoId: 'al-1', alunoNome: 'Ana', alunoEmail: 'ana@x.com',
+      personalNome: 'Paula', dataHora: '2026-12-20T21:00:00Z', duracaoMin: 30, modo: 'online',
+      status: 'realizada', objetivo: 'hipertrofia', criadoPor: 'aluno', createdAt: '2026-12-11',
+    });
+    const payload = create.mock.calls[0][1] as Record<string, unknown>;
+    expect(payload.birthDate).toBeUndefined();
+    expect(payload.sex).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+
+  it('onboarding e avaliação recusam nascimento/sexo ausentes (sem valor padrão)', async () => {
+    await expect(
+      dataService.updateMyBasicData(studentActor, { birthDate: '', sex: 'F' })
+    ).rejects.toThrow(/nascimento/);
+    await expect(
+      dataService.updateMyBasicData(studentActor, { birthDate: '1999-01-01', sex: '' as never })
+    ).rejects.toThrow(/sexo/);
+    vi.spyOn(dataService, 'getStudentById').mockResolvedValue({
+      id: 'st-1', trainerId: 'tr-1', fullName: 'Ana', email: 'a@x.com', phone: '',
+      status: 'ativo', planName: 'x', frequencyPerWeek: 3, goal: 'x', nextAssessmentDue: '',
+      inviteStatus: 'ativo', lgpdHealthConsent: true, lgpdPhotoConsent: false, createdAt: '2026-12-11',
+    } as never);
+    await expect(
+      dataService.createAssessment(trainer, { studentId: 'st-1', assessedAt: '2026-12-11' } as never)
+    ).rejects.toThrow(/Falta a data de nascimento ou o sexo/);
+    vi.restoreAllMocks();
+  });
+});
+

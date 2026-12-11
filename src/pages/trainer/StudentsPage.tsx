@@ -22,7 +22,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ToastProvider';
 import { InviteQrPanel } from '../../components/InviteQrPanel';
-import { calculateAge } from '../../domain/assessment';
+import { formatAgeSex } from '../../domain/assessment';
 import { dataService } from '../../services/dataService';
 import type { Sex, Student, StudentStatus, TrainingRequest } from '../../types/domain';
 import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
@@ -58,8 +58,9 @@ export function StudentsPage() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [birthDate, setBirthDate] = useState('1996-06-15');
-  const [sex, setSex] = useState<Sex>('F');
+  // F5: nascimento/sexo opcionais aqui — vazios até o aluno informar no onboarding dele
+  const [birthDate, setBirthDate] = useState('');
+  const [sex, setSex] = useState<Sex | ''>('');
   const [planName, setPlanName] = useState('Presencial 3x/semana');
   const [frequencyPerWeek, setFrequencyPerWeek] = useState(3);
   const [goal, setGoal] = useState('Hipertrofia e condicionamento');
@@ -141,8 +142,8 @@ export function StudentsPage() {
         fullName,
         email,
         phone,
-        birthDate,
-        sex,
+        birthDate: birthDate || undefined,
+        sex: sex || undefined,
         status: 'ativo',
         planName,
         frequencyPerWeek,
@@ -424,22 +425,26 @@ export function StudentsPage() {
                 onChange={(e) => setFrequencyPerWeek(Number(e.target.value))}
               />
             </Field>
-            <Field label="Data de nascimento (editável no onboarding)" htmlFor="st-birth">
+            <Field
+              label="Data de nascimento (opcional)"
+              htmlFor="st-birth"
+              helper="Se não souber, deixe vazio: o aluno informa no onboarding."
+            >
               <TextInput
                 id="st-birth"
                 type="date"
-                required
                 value={birthDate}
                 onChange={(e) => setBirthDate(e.target.value)}
               />
             </Field>
-            <Field label="Sexo biológico (protocolo Pollock)" htmlFor="st-sex">
+            <Field label="Sexo biológico (opcional)" htmlFor="st-sex">
               <select
                 id="st-sex"
                 value={sex}
-                onChange={(e) => setSex(e.target.value as Sex)}
+                onChange={(e) => setSex(e.target.value as Sex | '')}
                 className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
               >
+                <option value="">Não informado (o aluno preenche)</option>
                 <option value="F">Feminino</option>
                 <option value="M">Masculino</option>
               </select>
@@ -749,8 +754,7 @@ export function StudentsPage() {
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#4a5058]">
                       <span>
-                        {calculateAge(student.birthDate)} anos ·{' '}
-                        {student.sex === 'F' ? 'Feminino' : 'Masculino'}
+                        {formatAgeSex(student.birthDate, student.sex)}
                       </span>
                       <span>
                         {student.planName} ({student.frequencyPerWeek}x/sem)

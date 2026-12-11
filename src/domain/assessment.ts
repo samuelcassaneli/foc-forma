@@ -22,6 +22,13 @@ export function calculateAge(birthDate: string, referenceDate?: string): number 
   return Math.max(12, Math.min(100, age));
 }
 
+/** "28 anos · Feminino"; o que não foi informado aparece como "não informado" (nunca inventado). */
+export function formatAgeSex(birthDate?: string, sex?: Sex, referenceDate?: string): string {
+  const age = birthDate ? `${calculateAge(birthDate, referenceDate)} anos` : 'Nascimento não informado';
+  const sexLabel = sex === 'F' ? 'Feminino' : sex === 'M' ? 'Masculino' : 'Sexo não informado';
+  return `${age} · ${sexLabel}`;
+}
+
 export function calculateBmi(weightKg: number, heightCm: number): {
   bmi: number;
   classification: string;

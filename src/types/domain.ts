@@ -49,6 +49,9 @@ export interface UserProfile {
   cpfRegistered?: boolean;
   createdAt?: string;
   studentRecordId?: string; // quando role === 'aluno', vincula ao registro em students
+  /** Aluno: nascimento e sexo informados por ele mesmo no onboarding (vazio = não informado). */
+  birthDate?: string;
+  sex?: Sex;
   publicSlug?: string;
   bio?: string;
   specialties?: string[];
@@ -99,8 +102,9 @@ export interface Student {
   fullName: string;
   email: string;
   phone: string;
-  birthDate: string; // YYYY-MM-DD
-  sex: Sex;
+  /** Vazio = ainda não informado pelo aluno (nunca preenchido com valor inventado). */
+  birthDate?: string; // YYYY-MM-DD
+  sex?: Sex;
   status: StudentStatus;
   planName: string; // Ex.: "Presencial 3x/semana", "Consultoria Híbrida"
   frequencyPerWeek: number;

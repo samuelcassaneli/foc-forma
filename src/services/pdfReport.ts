@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { calculateAge, compareAssessments } from '../domain/assessment';
+import { compareAssessments, formatAgeSex } from '../domain/assessment';
 import type { PhysicalAssessment, Student } from '../types/domain';
 
 function fmtDate(iso: string): string {
@@ -23,7 +23,7 @@ export function buildAssessmentPdfDocument(params: {
   const { student, current, previous, trainerName, trainerCref } = params;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const comparison = compareAssessments(current, previous);
-  const age = calculateAge(student.birthDate, current.assessedAt);
+  const ageSex = formatAgeSex(student.birthDate, student.sex, current.assessedAt);
 
   // Cabeçalho FOC Smart (#16181C + detalhe #35C8D8)
   doc.setFillColor(22, 24, 28);
@@ -69,7 +69,7 @@ export function buildAssessmentPdfDocument(params: {
   doc.setFontSize(9.5);
   doc.setTextColor(74, 80, 88);
   doc.text(
-    `Idade: ${age} anos  |  Sexo: ${student.sex === 'F' ? 'Feminino' : 'Masculino'}  |  Altura: ${current.heightCm} cm  |  Objetivo: ${student.goal}`,
+    `${ageSex}  |  Altura: ${current.heightCm} cm  |  Objetivo: ${student.goal}`,
     16,
     y
   );

@@ -500,6 +500,8 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       role: 'aluno',
       fullName: 'Aluno Sem Personal',
       email: 'orfao@real.com',
+      birthDate: '1990-05-20',
+      sex: 'M',
     });
     vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
     vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);
@@ -703,6 +705,8 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       role: 'aluno',
       fullName: 'Aluno Novo',
       email: 'novo@aluno.com',
+      birthDate: '2001-07-02',
+      sex: 'F',
     });
     const listStudents = vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
     vi.spyOn(dataService, 'listExercises').mockResolvedValue([]);

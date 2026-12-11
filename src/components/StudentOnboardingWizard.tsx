@@ -45,8 +45,9 @@ export function StudentOnboardingWizard({
 
   // Etapa 1 — Boas-vindas + Quem convidou + Dados & Objetivo
   const [phone, setPhone] = useState(student.phone || '');
-  const [birthDate, setBirthDate] = useState(student.birthDate || '1995-01-01');
-  const [sex, setSex] = useState<Sex>(student.sex || 'F');
+  // F5: nunca valor inventado — vem da ficha, do que o próprio aluno já informou, ou vazio
+  const [birthDate, setBirthDate] = useState(student.birthDate || actor.birthDate || '');
+  const [sex, setSex] = useState<Sex | ''>(student.sex || actor.sex || '');
   const [weightKg, setWeightKg] = useState(
     student.onboardingData?.weightKg ? String(student.onboardingData.weightKg) : ''
   );
@@ -130,6 +131,9 @@ export function StudentOnboardingWizard({
         notes: notes.trim() || undefined,
       };
 
+      if (!birthDate || !sex) {
+        throw new Error('Informe sua data de nascimento e o sexo biológico.');
+      }
       const updated = await dataService.completeStudentOnboarding(actor, student.id, {
         phone,
         birthDate,
@@ -279,9 +283,11 @@ export function StudentOnboardingWizard({
                 <select
                   id="ob-sex"
                   value={sex}
-                  onChange={(e) => setSex(e.target.value as Sex)}
+                  onChange={(e) => setSex(e.target.value as Sex | '')}
+                  required
                   className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
                 >
+                  <option value="">Selecione</option>
                   <option value="F">Feminino</option>
                   <option value="M">Masculino</option>
                 </select>
@@ -324,11 +330,28 @@ export function StudentOnboardingWizard({
             </Field>
 
             <div className="flex justify-end pt-2">
-              <Button type="button" variant="dark" onClick={() => setStep(2)}>
+              <Button
+                type="button"
+                variant="dark"
+                onClick={() => {
+                  // Nascimento e sexo são do aluno: obrigatórios aqui, sem valor padrão
+                  if (!birthDate || !sex) {
+                    setError('Informe sua data de nascimento e o sexo biológico para continuar.');
+                    return;
+                  }
+                  setError(null);
+                  setStep(2);
+                }}
+              >
                 Continuar para rotina
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
+            {error && (
+              <p role="alert" className="text-sm font-medium text-[#B92B27]">
+                {error}
+              </p>
+            )}
           </div>
         )}
 

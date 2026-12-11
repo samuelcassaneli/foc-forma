@@ -1,5 +1,5 @@
 import { BASE_EXERCISES_CATALOG } from '../data/exercisesCatalog';
-import { calculateAge, calculateBodyComposition } from '../domain/assessment';
+import { calculateAge, calculateBmi, calculateBodyComposition } from '../domain/assessment';
 import {
   AUTH_LINK_ERROR,
   isSupabaseConfigured,
@@ -34,6 +34,7 @@ import type {
   CourtesyGrant,
   AdminOverviewPayload,
   AssessmentPhoto,
+  BodyCompositionResult,
   CommunityChallenge,
   CommunityPost,
   Consultoria,
@@ -111,8 +112,8 @@ function mapStudentRow(row: Record<string, any>): Student {
     fullName: row.full_name,
     email: row.email,
     phone: row.phone ?? '',
-    birthDate: row.birth_date,
-    sex: row.sex,
+    birthDate: row.birth_date ?? undefined,
+    sex: row.sex ?? undefined,
     status: row.status,
     planName: row.plan_name,
     frequencyPerWeek: row.frequency_per_week,
@@ -156,6 +157,43 @@ function mapConsultoriaRow(row: Record<string, any>): Consultoria {
     criadoPor: row.criado_por,
     realizadaEm: row.realizada_em ?? undefined,
     createdAt: row.created_at,
+  };
+}
+
+export const STUDENT_BIRTH_SEX_MISSING_MESSAGE =
+  'Falta a data de nascimento ou o sexo do aluno. O próprio aluno informa no onboarding dele; a avaliação usa esses dados no cálculo.';
+
+/** Nascimento e sexo informados de verdade (nada de valor padrão). */
+function assertBirthSex(birthDate: string | undefined, sex: Sex | undefined | ''): void {
+  if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+    throw new Error('Informe sua data de nascimento.');
+  }
+  const d = new Date(`${birthDate}T00:00:00`);
+  if (Number.isNaN(d.getTime()) || d > new Date() || d.getFullYear() < 1900) {
+    throw new Error('Data de nascimento inválida.');
+  }
+  if (sex !== 'M' && sex !== 'F') throw new Error('Informe o sexo biológico.');
+}
+
+/** Composição gravada na avaliação (quando nascimento/sexo atuais não são conhecidos). */
+function storedComposition(
+  row: Record<string, any>,
+  skinfolds: Record<string, number | undefined>
+): BodyCompositionResult {
+  const { bmi, classification } = calculateBmi(Number(row.weight_kg), Number(row.height_cm));
+  return {
+    bmi: row.bmi !== null && row.bmi !== undefined ? Number(row.bmi) : bmi,
+    bmiClassification: classification,
+    bodyDensity: 0,
+    bodyFatPercent: Number(row.body_fat_percent ?? 0),
+    bodyFatClassification: '',
+    fatMassKg: Number(row.fat_mass_kg ?? 0),
+    leanMassKg: Number(row.lean_mass_kg ?? 0),
+    waistHipRatio:
+      row.waist_hip_ratio !== null && row.waist_hip_ratio !== undefined
+        ? Number(row.waist_hip_ratio)
+        : undefined,
+    skinfoldSumMm: Object.values(skinfolds).reduce<number>((a, v) => a + (v ?? 0), 0),
   };
 }
 
@@ -231,6 +269,8 @@ function profileRowToUser(
     cref: profile.cref ?? undefined,
     createdAt: profile.created_at ?? undefined,
     studentRecordId,
+    birthDate: profile.birth_date ?? undefined,
+    sex: profile.sex === 'M' || profile.sex === 'F' ? profile.sex : undefined,
     publicSlug: profile.public_slug ?? undefined,
     bio: profile.bio ?? undefined,
     specialties: profile.specialties ?? undefined,
@@ -1191,8 +1231,9 @@ export const dataService = {
       full_name: input.fullName.trim(),
       email: input.email.trim().toLowerCase(),
       phone: input.phone.trim(),
-      birth_date: input.birthDate,
-      sex: input.sex,
+      // Vazio fica vazio: nunca inventar nascimento/sexo (o aluno informa no onboarding)
+      birth_date: input.birthDate || null,
+      sex: input.sex || null,
       status: input.status,
       plan_name: input.planName.trim(),
       frequency_per_week: input.frequencyPerWeek,
@@ -1243,6 +1284,22 @@ export const dataService = {
     if (error) throw new Error(error.message);
   },
 
+  /** Aluno informa o próprio nascimento e sexo (perfil; vale também sem personal). */
+  async updateMyBasicData(
+    actor: UserProfile,
+    input: { birthDate: string; sex: Sex }
+  ): Promise<UserProfile> {
+    if (actor.role !== 'aluno') throw new Error('Apenas o aluno informa os próprios dados.');
+    assertBirthSex(input.birthDate, input.sex);
+    const supabase = requireSupabaseClient();
+    const { error } = await supabase
+      .from('profiles')
+      .update({ birth_date: input.birthDate, sex: input.sex, updated_at: new Date().toISOString() })
+      .eq('id', actor.id);
+    if (error) throw new Error('Não foi possível salvar seus dados. Tente novamente.');
+    return { ...actor, birthDate: input.birthDate, sex: input.sex };
+  },
+
   async completeStudentOnboarding(
     actor: UserProfile,
     studentId: string,
@@ -1262,8 +1319,14 @@ export const dataService = {
     if (!input.healthConsent) {
       throw new Error('O consentimento LGPD para dados de saúde é obrigatório para iniciar.');
     }
+    assertBirthSex(input.birthDate, input.sex);
     const supabase = requireSupabaseClient();
     const now = new Date().toISOString();
+    // Mesmo dado no perfil do aluno (vale se ele trocar de personal)
+    await supabase
+      .from('profiles')
+      .update({ birth_date: input.birthDate, sex: input.sex })
+      .eq('id', actor.id);
 
     const fullPayload = {
       phone: input.phone.trim(),
@@ -1961,15 +2024,19 @@ export const dataService = {
         suprailiacMm: row.sf_suprailiac_mm ?? undefined,
         thighMm: row.sf_thigh_mm ?? undefined,
       };
-      const composition = calculateBodyComposition({
-        weightKg: Number(row.weight_kg),
-        heightCm: Number(row.height_cm),
-        ageYears: st ? calculateAge(st.birthDate, row.assessed_at) : 30,
-        sex: st?.sex ?? 'M',
-        protocol: row.protocol,
-        skinfolds,
-        circumferences,
-      });
+      // Sem nascimento/sexo conhecidos não recalcula (nunca inventa idade/sexo): usa o gravado
+      const composition =
+        st?.birthDate && st?.sex
+          ? calculateBodyComposition({
+              weightKg: Number(row.weight_kg),
+              heightCm: Number(row.height_cm),
+              ageYears: calculateAge(st.birthDate, row.assessed_at),
+              sex: st.sex,
+              protocol: row.protocol,
+              skinfolds,
+              circumferences,
+            })
+          : storedComposition(row, skinfolds);
 
       const photos: AssessmentPhoto[] = [];
       for (const ph of (row.assessment_photos ?? []) as Array<Record<string, unknown>>) {
@@ -2044,6 +2111,9 @@ export const dataService = {
       );
     }
 
+    if (!student.birthDate || !student.sex) {
+      throw new Error(STUDENT_BIRTH_SEX_MISSING_MESSAGE);
+    }
     const ageYears = calculateAge(student.birthDate, input.assessedAt);
     const composition = calculateBodyComposition({
       weightKg: input.weightKg,
@@ -2752,8 +2822,6 @@ export const dataService = {
       fullName: c.alunoNome,
       email,
       phone: '',
-      birthDate: '1995-01-01',
-      sex: 'F',
       status: 'ativo',
       planName: 'Acompanhamento Personalizado',
       frequencyPerWeek: 3,
@@ -2998,8 +3066,6 @@ export const dataService = {
       fullName: req.requesterName,
       email: req.requesterEmail,
       phone: req.requesterPhone,
-      birthDate: '1995-01-01',
-      sex: 'F',
       status: 'ativo',
       planName: 'Acompanhamento Personalizado',
       frequencyPerWeek: 3,
