@@ -1,0 +1,13 @@
+create role authenticated; create role anon; create role service_role;
+create schema auth;
+grant usage on schema auth to authenticated;
+create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz, created_at timestamptz default now());
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+grant execute on function auth.uid() to authenticated;
+create table public.profiles (id uuid primary key references auth.users(id) on delete cascade, role text not null, full_name text, email text, public_profile_enabled boolean default false);
+create table public.students (id uuid primary key default gen_random_uuid(), trainer_id uuid not null references public.profiles(id) on delete cascade, user_id uuid unique references public.profiles(id), full_name text not null, email text not null);
+create table public.trainer_subscriptions (id uuid primary key default gen_random_uuid(), trainer_id uuid unique references public.profiles(id), status text, current_period_end timestamptz, trial_ends_at timestamptz, grace_period_ends_at timestamptz);
+create function public.is_admin() returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from public.profiles where id = auth.uid() and role='admin') $$;
+create function public.is_owner_exempt() returns boolean language sql stable security definer set search_path=public as $$ select public.is_admin() or exists(select 1 from auth.users u where u.id=auth.uid() and u.email_confirmed_at is not null and lower(u.email)='samuel@focsmart.com.br') $$;
+create function public.has_active_trainer_subscription() returns boolean language sql stable security definer set search_path=public as $$ select public.is_owner_exempt() or exists(select 1 from public.trainer_subscriptions ts where ts.trainer_id=auth.uid() and (ts.status='cortesia' or (ts.status='ativo' and ts.current_period_end>now()) or (ts.status='trial' and ts.trial_ends_at>now()))) $$;
+grant execute on all functions in schema public to authenticated;

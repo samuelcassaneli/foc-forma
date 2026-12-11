@@ -385,3 +385,50 @@ describe('M22 — cortesia pendente de quem já tem conta', () => {
     vi.restoreAllMocks();
   });
 });
+
+describe('DataService — Consultoria agendada', () => {
+  const trainer: UserProfile = { id: 'tr-1', role: 'personal', fullName: 'Paula', email: 'p@x.com' };
+
+  it('solicitar chama a RPC e dispara o aviso; papéis errados são recusados antes do banco', async () => {
+    const rpc = vi.spyOn(dataService, 'consultoriaRpc').mockResolvedValue('c-1');
+    const notify = vi.spyOn(dataService, 'notifyConsultoria').mockResolvedValue(undefined);
+    const id = await dataService.solicitarConsultoria(studentActor, {
+      personalId: 'tr-1',
+      dataHora: '2026-12-20T21:00:00.000Z',
+      modo: 'online',
+      objetivo: '  hipertrofia  ',
+    });
+    expect(id).toBe('c-1');
+    expect(rpc).toHaveBeenCalledWith('solicitar_consultoria', {
+      p_personal_id: 'tr-1',
+      p_data_hora: '2026-12-20T21:00:00.000Z',
+      p_modo: 'online',
+      p_objetivo: 'hipertrofia',
+    });
+    expect(notify).toHaveBeenCalledWith('c-1');
+
+    await dataService.confirmarConsultoria(trainer, 'c-1', { link: ' https://meet.google.com/x ' });
+    expect(rpc).toHaveBeenLastCalledWith('confirmar_consultoria', {
+      p_id: 'c-1',
+      p_link: 'https://meet.google.com/x',
+      p_local: null,
+    });
+    expect(notify).toHaveBeenCalledTimes(2);
+
+    rpc.mockClear();
+    await expect(
+      dataService.solicitarConsultoria(trainer, {
+        personalId: 'tr-1',
+        dataHora: '2026-12-20T21:00:00.000Z',
+        modo: 'online',
+        objetivo: 'x',
+      })
+    ).rejects.toThrow(/conta de aluno/);
+    await expect(dataService.confirmarConsultoria(studentActor, 'c-1', {})).rejects.toThrow(/personal/);
+    await expect(dataService.concluirConsultoria(studentActor, 'c-1')).rejects.toThrow(/personal/);
+    await expect(dataService.recusarConsultoria(trainer, 'c-1', ' ')).rejects.toThrow(/mensagem/);
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockRestore();
+    notify.mockRestore();
+  });
+});

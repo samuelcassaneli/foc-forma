@@ -73,12 +73,16 @@ export function AuthPage() {
     setSubmitting(true);
     try {
       const profile = await signIn(email, password);
+      // Volta para o perfil público de onde o aluno veio (ex.: "Agendar consultoria").
+      // Só caminhos internos /app/p/<slug>, nada externo.
+      const voltar = searchParams.get('voltar') ?? '';
+      const safeReturn = /^\/app\/p\/[a-z0-9-]+$/i.test(voltar) ? voltar : null;
       const dest =
         profile.role === 'admin'
           ? appPath('/admin')
           : profile.role === 'personal'
             ? appPath('/personal')
-            : appPath('/aluno');
+            : safeReturn ?? appPath('/aluno');
       navigate(dest, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha na autenticação.');

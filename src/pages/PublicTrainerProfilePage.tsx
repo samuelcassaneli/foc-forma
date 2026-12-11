@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  CalendarClock,
   CheckCircle2,
   ClipboardCheck,
   Dumbbell,
@@ -26,6 +27,8 @@ import { useToast } from '../components/ToastProvider';
 import { formatAreaLabel } from '../domain/geo';
 import { PhoneInput } from '../components/PhoneInput';
 import { assertValidPhone } from '../domain/phone';
+import { useAuth } from '../context/AuthContext';
+import { ConsultoriaRequestForm } from '../components/ConsultoriaRequestForm';
 
 function formatPriceMonthly(cents?: number | null): string {
   if (cents === null || cents === undefined || cents <= 0) return 'Sob consulta';
@@ -45,6 +48,9 @@ function formatServiceMode(mode: ServiceMode): string {
 export function PublicTrainerProfilePage() {
   const { slug = '' } = useParams();
   const toast = useToast();
+  const { user } = useAuth();
+  const [showConsultoria, setShowConsultoria] = useState(false);
+  const [consultoriaSent, setConsultoriaSent] = useState(false);
   const [profile, setProfile] = useState<PublicTrainerProfile | null>(null);
   const [reviews, setReviews] = useState<TrainerReview[]>([]);
   const [loading, setLoading] = useState(true);
@@ -250,6 +256,21 @@ export function PublicTrainerProfilePage() {
               Quero treinar com ele
             </Button>
 
+            {user?.role !== 'personal' && user?.role !== 'admin' && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setShowConsultoria(true);
+                  setConsultoriaSent(false);
+                }}
+                className="min-h-12 px-6 text-sm"
+              >
+                <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                Agendar consultoria
+              </Button>
+            )}
+
             {whatsappUrl && (
               <a
                 href={whatsappUrl}
@@ -276,6 +297,57 @@ export function PublicTrainerProfilePage() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-10 sm:px-8 space-y-10">
+        {consultoriaSent && (
+          <section
+            role="status"
+            className="rounded-xl border border-[#bde4d0] bg-[#e7f5ee] p-5 text-[#157F4C] space-y-1.5"
+          >
+            <h2 className="font-display text-base font-bold flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+              Consultoria pedida para {profile.fullName}
+            </h2>
+            <p className="text-sm">
+              Você recebe um aviso quando o personal confirmar. Acompanhe em{' '}
+              <Link to="/app/aluno/consultorias" className="font-semibold underline">
+                Minhas consultorias
+              </Link>
+              .
+            </p>
+          </section>
+        )}
+
+        {showConsultoria &&
+          (user?.role === 'aluno' ? (
+            <ConsultoriaRequestForm
+              personalId={profile.id}
+              personalNome={profile.fullName}
+              serviceMode={profile.serviceMode}
+              onCancel={() => setShowConsultoria(false)}
+              onDone={() => {
+                setShowConsultoria(false);
+                setConsultoriaSent(true);
+              }}
+            />
+          ) : (
+            <section className="rounded-xl border border-[#b7e6ec] bg-white p-6 space-y-3">
+              <h2 className="font-display text-lg font-bold text-[#16181C]">
+                Entre para agendar uma consultoria
+              </h2>
+              <p className="text-sm text-[#4a5058]">
+                A consultoria é agendada pela sua conta de aluno (grátis). Depois de entrar, você
+                volta para este perfil.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Link to={`/app/entrar?voltar=${encodeURIComponent(`/app/p/${slug}`)}`}>
+                  <Button variant="dark">Entrar</Button>
+                </Link>
+                <Link to="/app/cadastro">
+                  <Button variant="secondary">Criar conta grátis</Button>
+                </Link>
+              </div>
+            </section>
+          ))}
+
         {requestSent && (
           <section
             role="status"

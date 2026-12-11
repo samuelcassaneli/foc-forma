@@ -36,6 +36,8 @@ import type {
   AssessmentPhoto,
   CommunityChallenge,
   CommunityPost,
+  Consultoria,
+  ConsultoriaModo,
   Exercise,
   HomeSession,
   InviteStatus,
@@ -66,6 +68,7 @@ import type {
   WorkoutTemplate,
 } from '../types/domain';
 import { addDaysToIsoDate, todayIsoLocal } from '../lib/dates';
+import { mapConsultoriaError } from '../domain/consultoria';
 
 function generateInviteToken(): string {
   const bytes = new Uint8Array(16);
@@ -126,6 +129,32 @@ function mapStudentRow(row: Record<string, any>): Student {
     lgpdHealthConsentAt: row.lgpd_health_consent_at ?? undefined,
     lgpdPhotoConsent: Boolean(row.lgpd_photo_consent),
     lgpdPhotoConsentAt: row.lgpd_photo_consent_at ?? undefined,
+    createdAt: row.created_at,
+  };
+}
+
+function mapConsultoriaRow(row: Record<string, any>): Consultoria {
+  return {
+    id: row.id,
+    personalId: row.personal_id,
+    alunoId: row.aluno_id,
+    alunoNome: row.aluno_nome,
+    alunoEmail: row.aluno_email,
+    personalNome: row.personal_nome,
+    dataHora: row.data_hora,
+    duracaoMin: Number(row.duracao_min ?? 30),
+    modo: row.modo,
+    status: row.status,
+    linkReuniao: row.link_reuniao ?? undefined,
+    local: row.local ?? undefined,
+    objetivo: row.objetivo,
+    respostaPersonal: row.resposta_personal ?? undefined,
+    horarioSugerido: row.horario_sugerido ?? undefined,
+    motivoCancelamento: row.motivo_cancelamento ?? undefined,
+    canceladoPor: row.cancelado_por ?? undefined,
+    anotacoesPersonal: row.anotacoes_personal ?? undefined,
+    criadoPor: row.criado_por,
+    realizadaEm: row.realizada_em ?? undefined,
     createdAt: row.created_at,
   };
 }
@@ -2579,6 +2608,169 @@ export const dataService = {
   },
 
   // --------------------------------------------------------------------------
+  // CONSULTORIA AGENDADA (migração 024 — escrita só por RPC; RLS: só as próprias)
+  // --------------------------------------------------------------------------
+  async listConsultorias(actor: UserProfile): Promise<Consultoria[]> {
+    const supabase = requireSupabaseClient();
+    const column = actor.role === 'personal' ? 'personal_id' : 'aluno_id';
+    const { data, error } = await supabase
+      .from('consultorias')
+      .select('*')
+      .eq(column, actor.id)
+      .order('data_hora', { ascending: true });
+    if (error) throw new Error(mapConsultoriaError(error.message));
+    return (data ?? []).map((row) => mapConsultoriaRow(row));
+  },
+
+  async consultoriaRpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
+    const supabase = requireSupabaseClient();
+    const { data, error } = await supabase.rpc(fn, args);
+    if (error) throw new Error(mapConsultoriaError(error.message));
+    return data;
+  },
+
+  /** Aluno pede consultoria (perfil público ou com o próprio personal). Nasce "solicitada". */
+  async solicitarConsultoria(
+    actor: UserProfile,
+    input: { personalId: string; dataHora: string; modo: ConsultoriaModo; objetivo: string }
+  ): Promise<string> {
+    if (actor.role !== 'aluno') throw new Error('Entre com uma conta de aluno para agendar.');
+    if (!input.objetivo.trim()) throw new Error('Descreva o objetivo da consultoria.');
+    const id = String(
+      await this.consultoriaRpc('solicitar_consultoria', {
+        p_personal_id: input.personalId,
+        p_data_hora: input.dataHora,
+        p_modo: input.modo,
+        p_objetivo: input.objetivo.trim(),
+      })
+    );
+    void this.notifyConsultoria(id);
+    return id;
+  },
+
+  /** Personal agenda direto para um aluno dele (com conta). Já nasce confirmada. */
+  async agendarConsultoriaParaAluno(
+    actor: UserProfile,
+    input: {
+      studentId: string;
+      dataHora: string;
+      modo: ConsultoriaModo;
+      objetivo: string;
+      link?: string;
+      local?: string;
+    }
+  ): Promise<string> {
+    if (actor.role !== 'personal') throw new Error('Apenas o personal agenda para um aluno.');
+    const id = String(
+      await this.consultoriaRpc('personal_agendar_consultoria', {
+        p_student_id: input.studentId,
+        p_data_hora: input.dataHora,
+        p_modo: input.modo,
+        p_objetivo: input.objetivo.trim(),
+        p_link: input.link?.trim() || null,
+        p_local: input.local?.trim() || null,
+      })
+    );
+    void this.notifyConsultoria(id);
+    return id;
+  },
+
+  async confirmarConsultoria(
+    actor: UserProfile,
+    id: string,
+    sala: { link?: string; local?: string }
+  ): Promise<void> {
+    if (actor.role !== 'personal') throw new Error('Apenas o personal confirma consultorias.');
+    await this.consultoriaRpc('confirmar_consultoria', {
+      p_id: id,
+      p_link: sala.link?.trim() || null,
+      p_local: sala.local?.trim() || null,
+    });
+    void this.notifyConsultoria(id);
+  },
+
+  async recusarConsultoria(
+    actor: UserProfile,
+    id: string,
+    mensagem: string,
+    horarioSugerido?: string | null
+  ): Promise<void> {
+    if (actor.role !== 'personal') throw new Error('Apenas o personal recusa consultorias.');
+    if (mensagem.trim().length < 3) {
+      throw new Error('Escreva uma mensagem para o aluno (ex.: sugestão de outro horário).');
+    }
+    await this.consultoriaRpc('recusar_consultoria', {
+      p_id: id,
+      p_mensagem: mensagem.trim(),
+      p_horario_sugerido: horarioSugerido || null,
+    });
+    void this.notifyConsultoria(id);
+  },
+
+  async cancelarConsultoria(_actor: UserProfile, id: string, motivo?: string): Promise<void> {
+    await this.consultoriaRpc('cancelar_consultoria', {
+      p_id: id,
+      p_motivo: motivo?.trim() || null,
+    });
+    void this.notifyConsultoria(id);
+  },
+
+  async concluirConsultoria(actor: UserProfile, id: string, anotacoes?: string): Promise<void> {
+    if (actor.role !== 'personal') throw new Error('Apenas o personal marca como realizada.');
+    await this.consultoriaRpc('concluir_consultoria', {
+      p_id: id,
+      p_anotacoes: anotacoes?.trim() || null,
+    });
+  },
+
+  /**
+   * Atalho "Criar treino para este aluno": devolve o aluno do personal ligado a esta consultoria.
+   * Se ainda não for aluno dele, cadastra com o convite (o vínculo só vale quando o aluno aceitar,
+   * M7), e o treino já pode ser montado.
+   */
+  async ensureStudentForConsultoria(
+    actor: UserProfile,
+    c: Consultoria
+  ): Promise<{ student: Student; created: boolean }> {
+    if (actor.role !== 'personal') throw new Error('Apenas o personal cria treinos.');
+    const students = await this.listStudents(actor);
+    const email = c.alunoEmail.trim().toLowerCase();
+    const existing = students.find(
+      (s) => s.userId === c.alunoId || s.email.trim().toLowerCase() === email
+    );
+    if (existing) return { student: existing, created: false };
+    const student = await this.createStudent(actor, {
+      fullName: c.alunoNome,
+      email,
+      phone: '',
+      birthDate: '1995-01-01',
+      sex: 'F',
+      status: 'ativo',
+      planName: 'Acompanhamento Personalizado',
+      frequencyPerWeek: 3,
+      goal: c.objetivo,
+      nextAssessmentDue: addDaysToIsoDate(todayIsoLocal(), 30),
+      notes: c.anotacoesPersonal ? `Consultoria: ${c.anotacoesPersonal}` : 'Veio de uma consultoria.',
+    });
+    try {
+      await this.sendStudentActivationEmail(student.email, student.fullName, student.inviteToken);
+    } catch {
+      // o convite também aparece no app do aluno (Convites pendentes)
+    }
+    return { student, created: true };
+  },
+
+  /** Aviso (push + e-mail) da consultoria; o servidor decide destinatário e texto pelo status. */
+  async notifyConsultoria(id: string): Promise<void> {
+    try {
+      const supabase = requireSupabaseClient();
+      await supabase.functions.invoke('consultoria-notify', { body: { consultoria_id: id } });
+    } catch {
+      // silencioso: aviso é um extra
+    }
+  },
+
+  // --------------------------------------------------------------------------
   // PERFIL PÚBLICO, DIRETÓRIO "ENCONTRE SEU PERSONAL", AVALIAÇÕES E SOLICITAÇÕES
   // --------------------------------------------------------------------------
   async updatePublicTrainerProfile(
@@ -3767,7 +3959,12 @@ export const dataService = {
 // dados de personal/aluno pelas políticas RLS de leitura). Leituras seguem normais.
 const READ_METHOD =
   /^(list|get|is|subscribe|map|offlineRead|validate|wait|setViewAsReadOnly|signOut|signIn|onSignedOut)/;
-const SILENT_IN_VIEW_AS = new Set(['logActivity', 'flushPendingCheckins', 'notifyEvent']);
+const SILENT_IN_VIEW_AS = new Set([
+  'logActivity',
+  'flushPendingCheckins',
+  'notifyEvent',
+  'notifyConsultoria',
+]);
 export const VIEW_AS_READ_ONLY_ERROR =
   'Modo Ver como é somente leitura: nada pode ser criado, editado ou excluído.';
 const mutableService = dataService as unknown as Record<string, unknown>;

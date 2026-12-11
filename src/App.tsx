@@ -23,6 +23,7 @@ import { EvolutionPage } from './pages/EvolutionPage';
 import { PaymentsPage } from './pages/PaymentsPage';
 import { CommunityPage } from './pages/CommunityPage';
 import { HomeWorkoutsPage } from './pages/HomeWorkoutsPage';
+import { ConsultoriasPage } from './pages/ConsultoriasPage';
 import { PublicProfileSettingsPage } from './pages/trainer/PublicProfileSettingsPage';
 import { PublicTrainerProfilePage } from './pages/PublicTrainerProfilePage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
@@ -256,6 +257,14 @@ export function AppRoutes() {
         }
       />
       <Route
+        path="/app/personal/consultorias"
+        element={
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
+            <ConsultoriasPage />
+          </RoleRoute>
+        }
+      />
+      <Route
         path="/app/personal/assinatura"
         element={
           <RoleRoute allowedRole="personal">
@@ -318,6 +327,14 @@ export function AppRoutes() {
         element={
           <RoleRoute allowedRole="aluno">
             <HomeWorkoutsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/app/aluno/consultorias"
+        element={
+          <RoleRoute allowedRole="aluno">
+            <ConsultoriasPage />
           </RoleRoute>
         }
       />

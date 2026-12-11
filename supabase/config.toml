@@ -11,3 +11,8 @@ verify_jwt = false
 # (getAuthedProfile) ou o CRON_SECRET (timingSafeEqual) ANTES de qualquer ação.
 [functions.send-push-notification]
 verify_jwt = false
+
+# consultoria-notify: (a) JWT de usuário (personal ou aluno da consultoria) e (b) x-cron-secret
+# para os lembretes de 1 h antes. A função valida o JWT ou o CRON_SECRET antes de agir.
+[functions.consultoria-notify]
+verify_jwt = false

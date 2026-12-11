@@ -510,3 +510,31 @@ export interface CourtesyGrant {
   /** Personal que já tem conta com este e-mail (concessão ainda não aplicada). */
   existingUserId?: string;
 }
+
+export type ConsultoriaModo = 'online' | 'presencial';
+export type ConsultoriaStatus = 'solicitada' | 'confirmada' | 'recusada' | 'cancelada' | 'realizada';
+
+/** Consultoria agendada (migração 024). Link/local só existem depois da confirmação. */
+export interface Consultoria {
+  id: string;
+  personalId: string;
+  alunoId: string;
+  alunoNome: string;
+  alunoEmail: string;
+  personalNome: string;
+  dataHora: string;
+  duracaoMin: number;
+  modo: ConsultoriaModo;
+  status: ConsultoriaStatus;
+  linkReuniao?: string;
+  local?: string;
+  objetivo: string;
+  respostaPersonal?: string;
+  horarioSugerido?: string;
+  motivoCancelamento?: string;
+  canceladoPor?: string;
+  anotacoesPersonal?: string;
+  criadoPor: 'aluno' | 'personal';
+  realizadaEm?: string;
+  createdAt: string;
+}

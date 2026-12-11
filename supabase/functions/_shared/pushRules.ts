@@ -1,12 +1,18 @@
 // Regras PURAS de Web Push (sem Deno, sem rede): testáveis em vitest e usadas pelas Edge Functions.
 
-export type PushCategory = 'treino_finalizado' | 'lembrete_treino' | 'pagamento' | 'convite';
+export type PushCategory =
+  | 'treino_finalizado'
+  | 'lembrete_treino'
+  | 'pagamento'
+  | 'convite'
+  | 'consultoria';
 
 export const PUSH_CATEGORIES: PushCategory[] = [
   'treino_finalizado',
   'lembrete_treino',
   'pagamento',
   'convite',
+  'consultoria',
 ];
 
 /** Data (YYYY-MM-DD) no fuso de São Paulo. */
