@@ -15,7 +15,9 @@ import {
   ShieldAlert,
   TrendingUp,
   UserCheck,
+  UserPlus,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { buildDailyCheckinFeed } from '../../domain/checkinStats';
@@ -36,7 +38,16 @@ import type {
 import { EmptyStudentState } from '../../components/EmptyStudentState';
 import { TrainerOnboardingWizard } from '../../components/TrainerOnboardingWizard';
 import { isOwnerExempt } from '../../lib/ownerBypass';
-import { Button, daysUntil, formatDatePtBr, StatusBadge } from '../../components/ui';
+import {
+  Button,
+  Card,
+  CardHeader,
+  daysUntil,
+  EmptyState,
+  formatDatePtBr,
+  StatTile,
+  StatusBadge,
+} from '../../components/ui';
 import { addDaysToIsoDate, currentMonthIsoLocal, todayIsoLocal } from '../../lib/dates';
 import { formatConsultoriaWhen } from '../../domain/consultoria';
 import type { Consultoria } from '../../types/domain';
@@ -199,21 +210,71 @@ export function TrainerDashboardPage() {
     );
   }
 
+  const hourSp = Number(
+    new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false })
+  );
+  const greeting = hourSp < 12 ? 'Bom dia' : hourSp < 18 ? 'Boa tarde' : 'Boa noite';
+  const firstName = (user?.fullName ?? '').trim().split(/\s+/)[0];
+  const initialsOf = (name: string) =>
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('');
+  const Avatar = ({ name }: { name: string }) => (
+    <span
+      aria-hidden="true"
+      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eef1f0] text-xs font-semibold text-[#4a5058]"
+    >
+      {initialsOf(name)}
+    </span>
+  );
+  const overdueDueCount = duePayments.filter((p) => p.status === 'atrasado' || p.dueDate < today).length;
+
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
-            Painel do Personal
-          </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">Hoje, {todayLabel}</p>
-        </div>
-        <Link to="/app/personal/alunos?novo=1">
-          <Button variant="primary" className="min-h-12 px-6 text-base">
+    <div className="foc-enter space-y-6">
+      <header>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-[#646c75]">
+          Painel do Personal
+        </h2>
+        <h1 className="mt-1 font-display text-3xl font-bold text-[#16181C] sm:text-4xl">
+          {greeting}
+          {firstName ? `, ${firstName}` : ''}
+        </h1>
+        <p className="mt-1 text-sm capitalize text-[#646c75]">{todayLabel}</p>
+      </header>
+
+      <section aria-label="Resumo do dia" className="grid grid-cols-3 gap-3">
+        <StatTile label="Treinaram hoje" value={trainedToday.length} icon={CheckCircle2} tone="success" />
+        <StatTile label="Faltam treinar" value={notTrainedToday.length} icon={Clock} />
+        <StatTile
+          label="Mensalidades"
+          value={duePayments.length}
+          icon={Wallet}
+          tone={overdueDueCount > 0 ? 'warning' : 'neutral'}
+          hint={overdueDueCount > 0 ? `${overdueDueCount} vencida(s)` : undefined}
+        />
+      </section>
+
+      <Link
+        to="/app/personal/alunos?novo=1"
+        className="block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7482]"
+      >
+        <Card interactive className="flex items-center gap-4 p-4 sm:p-5">
+          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#e6f7f9] text-[#0E7482]">
+            <UserPlus className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-base font-bold text-[#16181C]">Novo aluno</span>
+            <span className="block text-sm text-[#4a5058]">Cadastre em segundos: nome e WhatsApp</span>
+          </span>
+          <Button variant="primary" className="min-h-12 shrink-0 px-5 text-base" tabIndex={-1}>
             + Aluno
           </Button>
-        </Link>
-      </div>
+        </Card>
+      </Link>
 
       {(pendingRequests.length > 0 || pendingConsultorias.length > 0) && (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-[#0E7482]">
@@ -230,21 +291,21 @@ export function TrainerDashboardPage() {
         </p>
       )}
 
-      <section
-        aria-label="Consultorias de hoje"
-        className="rounded-xl border border-[#dce1de] bg-white p-5"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-[#16181C]">Consultorias de hoje</h2>
-          <Link
-            to="/app/personal/consultorias"
-            className="text-xs font-semibold text-[#0E7482] hover:underline"
-          >
-            Ver consultorias
-          </Link>
-        </div>
+      <Card as="section" aria-label="Consultorias de hoje" className="p-5">
+        <CardHeader
+          icon={CalendarClock}
+          title="Consultorias de hoje"
+          action={
+            <Link
+              to="/app/personal/consultorias"
+              className="inline-flex min-h-11 items-center text-xs font-semibold text-[#0E7482] hover:underline"
+            >
+              Ver consultorias
+            </Link>
+          }
+        />
         {todayConsultorias.length === 0 ? (
-          <p className="mt-3 text-sm text-[#4a5058]">Nenhuma consultoria hoje.</p>
+          <EmptyState compact icon={CalendarClock} title="Nenhuma consultoria hoje." />
         ) : (
           <ul className="mt-3 divide-y divide-[#eef1f0]">
             {todayConsultorias.map((c) => (
@@ -252,7 +313,10 @@ export function TrainerDashboardPage() {
                 key={c.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
               >
-                <span className="font-semibold text-[#16181C]">{c.alunoNome}</span>
+                <span className="flex items-center gap-3 font-semibold text-[#16181C]">
+                  <Avatar name={c.alunoNome} />
+                  {c.alunoNome}
+                </span>
                 <span className="flex items-center gap-2 tabular-nums text-[#4a5058]">
                   {formatConsultoriaWhen(c.dataHora)}
                   <StatusBadge tone={c.status === 'confirmada' ? 'success' : 'warning'}>
@@ -263,63 +327,65 @@ export function TrainerDashboardPage() {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
 
       <section aria-label="Treinos de hoje" className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-[#dce1de] bg-white p-5">
-          <h2 className="font-display text-lg font-bold text-[#16181C]">
-            Treinou hoje ({trainedToday.length})
-          </h2>
+        <Card className="p-5">
+          <CardHeader icon={CheckCircle2} title={`Treinou hoje (${trainedToday.length})`} />
           {trainedToday.length === 0 ? (
-            <p className="mt-3 text-sm text-[#4a5058]">Ninguém treinou ainda hoje.</p>
+            <EmptyState compact icon={Dumbbell} title="Ninguém treinou ainda hoje." />
           ) : (
-            <ul className="mt-3 space-y-1.5 text-sm text-[#16181C]">
+            <ul className="mt-3 space-y-2 text-sm text-[#16181C]">
               {trainedToday.map((s) => (
-                <li key={s.id} className="flex items-center gap-2">
+                <li key={s.id} className="flex items-center gap-3">
+                  <Avatar name={s.fullName} />
+                  <span className="flex-1">{s.fullName}</span>
                   <CheckCircle2 className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card className="p-5">
+          <CardHeader icon={Clock} title={`Não treinou hoje (${notTrainedToday.length})`} />
+          {notTrainedToday.length === 0 ? (
+            <EmptyState
+              compact
+              icon={activeStudents.length === 0 ? Users : CheckCircle2}
+              title={
+                activeStudents.length === 0
+                  ? 'Nenhum aluno ativo ainda. Toque em + Aluno para cadastrar.'
+                  : 'Todos os alunos ativos já treinaram.'
+              }
+            />
+          ) : (
+            <ul className="mt-3 space-y-2 text-sm text-[#16181C]">
+              {notTrainedToday.map((s) => (
+                <li key={s.id} className="flex items-center gap-3">
+                  <Avatar name={s.fullName} />
                   {s.fullName}
                 </li>
               ))}
             </ul>
           )}
-        </div>
-        <div className="rounded-xl border border-[#dce1de] bg-white p-5">
-          <h2 className="font-display text-lg font-bold text-[#16181C]">
-            Não treinou hoje ({notTrainedToday.length})
-          </h2>
-          {notTrainedToday.length === 0 ? (
-            <p className="mt-3 text-sm text-[#4a5058]">
-              {activeStudents.length === 0
-                ? 'Nenhum aluno ativo ainda. Toque em + Aluno para cadastrar.'
-                : 'Todos os alunos ativos já treinaram.'}
-            </p>
-          ) : (
-            <ul className="mt-3 space-y-1.5 text-sm text-[#16181C]">
-              {notTrainedToday.map((s) => (
-                <li key={s.id}>{s.fullName}</li>
-              ))}
-            </ul>
-          )}
-        </div>
+        </Card>
       </section>
 
-      <section
-        aria-label="Mensalidades"
-        className="rounded-xl border border-[#dce1de] bg-white p-5"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-bold text-[#16181C]">
-            Mensalidades vencendo ou vencidas
-          </h2>
-          <Link
-            to="/app/personal/pagamentos"
-            className="text-xs font-semibold text-[#0E7482] hover:underline"
-          >
-            Ver pagamentos
-          </Link>
-        </div>
+      <Card as="section" aria-label="Mensalidades" className="p-5">
+        <CardHeader
+          icon={Wallet}
+          title="Mensalidades vencendo ou vencidas"
+          action={
+            <Link
+              to="/app/personal/pagamentos"
+              className="inline-flex min-h-11 items-center text-xs font-semibold text-[#0E7482] hover:underline"
+            >
+              Ver pagamentos
+            </Link>
+          }
+        />
         {duePayments.length === 0 ? (
-          <p className="mt-3 text-sm text-[#4a5058]">Nada vencendo nos próximos 7 dias.</p>
+          <EmptyState compact icon={Wallet} title="Nada vencendo nos próximos 7 dias." />
         ) : (
           <ul className="mt-3 divide-y divide-[#eef1f0]">
             {duePayments.map((p) => {
@@ -329,7 +395,10 @@ export function TrainerDashboardPage() {
                   key={p.id}
                   className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
                 >
-                  <span className="font-semibold text-[#16181C]">{studentName(p.studentId)}</span>
+                  <span className="flex items-center gap-3 font-semibold text-[#16181C]">
+                    <Avatar name={studentName(p.studentId)} />
+                    {studentName(p.studentId)}
+                  </span>
                   <span className="flex items-center gap-2 tabular-nums text-[#4a5058]">
                     {(p.amountCents / 100).toLocaleString('pt-BR', {
                       style: 'currency',
@@ -345,7 +414,7 @@ export function TrainerDashboardPage() {
             })}
           </ul>
         )}
-      </section>
+      </Card>
 
       <details className="group rounded-xl border border-[#dce1de] bg-white">
         <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-5 py-3 font-display text-base font-bold text-[#16181C]">

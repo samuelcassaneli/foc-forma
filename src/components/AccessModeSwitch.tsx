@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { Dumbbell, LayoutDashboard, Repeat } from 'lucide-react';
 import { useAuth, type AccessMode } from '../context/AuthContext';
 import { appPath } from '../lib/appBase';
-import { BrandMark } from './ui';
+import { BrandMark, Card } from './ui';
 
 /** Tela inicial de cada modo da conta dupla. */
 export function homePathForAccessMode(mode: AccessMode, realRole?: string): string {
@@ -23,7 +23,7 @@ export function AccessModeChooser() {
   };
 
   const optionClass =
-    'flex w-full min-h-20 items-center gap-4 rounded-xl border border-[#dce1de] bg-white p-4 text-left transition-colors hover:border-[#35C8D8] hover:bg-[#f2fbfc] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7482]';
+    'flex w-full min-h-20 items-center gap-4 p-4 text-left transition-colors hover:border-[#35C8D8] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7482]';
 
   return (
     <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] px-4 py-10">
@@ -39,8 +39,15 @@ export function AccessModeChooser() {
           </p>
         </div>
         <div className="space-y-3">
+          <Card
+            interactive
+            as="div"
+            className="rounded-2xl"
+          >
           <button type="button" className={optionClass} onClick={() => choose('personal')}>
-            <LayoutDashboard className="h-6 w-6 shrink-0 text-[#0E7482]" aria-hidden="true" />
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e6f7f9]">
+              <LayoutDashboard className="h-6 w-6 text-[#0E7482]" aria-hidden="true" />
+            </span>
             <span>
               <span className="block font-semibold text-[#16181C]">
                 {isAdmin ? 'Entrar como Admin' : 'Entrar como Personal'}
@@ -50,8 +57,12 @@ export function AccessModeChooser() {
               </span>
             </span>
           </button>
+          </Card>
+          <Card interactive className="rounded-2xl">
           <button type="button" className={optionClass} onClick={() => choose('aluno')}>
-            <Dumbbell className="h-6 w-6 shrink-0 text-[#0E7482]" aria-hidden="true" />
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e6f7f9]">
+              <Dumbbell className="h-6 w-6 text-[#0E7482]" aria-hidden="true" />
+            </span>
             <span>
               <span className="block font-semibold text-[#16181C]">Entrar como Aluno</span>
               <span className="block text-xs text-[#4a5058]">
@@ -59,6 +70,7 @@ export function AccessModeChooser() {
               </span>
             </span>
           </button>
+          </Card>
         </div>
       </section>
     </div>

@@ -97,6 +97,43 @@
   background: #8f9993;
 }
 
+/* Profundidade sutil dos cartões (borda fina + sombra leve, sem brilho) */
+:root {
+  --shadow-card: 0 1px 2px rgba(22, 24, 28, 0.04), 0 6px 18px -10px rgba(22, 24, 28, 0.12);
+  --shadow-card-hover: 0 1px 2px rgba(22, 24, 28, 0.05), 0 10px 24px -12px rgba(22, 24, 28, 0.18);
+}
+
+/* Entrada de tela/aba: leve e rápida */
+@keyframes foc-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.foc-enter {
+  animation: foc-enter 180ms ease-out both;
+}
+
+/* Série marcada: confirmação breve */
+@keyframes foc-pop {
+  0% { transform: scale(0.92); }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+.foc-pop {
+  animation: foc-pop 180ms ease-out;
+}
+
+/* Skeleton de carregamento (no lugar de tela branca) */
+@keyframes foc-shimmer {
+  0% { background-position: -200px 0; }
+  100% { background-position: calc(200px + 100%) 0; }
+}
+.foc-skeleton {
+  background: linear-gradient(90deg, #eef1f0 0px, #f6f8f7 80px, #eef1f0 160px);
+  background-size: 200px 100%;
+  animation: foc-shimmer 1.2s linear infinite;
+  border-radius: 0.5rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

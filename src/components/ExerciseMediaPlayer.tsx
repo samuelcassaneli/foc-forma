@@ -234,7 +234,7 @@ export function ExerciseMediaPlayer({
     <div
       ref={rootRef}
       className={`overflow-hidden border border-[#dce1de] bg-white ${
-        expanded ? 'flex flex-col bg-[#16181C]' : 'rounded-lg'
+        expanded ? 'flex flex-col bg-[#16181C]' : 'rounded-2xl shadow-[var(--shadow-card)]'
       } ${overlay ? 'fixed inset-0 z-50 rounded-none' : ''} ${nativeFs ? 'h-screen w-screen' : ''}`}
     >
       <div className={`relative flex items-center justify-center bg-white ${heightClass}`}>
@@ -295,7 +295,7 @@ export function ExerciseMediaPlayer({
         )}
 
         {!compact && hasMedia && (
-          <span className="pointer-events-none absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded bg-[#16181C]/90 text-[#35C8D8]">
+          <span className="pointer-events-none absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#16181C]/90 text-[#35C8D8]">
             {expanded ? (
               <Minimize2 className="h-4 w-4" aria-hidden="true" />
             ) : (
@@ -308,7 +308,7 @@ export function ExerciseMediaPlayer({
           <div
             role="group"
             aria-label="Velocidade da animação"
-            className="absolute left-2 top-2 z-10 inline-flex overflow-hidden rounded bg-[#16181C]/90 text-[11px] font-medium"
+            className="absolute left-2 top-2 z-10 inline-flex overflow-hidden rounded-lg bg-[#16181C]/90 text-[11px] font-medium"
           >
             {[
               { label: 'Lento', value: true },
@@ -331,7 +331,7 @@ export function ExerciseMediaPlayer({
 
         {!compact && (
           <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1 rounded bg-[#16181C]/90 px-2 py-1 text-[11px] text-[#f7f8f7]">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-[#16181C]/90 px-2 py-1 text-[11px] text-[#f7f8f7]">
               <Film className="h-3 w-3 text-[#35C8D8]" aria-hidden="true" />
               {exercise.isCustomUpload
                 ? 'Mídia do Personal'
@@ -346,7 +346,7 @@ export function ExerciseMediaPlayer({
               type="button"
               onClick={() => setShowCadence((prev) => !prev)}
               aria-pressed={showCadence}
-              className={`pointer-events-auto inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`pointer-events-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 showCadence
                   ? 'bg-[#35C8D8] text-[#16181C]'
                   : 'bg-[#16181C]/90 text-[#35C8D8] hover:bg-[#16181C]'

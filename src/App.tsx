@@ -6,6 +6,7 @@ import { AppShell } from './components/AppShell';
 import { TrainerPaywallGate } from './components/TrainerPaywallGate';
 import { StudentBasicDataStep } from './components/StudentBasicDataStep';
 import { AccessModeChooser } from './components/AccessModeSwitch';
+import { PageSkeleton } from './components/ui';
 import { SubscriptionAccessContext } from './context/SubscriptionAccessContext';
 import { LandingPage } from './pages/LandingPage';
 import { SubscribePage } from './pages/SubscribePage';
@@ -102,9 +103,7 @@ function RoleRoute({
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] text-sm text-[#4a5058]">
-        Carregando FOC Forma...
-      </div>
+      <PageSkeleton label="Carregando FOC Forma..." />
     );
   }
   if (!user) {
@@ -122,11 +121,7 @@ function RoleRoute({
   if (needsPaywallCheck) {
     // Loader só na 1ª consulta: rechecagens não desmontam a tela atual
     if (!subAccess) {
-      return (
-        <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] text-sm text-[#4a5058]">
-          Verificando status da assinatura...
-        </div>
-      );
+      return <PageSkeleton label="Verificando status da assinatura..." />;
     }
     if (requireActiveSubscription && !subAccess.hasAccess) {
       return <TrainerPaywallGate access={subAccess} onRecheck={checkSubscription} />;
@@ -148,9 +143,7 @@ function AppRootRedirect() {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] text-sm text-[#4a5058]">
-        Carregando FOC Forma...
-      </div>
+      <PageSkeleton label="Carregando FOC Forma..." />
     );
   }
   if (!user) return <Navigate to={appPath('/entrar')} replace />;

@@ -15,6 +15,8 @@ import {
   RotateCcw,
   Share2,
   Square,
+  Trophy,
+  ClipboardList,
   Star,
   Timer,
   TrendingUp,
@@ -32,7 +34,15 @@ import { ExerciseMediaPlayer } from '../../components/ExerciseMediaPlayer';
 import { StudentOnboardingWizard } from '../../components/StudentOnboardingWizard';
 import { WorkoutSharePanel } from '../../components/WorkoutSharePanel';
 import { useToast } from '../../components/ToastProvider';
-import { Button, formatDatePtBr, StatusBadge } from '../../components/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  formatDatePtBr,
+  ProgressBar,
+  Skeleton,
+  StatusBadge,
+} from '../../components/ui';
 import { todayIsoLocal } from '../../lib/dates';
 import { PendingInvitesCard } from '../../components/PendingInvitesCard';
 
@@ -250,17 +260,20 @@ export function StudentWorkoutPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 w-48 animate-pulse rounded bg-[#dce1de]" />
-        <div className="h-44 animate-pulse rounded-xl bg-[#eef1f0]" />
+      <div className="space-y-4" role="status" aria-label="Carregando treino">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-28" />
+        <Skeleton className="h-44" />
       </div>
     );
   }
 
   if (!student || !user) {
     return (
-      <div className="mx-auto max-w-xl rounded-xl border border-[#dce1de] bg-white p-8 text-center space-y-4">
-        <Compass className="mx-auto h-9 w-9 text-[#0E7482]" aria-hidden="true" />
+      <Card className="foc-enter mx-auto max-w-xl space-y-4 p-8 text-center">
+        <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e6f7f9] text-[#0E7482]">
+          <Compass className="h-6 w-6" aria-hidden="true" />
+        </span>
         <h1 className="font-display text-xl font-bold text-[#16181C]">
           Você ainda não está vinculado a um personal trainer
         </h1>
@@ -286,7 +299,7 @@ export function StudentWorkoutPage() {
             </Button>
           </Link>
         </div>
-      </div>
+      </Card>
     );
   }
 
@@ -654,15 +667,13 @@ export function StudentWorkoutPage() {
 
       {/* Estado vazio quando aluno ainda não tem ficha */}
       {!plan && (
-        <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
-          <h2 className="font-display text-lg font-bold text-[#16181C]">
-            Nenhuma ficha de treino publicada ainda
-          </h2>
-          <p className="mt-1.5 text-sm text-[#4a5058]">
-            Assim que seu personal trainer montar sua ficha, os exercícios com animação e check-in
-            aparecerão aqui.
-          </p>
-        </div>
+        <Card className="foc-enter px-6">
+          <EmptyState
+            icon={ClipboardList}
+            title="Nenhuma ficha de treino publicada ainda"
+            description="Assim que seu personal trainer montar sua ficha, os exercícios com animação e check-in aparecerão aqui."
+          />
+        </Card>
       )}
 
       {/* Seletor de Divisão A / B / C */}
@@ -698,22 +709,43 @@ export function StudentWorkoutPage() {
 
       {/* Início: lista curta do dia + botão Começar */}
       {activeDay && mode === 'home' && (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-bold text-[#16181C]">
-              Treino {activeDay.code} — {activeDay.name}
-            </h2>
-            <span className="text-xs text-[#4a5058]">{activeDay.weekdayHint}</span>
-          </div>
+        <section className="foc-enter space-y-4">
+          <Card className="space-y-3 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#4a5058]">{plan?.title}</p>
+                <h2 className="font-display text-xl font-bold text-[#16181C]">
+                  Treino {activeDay.code} — {activeDay.name}
+                </h2>
+              </div>
+              <span className="text-xs text-[#4a5058]">{activeDay.weekdayHint}</span>
+            </div>
+            {(() => {
+              const totalSetsDay = activeDay.exercises.reduce((a, it) => a + it.sets, 0);
+              const doneSetsDay = activeDay.exercises.reduce(
+                (a, it) =>
+                  a + (completedSetsMap[it.id] ?? savedSetsFor(it.id, it.sets)).length,
+                0
+              );
+              return (
+                <div className="space-y-1.5">
+                  <ProgressBar value={doneSetsDay} max={totalSetsDay} label="Progresso do dia em séries" />
+                  <p className="text-xs tabular-nums text-[#4a5058]">
+                    {doneSetsDay} de {totalSetsDay} séries
+                  </p>
+                </div>
+              );
+            })()}
+          </Card>
 
-          <ol className="divide-y divide-[#eef1f0] rounded-xl border border-[#dce1de] bg-white">
+          <ol className="divide-y divide-[#eef1f0] overflow-hidden rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)]">
             {activeDay.exercises.map((item, idx) => {
               const ex = exerciseMap.get(item.exerciseId);
               const done = isItemDone(item);
               return (
-                <li key={item.id} className="flex items-center gap-3 px-4 py-3">
+                <li key={item.id} className="flex min-h-14 items-center gap-3 px-4 py-3">
                   <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
                       done ? 'bg-[#157F4C] text-white' : 'bg-[#eef1f0] text-[#16181C]'
                     }`}
                   >
@@ -735,7 +767,7 @@ export function StudentWorkoutPage() {
               type="button"
               variant="primary"
               onClick={startWorkout}
-              className="min-h-14 w-full text-base"
+              className="min-h-14 w-full text-base shadow-[var(--shadow-card)]"
             >
               <Play className="h-5 w-5" aria-hidden="true" />
               {dayStats.completedCount > 0 || sessionStartedAt ? 'Continuar' : 'Começar'}
@@ -765,7 +797,7 @@ export function StudentWorkoutPage() {
         };
 
         return (
-          <section className="space-y-4" aria-label="Exercício em foco">
+          <section className="foc-enter space-y-4" aria-label="Exercício em foco">
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-semibold tabular-nums text-[#4a5058]">
                 Exercício {focusIndex + 1} de {total} · Treino {activeDay.code}
@@ -778,18 +810,7 @@ export function StudentWorkoutPage() {
                 Ver lista
               </button>
             </div>
-            <div
-              className="h-1.5 overflow-hidden rounded-full bg-[#dce1de]"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={total}
-              aria-valuenow={focusIndex + 1}
-            >
-              <div
-                className="h-full rounded-full bg-[#0E7482] transition-all"
-                style={{ width: `${((focusIndex + 1) / total) * 100}%` }}
-              />
-            </div>
+            <ProgressBar value={focusIndex + 1} max={total} label="Progresso do treino" />
 
             <div>
               <h2
@@ -806,7 +827,7 @@ export function StudentWorkoutPage() {
 
             {ex && <ExerciseMediaPlayer exercise={ex} large />}
 
-            <div className="rounded-xl border border-[#dce1de] bg-white p-4 space-y-4">
+            <Card className="space-y-4 p-4">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <p className="font-display text-xl font-bold tabular-nums text-[#16181C]">
                   {item.sets} séries × {item.reps}
@@ -838,16 +859,17 @@ export function StudentWorkoutPage() {
                     const setChecked = checkedSets.includes(num);
                     return (
                       <button
-                        key={num}
+                        key={`${num}-${setChecked}`}
                         type="button"
                         onClick={() => handleToggleSet(item, num)}
                         aria-pressed={setChecked}
-                        className={`min-h-12 min-w-14 rounded-lg border-2 px-3 text-sm font-bold tabular-nums transition-colors ${
+                        className={`inline-flex min-h-12 min-w-14 items-center justify-center gap-1 rounded-full border-2 px-4 text-sm font-bold tabular-nums transition-colors active:scale-95 ${
                           setChecked
-                            ? 'border-[#157F4C] bg-[#157F4C] text-white'
+                            ? 'foc-pop border-[#0E7482] bg-[#0E7482] text-white'
                             : 'border-[#c3cbc6] bg-white text-[#16181C] hover:border-[#0E7482]'
                         }`}
                       >
+                        {setChecked && <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />}
                         S{num}
                       </button>
                     );
@@ -1008,7 +1030,7 @@ export function StudentWorkoutPage() {
                   )}
                 </div>
               )}
-            </div>
+            </Card>
 
             <div className="flex gap-3">
               <Button
@@ -1050,9 +1072,23 @@ export function StudentWorkoutPage() {
 
       {/* Treino concluído: resumo + compartilhar */}
       {activeDay && mode === 'done' && (
-        <section className="space-y-4 rounded-xl border border-[#bde4d0] bg-[#f5fbf7] p-6 text-center">
-          <Check className="mx-auto h-9 w-9 text-[#157F4C]" strokeWidth={2.5} aria-hidden="true" />
+        <Card as="section" className="foc-enter space-y-4 p-6 text-center">
+          <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e6f7f9] text-[#0E7482]">
+            <Trophy className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+          </span>
           <h2 className="font-display text-2xl font-bold text-[#16181C]">Treino concluído</h2>
+          <div className="grid grid-cols-3 gap-2" aria-hidden="true">
+            {[
+              { n: dayStats.totalSets, l: 'séries' },
+              { n: dayStats.completedCount, l: 'exercícios' },
+              { n: durationMinutes > 0 ? `${durationMinutes} min` : '-', l: 'duração' },
+            ].map((x) => (
+              <div key={x.l} className="rounded-xl bg-[#f7f8f7] px-2 py-3">
+                <p className="font-display text-2xl font-bold tabular-nums text-[#16181C]">{x.n}</p>
+                <p className="text-xs text-[#4a5058]">{x.l}</p>
+              </div>
+            ))}
+          </div>
           <p className="text-sm tabular-nums text-[#4a5058]">
             {dayStats.completedCount}/{dayStats.totalCount} exercícios · {dayStats.totalSets} séries
             {dayStats.totalVolumeKg > 0
@@ -1085,11 +1121,11 @@ export function StudentWorkoutPage() {
               Voltar ao início
             </Button>
           </div>
-        </section>
+        </Card>
       )}
 
       {/* Avaliação do personal trainer (alimenta o perfil público / diretório) */}
-      <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-3">
+      <Card as="section" className="space-y-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-base font-bold text-[#16181C]">
@@ -1180,7 +1216,7 @@ export function StudentWorkoutPage() {
             </div>
           </form>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

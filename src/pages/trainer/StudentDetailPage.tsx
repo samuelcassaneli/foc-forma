@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Mail, MessageCircle, Pencil, QrCode } from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarClock,
+  ClipboardCheck,
+  Dumbbell,
+  Mail,
+  MessageCircle,
+  Pencil,
+  QrCode,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ToastProvider';
 import { InviteQrPanel } from '../../components/InviteQrPanel';
@@ -18,7 +29,15 @@ import type {
   WorkoutCheckin,
   WorkoutPlan,
 } from '../../types/domain';
-import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  formatDatePtBr,
+  StatusBadge,
+  TextInput,
+} from '../../components/ui';
 
 type TabKey = 'treino' | 'avaliacao' | 'evolucao' | 'pagamentos' | 'consultoria';
 const TABS: Array<{ key: TabKey; label: string }> = [
@@ -161,7 +180,7 @@ export function StudentDetailPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="foc-enter space-y-6">
       <Link
         to="/app/personal/alunos"
         className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[#0E7482]"
@@ -170,10 +189,22 @@ export function StudentDetailPage() {
         Alunos
       </Link>
 
-      <header className="space-y-3 rounded-xl border border-[#dce1de] bg-white p-5">
+      <Card className="space-y-3 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
-            <h1 className="font-display text-2xl font-bold text-[#16181C]">{student.fullName}</h1>
+          <span
+            aria-hidden="true"
+            className="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#eef1f0] font-display text-xl font-bold text-[#4a5058]"
+          >
+            {student.fullName
+              .trim()
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((w) => w[0]?.toUpperCase() ?? '')
+              .join('')}
+          </span>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <h1 className="font-display text-3xl font-bold text-[#16181C]">{student.fullName}</h1>
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge tone={student.status === 'ativo' ? 'success' : 'neutral'}>
                 {student.status === 'ativo' ? 'Ativo' : 'Pausado'}
@@ -203,7 +234,7 @@ export function StudentDetailPage() {
             </Button>
           </div>
         </div>
-      </header>
+      </Card>
 
       {editing && (
         <EditStudentForm
@@ -266,9 +297,9 @@ export function StudentDetailPage() {
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => changeTab(t.key)}
-            className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-medium transition-colors ${
+            className={`-mb-px min-h-11 whitespace-nowrap border-b-[3px] px-4 text-sm font-semibold transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7482] ${
               tab === t.key
-                ? 'border-[#0E7482] text-[#0E7482]'
+                ? 'border-[#35C8D8] text-[#0E7482]'
                 : 'border-transparent text-[#4a5058] hover:text-[#16181C]'
             }`}
           >
@@ -277,16 +308,23 @@ export function StudentDetailPage() {
         ))}
       </div>
 
-      <section role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label} className="space-y-4">
+      <section
+        key={tab}
+        role="tabpanel"
+        aria-label={TABS.find((t) => t.key === tab)?.label}
+        className="foc-enter space-y-4"
+      >
         {tab === 'treino' && (
           <>
             {!activePlan ? (
-              <p className="text-sm text-[#4a5058]">Este aluno ainda não tem ficha de treino.</p>
+              <Card className="px-4 py-4">
+                <EmptyState compact icon={Dumbbell} title="Este aluno ainda não tem ficha de treino." />
+              </Card>
             ) : (
               <div className="space-y-3">
                 <p className="text-sm font-semibold text-[#16181C]">{activePlan.title}</p>
                 {activePlan.days.map((day) => (
-                  <div key={day.id} className="rounded-xl border border-[#dce1de] bg-white p-4">
+                  <Card key={day.id} className="p-4">
                     <p className="text-sm font-bold text-[#16181C]">
                       {day.code} · {day.name}
                     </p>
@@ -298,7 +336,7 @@ export function StudentDetailPage() {
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </Card>
                 ))}
               </div>
             )}
@@ -313,9 +351,11 @@ export function StudentDetailPage() {
         {tab === 'avaliacao' && (
           <>
             {assessments.length === 0 ? (
-              <p className="text-sm text-[#4a5058]">Nenhuma avaliação registrada.</p>
+              <Card className="px-4 py-4">
+                <EmptyState compact icon={ClipboardCheck} title="Nenhuma avaliação registrada." />
+              </Card>
             ) : (
-              <ul className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+              <ul className="divide-y divide-[#eef1f0] rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)]">
                 {assessments.map((a) => (
                   <li key={a.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
                     <span className="font-semibold text-[#16181C]">{formatDatePtBr(a.assessedAt)}</span>
@@ -340,9 +380,11 @@ export function StudentDetailPage() {
               <strong>{monthDays.size}</strong> {monthDays.size === 1 ? 'dia' : 'dias'} de treino neste mês
             </p>
             {sortedCheckins.length === 0 ? (
-              <p className="text-sm text-[#4a5058]">Nenhum treino registrado ainda.</p>
+              <Card className="px-4 py-4">
+                <EmptyState compact icon={TrendingUp} title="Nenhum treino registrado ainda." />
+              </Card>
             ) : (
-              <ul className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+              <ul className="divide-y divide-[#eef1f0] rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)]">
                 {sortedCheckins.slice(0, 8).map((c) => (
                   <li key={c.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
                     <span className="font-semibold text-[#16181C]">{formatDatePtBr(c.performedDate)}</span>
@@ -365,13 +407,15 @@ export function StudentDetailPage() {
         {tab === 'pagamentos' && (
           <>
             {ownRecord ? (
-              <p className="rounded-xl border border-[#dce1de] bg-white p-4 text-sm text-[#4a5058]">
-                Sem cobrança: é a sua própria ficha.
-              </p>
+              <Card className="px-4 py-4">
+                <EmptyState compact icon={Wallet} title="Sem cobrança: é a sua própria ficha." />
+              </Card>
             ) : payments.length === 0 ? (
-              <p className="text-sm text-[#4a5058]">Nenhuma cobrança lançada.</p>
+              <Card className="px-4 py-4">
+                <EmptyState compact icon={Wallet} title="Nenhuma cobrança lançada." />
+              </Card>
             ) : (
-              <ul className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+              <ul className="divide-y divide-[#eef1f0] rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)]">
                 {payments.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
                     <span className="text-[#16181C]">
@@ -398,13 +442,19 @@ export function StudentDetailPage() {
         {tab === 'consultoria' && (
           <>
             {!student.userId ? (
-              <p className="text-sm text-[#4a5058]">
-                Consultorias aparecem aqui quando o aluno tem conta no app.
-              </p>
+              <Card className="px-4 py-4">
+                <EmptyState
+                  compact
+                  icon={CalendarClock}
+                  title="Consultorias aparecem aqui quando o aluno tem conta no app."
+                />
+              </Card>
             ) : studentConsultorias.length === 0 ? (
-              <p className="text-sm text-[#4a5058]">Nenhuma consultoria com este aluno.</p>
+              <Card className="px-4 py-4">
+                <EmptyState compact icon={CalendarClock} title="Nenhuma consultoria com este aluno." />
+              </Card>
             ) : (
-              <ul className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+              <ul className="divide-y divide-[#eef1f0] rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)]">
                 {studentConsultorias.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
                     <span className="text-[#16181C]">

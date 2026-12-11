@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   BookmarkPlus,
   CheckCircle2,
+  Dumbbell,
   CopyPlus,
   History,
   Layers,
@@ -28,6 +29,7 @@ import type {
 import { ExerciseMediaPlayer } from "../../components/ExerciseMediaPlayer";
 import {
   Button,
+  Card,
   Field,
   formatDatePtBr,
   StatusBadge,
@@ -496,13 +498,13 @@ export function WorkoutsBuilderPage() {
     : null;
 
   return (
-    <div className="space-y-6">
+    <div className="foc-enter space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          <h1 className="font-display text-3xl font-bold text-[#16181C] sm:text-4xl">
             Montador de Treinos
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-[#646c75]">
             Monte fichas por aluno, consulte a última carga executada e
             reutilize modelos prontos em minutos.
           </p>
@@ -537,11 +539,16 @@ export function WorkoutsBuilderPage() {
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {READY_WORKOUT_TEMPLATES.map((tpl) => (
-              <article
+              <Card
+                as="article"
+                interactive
                 key={tpl.key}
-                className="flex flex-col justify-between gap-3 rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-4"
+                className="flex flex-col justify-between gap-3 bg-[#f7f8f7] p-4"
               >
                 <div>
+                  <span className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#e6f7f9] text-[#0E7482]">
+                    <Dumbbell className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                  </span>
                   <h3 className="font-display text-sm font-bold text-[#16181C]">
                     {tpl.title}
                   </h3>
@@ -556,7 +563,7 @@ export function WorkoutsBuilderPage() {
                 >
                   Aplicar modelo
                 </Button>
-              </article>
+              </Card>
             ))}
           </div>
           {otherPlans.length > 0 && (

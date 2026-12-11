@@ -10,7 +10,7 @@ import type {
   StudentOnboardingData,
   UserProfile,
 } from '../types/domain';
-import { Button, Field, StatusBadge, TextInput } from './ui';
+import { Button, Card, Field, StatusBadge, TextInput } from './ui';
 import { PwaInstallStep } from './PwaInstallStep';
 import { useToast } from './ToastProvider';
 
@@ -154,14 +154,14 @@ export function StudentOnboardingWizard({
   };
 
   const choiceClass = (active: boolean) =>
-    `min-h-11 rounded-lg border px-3 text-sm font-medium transition-colors ${
+    `min-h-11 rounded-full border px-4 text-sm font-medium transition-colors active:scale-[0.98] ${
       active
-        ? 'border-[#0E7482] bg-[#e6f7f9] text-[#0E7482]'
-        : 'border-[#dce1de] bg-white text-[#4a5058] hover:text-[#16181C]'
+        ? 'border-[#0E7482] bg-[#0E7482] text-white shadow-[var(--shadow-card)]'
+        : 'border-[#dce1de] bg-white text-[#4a5058] hover:border-[#0E7482] hover:text-[#16181C]'
     }`;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="foc-enter mx-auto max-w-2xl space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
           Bem-vindo(a), {student.fullName}
@@ -207,7 +207,7 @@ export function StudentOnboardingWizard({
         </section>
       )}
 
-      <div className="rounded-xl border border-[#dce1de] bg-white p-6">
+      <Card className="p-6">
         {installStep ? (
           <PwaInstallStep audience="aluno" onDone={finishAll} onSkip={finishAll} />
         ) : (
@@ -427,7 +427,7 @@ export function StudentOnboardingWizard({
             </div>
           </form>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

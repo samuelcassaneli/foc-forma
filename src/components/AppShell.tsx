@@ -370,7 +370,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
-          <div className="mx-auto max-w-6xl">
+          {/* key por rota: transição leve de entrada a cada tela (respeita reduced-motion) */}
+          <div key={location.pathname} className="foc-enter mx-auto max-w-6xl">
             {isTrainer && <BillingAlertsBanner />}
             {children}
           </div>
@@ -380,7 +381,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Bottom Navigation Mobile (<= 5 itens, alvos >= 44px) */}
       <nav
         aria-label="Navegação inferior"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#dce1de] bg-white px-2 pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e1e5e3] bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-10px_rgba(22,24,28,0.15)] backdrop-blur md:hidden"
       >
         <div className="mx-auto flex max-w-lg items-center justify-around">
           {primaryItems.map((item) => {
@@ -391,13 +392,24 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to={item.to}
                 end={item.to === '/app/personal' || item.to === '/app/aluno' || item.to === '/app/admin'}
                 className={({ isActive }) =>
-                  `flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium transition-colors ${
+                  `group flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition-colors ${
                     isActive ? 'text-[#0E7482]' : 'text-[#4a5058]'
                   }`
                 }
               >
-                <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-                <span className="truncate">{item.shortLabel}</span>
+                {({ isActive }) => (
+                  <>
+                    {/* Pílula ciano suave atrás do ícone ativo (acento pontual) */}
+                    <span
+                      className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
+                        isActive ? 'bg-[#e6f7f9]' : 'group-active:bg-[#eef1f0]'
+                      }`}
+                    >
+                      <Icon className="h-5 w-5" strokeWidth={isActive ? 2.1 : 1.75} aria-hidden="true" />
+                    </span>
+                    <span className={`truncate ${isActive ? 'font-semibold' : ''}`}>{item.shortLabel}</span>
+                  </>
+                )}
               </NavLink>
             );
           })}
@@ -409,11 +421,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 window.scrollTo({ top: 0 });
               }}
               aria-expanded={mobileMenuOpen}
-              className={`flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium ${
+              className={`flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium ${
                 mobileMenuOpen || moreActive ? 'text-[#0E7482]' : 'text-[#4a5058]'
               }`}
             >
-              <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              <span
+                className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
+                  mobileMenuOpen || moreActive ? 'bg-[#e6f7f9]' : ''
+                }`}
+              >
+                <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              </span>
               <span>Mais</span>
             </button>
           )}
