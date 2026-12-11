@@ -1,5 +1,16 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## RODADA 11/dez/2026 (noite) — Simplificação Fase 1 + Fase 2 — CONCLUÍDA
+
+Pedido: `SIMPLIFICACAO-SPEC.md` (Samuel; feedback do Marcos: "simples igual MFIT"). Commits `1f71085`, `f764e05` (Fase 1) e `553e1f3` (Fase 2). Migração `028_aluno_email_opcional.sql` aplicada. Nada removido: recurso avançado recolhido em "Mais" / "Detalhes" / "Ver tudo" / "Mais opções".
+
+- **Fase 1:** cadastro de aluno com nome + WhatsApp (e-mail e o resto em "Detalhes (opcional)", padrões lembrados; depois "Montar treino agora" / "Enviar convite"); aluno sem e-mail recebe link de convite e informa o e-mail ao aceitar (toque explícito "Aceitar convite de <personal>"); menus personal Início/Alunos/Treinos/Consultoria/Mais e aluno Treino/Evolução/Consultoria/Mais; Início do personal = hoje (consultorias, treinou/não treinou, mensalidades, + Aluno; resto em "Ver tudo"); onboarding do aluno em 1 tela (nascimento/sexo, objetivo em botões, PAR-Q em 1 pergunta, LGPD; experiência/turno/local opcionais e vazios); treino do aluno com "Começar", um exercício por vez, série em 1 toque e "Concluir treino" gravando tudo (parcial também); player maior com tela cheia e Lento/Normal para vídeo.
+- **Fase 2:** ficha do aluno `/app/personal/alunos/:id` com abas Treino/Avaliação/Evolução/Pagamentos/Consultoria; "Editar dados" (e-mail só enquanto o aluno não tem conta; adicionar e-mail libera convite por e-mail; nascimento/sexo só leitura); construtor com 3 modelos prontos (iniciante, hipertrofia, emagrecimento) em 1 toque, "Copiar ficha de outro aluno", exercício novo com 3 x 10-12 / 60 s.
+- **Testes:** Vitest 197/197, lint, build; 028 em transação desfeita (6/6); E2E em produção com contas fictícias (personal cortesia + aluno pelo convite sem e-mail): cadastro 2 campos, aceite explícito, onboarding 1 tela, Começar → séries → Concluir (1 completo + 1 parcial gravados), Início mostrando "Treinou hoje (1)", ficha com abas, editar plano/e-mail, modelo Hipertrofia salvo (A 5, B 5, C 6 exercícios), cópia de ficha; 0 erros JS. Contas apagadas, resíduo zero; ficha do Marcos intacta.
+- **Decisão pendente do Samuel:** convite sem e-mail funciona como link secreto (aleatório, uso único, 30 dias, aceite explícito, e-mail de quem aceitou fica na ficha e no log). Se quiser mais proteção: validade menor (ex.: 72 h) ou aprovação do personal após o aceite.
+
+---
+
 ## RODADA 11/dez/2026 — Nascimento "Não sei" no cadastro de aluno — CONCLUÍDA
 
 Pedido: `NASCIMENTO-NAO-SEI-SPEC.md` (Samuel). Sem migração e sem correção de dados.
