@@ -1,5 +1,17 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## RODADA 11/dez/2026 (noite) — UX pós-simplificação + polimento de UI — CONCLUÍDA
+
+Pedidos: `UX-POS-SIMPLIFICACAO-SPEC.md` e `UI-POLIMENTO-SPEC.md` (Samuel). Commits `3b50226` (UX), `1248004` e `535e3a1` (UI). Sem migração.
+
+- **Bug 1 (configuração inicial reaparecia após "Pular"):** causa — o pular ficava só no estado da tela e a gravação no perfil falhava calada quando bloqueada (modo "Ver como" é somente leitura; sem rede). A chave `foc_trainer_onboarding_done_<id>` era gravada no aparelho mas nunca lida. Agora o Início lê essa marca por usuário e o perfil continua sendo gravado quando possível (teste em produção: pular, sair, voltar e recarregar sem reaparecer; perfil gravado).
+- **UX:** botão "Novo aluno"; Alunos vazio só com primeiro uso (sem busca/filtros/abas); "sem resultado" só quando há alunos; padrões de objetivo/plano/frequência marcados "Padrão sugerido"; placeholders "Ex.:" claros; Cancelar/Salvar fixos no rodapé; Treinos sem aluno mostra os 3 modelos prontos com "Cadastrar aluno para usar" (sem "Salvar ficha" desabilitado); menu "Mais" em seções (Meu negócio, Conteúdo, Meu treino, Conta).
+- **UI:** primitivas em `src/components/ui.tsx` (Card, CardHeader, StatTile, EmptyState, ProgressBar, Skeleton, PageSkeleton) + CSS `foc-enter`/`foc-pop`/`foc-skeleton` (respeitam reduced-motion). Início com saudação, 3 números do dia e cartão Novo aluno; cartões com ícones, avatares de iniciais e vazios acolhedores; ficha do aluno com abas de indicador ciano; treino do aluno com cartão de progresso (X de Y séries), séries em pílulas de 48px com confirmação breve e "Treino concluído" com números; barra inferior com pílula ativa; skeleton no carregamento.
+- **Prints antes/depois para aprovação:** https://claude.ai/artifact/2Tt1K7FjwAGU341rgYmhsx (privado; o Samuel abre com a conta dona do artefato ou compartilha pelo menu Share).
+- **Testes:** Vitest 204/204, lint, build; E2E em produção com contas fictícias (personal cortesia + aluno pelo convite), 0 erros JS; contas apagadas, resíduo zero; ficha do Marcos intacta.
+
+---
+
 ## RODADA 11/dez/2026 (noite) — Simplificação Fase 1 + Fase 2 — CONCLUÍDA
 
 Pedido: `SIMPLIFICACAO-SPEC.md` (Samuel; feedback do Marcos: "simples igual MFIT"). Commits `1f71085`, `f764e05` (Fase 1) e `553e1f3` (Fase 2). Migração `028_aluno_email_opcional.sql` aplicada. Nada removido: recurso avançado recolhido em "Mais" / "Detalhes" / "Ver tudo" / "Mais opções".
