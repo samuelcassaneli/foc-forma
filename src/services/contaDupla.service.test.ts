@@ -5,6 +5,7 @@ import type { UserProfile } from '../types/domain';
 const calls: Array<{ table: string; op: string; payload?: unknown; filters: Array<[string, unknown]> }> = [];
 let insertResult: { data: unknown; error: unknown } = { data: null, error: null };
 let selectRows: unknown[] = [];
+let updateError: unknown = null;
 
 function builder(table: string) {
   const entry = { table, op: 'select', payload: undefined as unknown, filters: [] as Array<[string, unknown]> };
@@ -31,7 +32,8 @@ function builder(table: string) {
     },
     single: async () => insertResult,
     maybeSingle: async () => ({ data: null, error: null }),
-    then: (resolve: (v: unknown) => void) => resolve({ data: selectRows, error: null }),
+    then: (resolve: (v: unknown) => void) =>
+      resolve({ data: selectRows, error: entry.op === 'update' ? updateError : null }),
   });
   return b;
 }
@@ -76,6 +78,7 @@ const studentInput = {
 beforeEach(() => {
   calls.length = 0;
   selectRows = [];
+  updateError = null;
   vi.spyOn(dataService, 'logActivity').mockResolvedValue(undefined as never);
 });
 
@@ -229,5 +232,41 @@ describe('aluno sem e-mail (SIMPLIFICACAO-SPEC / migração 028)', () => {
     await expect(
       dataService.createStudent(PERSONAL, { ...studentInput, email: 'bruno@' })
     ).rejects.toThrow(/E-mail inválido/);
+  });
+});
+
+describe('updateStudent — e-mail (Fase 2, item 9)', () => {
+  const stBase = {
+    id: 'st-9', trainerId: 'tr-1', fullName: 'Bia', email: '', phone: '', status: 'ativo' as const,
+    planName: 'x', frequencyPerWeek: 3, goal: 'x', nextAssessmentDue: '2027-01-01',
+    lgpdHealthConsent: false, lgpdPhotoConsent: false, createdAt: '2026-12-01',
+  };
+  const updates = () => calls.filter((c) => c.op === 'update');
+
+  it('sem conta: normaliza o e-mail e grava', async () => {
+    vi.spyOn(dataService, 'getStudentById').mockResolvedValue(stBase);
+    await dataService.updateStudent(PERSONAL, 'st-9', { email: '  Bia@X.com ' });
+    expect((updates()[0].payload as Record<string, unknown>).email).toBe('bia@x.com');
+  });
+
+  it('vazio grava null; formato inválido é recusado', async () => {
+    vi.spyOn(dataService, 'getStudentById').mockResolvedValue({ ...stBase, email: 'a@x.com' });
+    await dataService.updateStudent(PERSONAL, 'st-9', { email: '  ' });
+    expect((updates()[0].payload as Record<string, unknown>).email).toBeNull();
+    await expect(dataService.updateStudent(PERSONAL, 'st-9', { email: 'bia@' })).rejects.toThrow(/e-mail válido/);
+  });
+
+  it('com conta: recusa alterar o e-mail e não grava', async () => {
+    vi.spyOn(dataService, 'getStudentById').mockResolvedValue({ ...stBase, userId: 'u-1', email: 'a@x.com' });
+    await expect(dataService.updateStudent(PERSONAL, 'st-9', { email: 'novo@x.com' })).rejects.toThrow(/já tem conta/);
+    expect(updates()).toHaveLength(0);
+  });
+
+  it('e-mail duplicado (23505) vira mensagem clara', async () => {
+    vi.spyOn(dataService, 'getStudentById').mockResolvedValue(stBase);
+    updateError = { code: '23505', message: 'duplicate key' };
+    await expect(dataService.updateStudent(PERSONAL, 'st-9', { email: 'dup@x.com' })).rejects.toThrow(
+      'Você já tem um aluno com este e-mail.'
+    );
   });
 });

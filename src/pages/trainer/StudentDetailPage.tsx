@@ -1,0 +1,565 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Mail, MessageCircle, Pencil, QrCode } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../components/ToastProvider';
+import { InviteQrPanel } from '../../components/InviteQrPanel';
+import { PhoneInput } from '../../components/PhoneInput';
+import { formatAgeSex } from '../../domain/assessment';
+import { assertValidPhone, phoneDigits } from '../../domain/phone';
+import { currentMonthIsoLocal } from '../../lib/dates';
+import { dataService, isOwnStudentRecord } from '../../services/dataService';
+import type {
+  Consultoria,
+  Exercise,
+  PhysicalAssessment,
+  Student,
+  StudentPayment,
+  WorkoutCheckin,
+  WorkoutPlan,
+} from '../../types/domain';
+import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
+
+type TabKey = 'treino' | 'avaliacao' | 'evolucao' | 'pagamentos' | 'consultoria';
+const TABS: Array<{ key: TabKey; label: string }> = [
+  { key: 'treino', label: 'Treino' },
+  { key: 'avaliacao', label: 'Avaliação' },
+  { key: 'evolucao', label: 'Evolução' },
+  { key: 'pagamentos', label: 'Pagamentos' },
+  { key: 'consultoria', label: 'Consultoria' },
+];
+
+const PAYMENT_LABEL: Record<string, string> = {
+  pago: 'Pago',
+  pendente: 'Pendente',
+  atrasado: 'Atrasado',
+  aguardando_confirmacao: 'Aguardando confirmação',
+};
+const CONSULTORIA_LABEL: Record<string, string> = {
+  solicitada: 'Solicitada',
+  confirmada: 'Confirmada',
+  recusada: 'Recusada',
+  cancelada: 'Cancelada',
+  realizada: 'Realizada',
+};
+
+function brl(cents: number): string {
+  return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function inviteLabel(student: Student): { text: string; tone: 'success' | 'warning' | 'neutral' } {
+  if (student.userId) return { text: 'Com conta no app', tone: 'success' };
+  if (student.inviteStatus === 'pendente' || student.inviteToken) {
+    return { text: 'Convite pendente', tone: 'warning' };
+  }
+  return { text: 'Sem conta', tone: 'neutral' };
+}
+
+export function StudentDetailPage() {
+  const { id = '' } = useParams();
+  const { user } = useAuth();
+  const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('aba');
+  const tab: TabKey = TABS.some((t) => t.key === rawTab) ? (rawTab as TabKey) : 'treino';
+
+  const [student, setStudent] = useState<Student | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [plans, setPlans] = useState<WorkoutPlan[]>([]);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [assessments, setAssessments] = useState<PhysicalAssessment[]>([]);
+  const [checkins, setCheckins] = useState<WorkoutCheckin[]>([]);
+  const [payments, setPayments] = useState<StudentPayment[]>([]);
+  const [consultorias, setConsultorias] = useState<Consultoria[]>([]);
+
+  const [editing, setEditing] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [qr, setQr] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const st = await dataService.getStudentById(user, id);
+      setStudent(st);
+      if (!st) return;
+      const [pl, ex, as, ck, pa, co] = await Promise.all([
+        dataService.listWorkoutPlans(user, st.id).catch(() => []),
+        dataService.listExercises(user).catch(() => []),
+        dataService.listAssessments(user, st.id).catch(() => []),
+        dataService.listCheckins(user, st.id).catch(() => []),
+        dataService.listPayments(user, st.id).catch(() => []),
+        dataService.listConsultorias(user).catch(() => []),
+      ]);
+      setPlans(pl);
+      setExercises(ex);
+      setAssessments(as);
+      setCheckins(ck);
+      setPayments(pa);
+      setConsultorias(co);
+    } finally {
+      setLoading(false);
+    }
+  }, [user, id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const changeTab = (key: TabKey) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('aba', key);
+    setSearchParams(next, { replace: true });
+  };
+
+  if (loading && !student) {
+    return <p className="text-sm text-[#4a5058]">Carregando ficha...</p>;
+  }
+  if (!student || !user) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-[#4a5058]">Aluno não encontrado.</p>
+        <Link to="/app/personal/alunos" className="text-sm font-semibold text-[#0E7482] underline">
+          Voltar para Alunos
+        </Link>
+      </div>
+    );
+  }
+
+  const invite = inviteLabel(student);
+  const digits = phoneDigits(student.phone);
+  const waUrl = digits
+    ? `https://wa.me/${digits.startsWith('55') ? digits : `55${digits}`}`
+    : undefined;
+  const ownRecord = isOwnStudentRecord(user, student);
+  const activePlan = plans.find((p) => p.active) ?? plans[0];
+  const exerciseName = (exId: string) => exercises.find((e) => e.id === exId)?.namePt ?? 'Exercício';
+  const sortedCheckins = [...checkins].sort((a, b) => b.performedDate.localeCompare(a.performedDate));
+  const month = currentMonthIsoLocal();
+  const monthDays = new Set(
+    checkins.filter((c) => c.completed && c.performedDate.startsWith(month)).map((c) => c.performedDate)
+  );
+  const studentConsultorias = consultorias.filter(
+    (c) => student.userId && c.alunoId === student.userId
+  );
+
+  const handleSendEmail = async () => {
+    if (!student.email) return;
+    setSendingEmail(true);
+    try {
+      await dataService.sendStudentActivationEmail(student.email, student.fullName, student.inviteToken);
+      toast.success('E-mail de convite enviado', `Convite enviado para ${student.email}.`);
+    } catch (err) {
+      toast.warning(
+        'Aviso no envio de e-mail',
+        err instanceof Error ? err.message : 'Use o link ou o QR Code do convite.'
+      );
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <Link
+        to="/app/personal/alunos"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[#0E7482]"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Alunos
+      </Link>
+
+      <header className="space-y-3 rounded-xl border border-[#dce1de] bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
+            <h1 className="font-display text-2xl font-bold text-[#16181C]">{student.fullName}</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge tone={student.status === 'ativo' ? 'success' : 'neutral'}>
+                {student.status === 'ativo' ? 'Ativo' : 'Pausado'}
+              </StatusBadge>
+              <StatusBadge tone={invite.tone}>{invite.text}</StatusBadge>
+              {ownRecord && <StatusBadge tone="brand">Sua própria ficha</StatusBadge>}
+            </div>
+            <p className="text-sm text-[#4a5058]">
+              {formatAgeSex(student.birthDate, student.sex)}
+            </p>
+            <p className="text-sm text-[#4a5058]">
+              {student.email || 'Sem e-mail'} · {student.phone || 'Sem WhatsApp'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {waUrl && (
+              <a href={waUrl} target="_blank" rel="noreferrer">
+                <Button type="button" variant="secondary">
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  WhatsApp
+                </Button>
+              </a>
+            )}
+            <Button type="button" variant="dark" onClick={() => setEditing((v) => !v)}>
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+              Editar dados
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {editing && (
+        <EditStudentForm
+          student={student}
+          onCancel={() => setEditing(false)}
+          onSaved={(updated, emailAdded) => {
+            setStudent(updated);
+            setEditing(false);
+            toast.success('Dados atualizados', `${updated.fullName} foi atualizado.`);
+            if (emailAdded) setShowInvite(true);
+          }}
+        />
+      )}
+
+      {showInvite && !student.userId && student.email && (
+        <section
+          aria-label="Convite por e-mail"
+          className="space-y-3 rounded-xl border border-[#b7e6ec] bg-[#e6f7f9] p-5"
+        >
+          <p className="text-sm font-semibold text-[#0E7482]">
+            E-mail salvo. Agora você pode convidar {student.fullName}.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="primary" disabled={sendingEmail} onClick={handleSendEmail}>
+              <Mail className="h-4 w-4" aria-hidden="true" />
+              {sendingEmail ? 'Enviando...' : 'Enviar convite por e-mail'}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => setShowInvite(false)}>
+              Fechar
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {!student.userId && student.inviteToken && (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={() => setQr(true)}>
+            <QrCode className="h-4 w-4" aria-hidden="true" />
+            Link / QR do convite
+          </Button>
+        </div>
+      )}
+      {qr && (
+        <InviteQrPanel
+          studentName={student.fullName}
+          studentEmail={student.email}
+          studentPhone={student.phone}
+          trainerName={user.fullName}
+          inviteToken={student.inviteToken}
+          onResendEmail={student.email ? handleSendEmail : undefined}
+          onClose={() => setQr(false)}
+        />
+      )}
+
+      <div role="tablist" aria-label="Seções da ficha" className="flex gap-1 overflow-x-auto border-b border-[#dce1de]">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => changeTab(t.key)}
+            className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm font-medium transition-colors ${
+              tab === t.key
+                ? 'border-[#0E7482] text-[#0E7482]'
+                : 'border-transparent text-[#4a5058] hover:text-[#16181C]'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <section role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label} className="space-y-4">
+        {tab === 'treino' && (
+          <>
+            {!activePlan ? (
+              <p className="text-sm text-[#4a5058]">Este aluno ainda não tem ficha de treino.</p>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm font-semibold text-[#16181C]">{activePlan.title}</p>
+                {activePlan.days.map((day) => (
+                  <div key={day.id} className="rounded-xl border border-[#dce1de] bg-white p-4">
+                    <p className="text-sm font-bold text-[#16181C]">
+                      {day.code} · {day.name}
+                    </p>
+                    <ul className="mt-2 space-y-1 text-sm text-[#4a5058]">
+                      {day.exercises.map((ex) => (
+                        <li key={ex.id}>
+                          {exerciseName(ex.exerciseId)} — {ex.sets}x{ex.reps}
+                          {ex.loadKg > 0 ? ` · ${ex.loadKg} kg` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+            <Link to={`/app/personal/treinos?aluno=${student.id}`}>
+              <Button type="button" variant="primary">
+                Editar treino
+              </Button>
+            </Link>
+          </>
+        )}
+
+        {tab === 'avaliacao' && (
+          <>
+            {assessments.length === 0 ? (
+              <p className="text-sm text-[#4a5058]">Nenhuma avaliação registrada.</p>
+            ) : (
+              <ul className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+                {assessments.map((a) => (
+                  <li key={a.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
+                    <span className="font-semibold text-[#16181C]">{formatDatePtBr(a.assessedAt)}</span>
+                    <span className="text-[#4a5058]">
+                      {a.weightKg} kg · {a.heightCm} cm
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link to={`/app/personal/avaliacoes?aluno=${student.id}`}>
+              <Button type="button" variant="primary">
+                Nova avaliação
+              </Button>
+            </Link>
+          </>
+        )}
+
+        {tab === 'evolucao' && (
+          <>
+            <p className="text-sm text-[#16181C]">
+              <strong>{monthDays.size}</strong> {monthDays.size === 1 ? 'dia' : 'dias'} de treino neste mês
+            </p>
+            {sortedCheckins.length === 0 ? (
+              <p className="text-sm text-[#4a5058]">Nenhum treino registrado ainda.</p>
+            ) : (
+              <ul className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+                {sortedCheckins.slice(0, 8).map((c) => (
+                  <li key={c.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
+                    <span className="font-semibold text-[#16181C]">{formatDatePtBr(c.performedDate)}</span>
+                    <span className="text-[#4a5058]">
+                      {exerciseName(c.exerciseId)}
+                      {c.actualLoadKg > 0 ? ` · ${c.actualLoadKg} kg` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link to={`/app/personal/evolucao?aluno=${student.id}`}>
+              <Button type="button" variant="secondary">
+                Ver evolução completa
+              </Button>
+            </Link>
+          </>
+        )}
+
+        {tab === 'pagamentos' && (
+          <>
+            {ownRecord ? (
+              <p className="rounded-xl border border-[#dce1de] bg-white p-4 text-sm text-[#4a5058]">
+                Sem cobrança: é a sua própria ficha.
+              </p>
+            ) : payments.length === 0 ? (
+              <p className="text-sm text-[#4a5058]">Nenhuma cobrança lançada.</p>
+            ) : (
+              <ul className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+                {payments.map((p) => (
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
+                    <span className="text-[#16181C]">
+                      {p.description || p.referenceMonth} · vence {formatDatePtBr(p.dueDate)}
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <strong>{brl(p.amountCents)}</strong>
+                      <StatusBadge tone={p.status === 'pago' ? 'success' : p.status === 'atrasado' ? 'danger' : 'warning'}>
+                        {PAYMENT_LABEL[p.status] ?? p.status}
+                      </StatusBadge>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link to="/app/personal/pagamentos">
+              <Button type="button" variant="secondary">
+                Abrir pagamentos
+              </Button>
+            </Link>
+          </>
+        )}
+
+        {tab === 'consultoria' && (
+          <>
+            {!student.userId ? (
+              <p className="text-sm text-[#4a5058]">
+                Consultorias aparecem aqui quando o aluno tem conta no app.
+              </p>
+            ) : studentConsultorias.length === 0 ? (
+              <p className="text-sm text-[#4a5058]">Nenhuma consultoria com este aluno.</p>
+            ) : (
+              <ul className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+                {studentConsultorias.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
+                    <span className="text-[#16181C]">
+                      {new Date(c.dataHora).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} ·{' '}
+                      {c.modo === 'online' ? 'Online' : 'Presencial'}
+                    </span>
+                    <StatusBadge tone={c.status === 'confirmada' ? 'success' : c.status === 'solicitada' ? 'warning' : 'neutral'}>
+                      {CONSULTORIA_LABEL[c.status] ?? c.status}
+                    </StatusBadge>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link to="/app/personal/consultorias">
+              <Button type="button" variant="secondary">
+                Abrir consultorias
+              </Button>
+            </Link>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function EditStudentForm({
+  student,
+  onCancel,
+  onSaved,
+}: {
+  student: Student;
+  onCancel: () => void;
+  onSaved: (updated: Student, emailAdded: boolean) => void;
+}) {
+  const { user } = useAuth();
+  const [fullName, setFullName] = useState(student.fullName);
+  const [phone, setPhone] = useState(student.phone);
+  const [email, setEmail] = useState(student.email);
+  const [planName, setPlanName] = useState(student.planName);
+  const [goal, setGoal] = useState(student.goal);
+  const [frequency, setFrequency] = useState(String(student.frequencyPerWeek));
+  const [notes, setNotes] = useState(student.notes ?? '');
+  const [status, setStatus] = useState(student.status);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const hasAccount = Boolean(student.userId);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setError(null);
+    const freq = Number(frequency);
+    if (!fullName.trim()) return setError('Informe o nome do aluno.');
+    if (!Number.isInteger(freq) || freq < 1 || freq > 7) {
+      return setError('A frequência semanal deve ser de 1 a 7 vezes.');
+    }
+    setSaving(true);
+    try {
+      assertValidPhone(phone);
+      const phoneValue = phone.trim();
+      const patch: Parameters<typeof dataService.updateStudent>[2] = {
+        fullName: fullName.trim(),
+        phone: phoneValue,
+        planName: planName.trim(),
+        goal: goal.trim(),
+        frequencyPerWeek: freq,
+        notes: notes.trim(),
+        status,
+        ...(hasAccount ? {} : { email }),
+      };
+      const hadEmail = Boolean(student.email);
+      const updated = await dataService.updateStudent(user, student.id, patch);
+      onSaved(updated, !hasAccount && !hadEmail && Boolean(updated.email));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível salvar.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} aria-label="Editar dados do aluno" className="space-y-4 rounded-xl border border-[#dce1de] bg-white p-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Nome" htmlFor="ed-name">
+          <TextInput id="ed-name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+        </Field>
+        <Field label="WhatsApp" htmlFor="ed-phone">
+          <PhoneInput id="ed-phone" value={phone} onChange={setPhone} placeholder="(11) 99999-0000" />
+        </Field>
+        <Field
+          label="E-mail"
+          htmlFor="ed-email"
+          helper={
+            hasAccount
+              ? 'Este aluno já tem conta: o e-mail não pode ser alterado.'
+              : 'Adicionar o e-mail libera o convite por e-mail.'
+          }
+        >
+          <TextInput
+            id="ed-email"
+            type="email"
+            value={email}
+            disabled={hasAccount}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="aluno@exemplo.com"
+          />
+        </Field>
+        <Field label="Plano" htmlFor="ed-plan">
+          <TextInput id="ed-plan" value={planName} onChange={(e) => setPlanName(e.target.value)} />
+        </Field>
+        <Field label="Objetivo" htmlFor="ed-goal">
+          <TextInput id="ed-goal" value={goal} onChange={(e) => setGoal(e.target.value)} />
+        </Field>
+        <Field label="Frequência semanal (1 a 7)" htmlFor="ed-freq">
+          <TextInput
+            id="ed-freq"
+            type="number"
+            min={1}
+            max={7}
+            value={frequency}
+            onChange={(e) => setFrequency(e.target.value)}
+          />
+        </Field>
+        <Field label="Status" htmlFor="ed-status">
+          <select
+            id="ed-status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value as Student['status'])}
+            className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
+          >
+            <option value="ativo">Ativo</option>
+            <option value="pausado">Pausado</option>
+          </select>
+        </Field>
+        <Field label="Observações" htmlFor="ed-notes">
+          <TextInput id="ed-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+      </div>
+      <p className="text-xs text-[#4a5058]">
+        Nascimento e sexo: {student.birthDate || student.sex ? 'informado pelo aluno' : 'não informado'}. Só o
+        próprio aluno preenche.
+      </p>
+      {error && (
+        <p role="alert" className="text-sm font-medium text-[#B92B27]">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" disabled={saving}>
+          {saving ? 'Salvando...' : 'Salvar'}
+        </Button>
+        <Button type="button" variant="secondary" onClick={onCancel}>
+          Cancelar
+        </Button>
+      </div>
+    </form>
+  );
+}

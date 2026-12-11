@@ -16,6 +16,7 @@ import { StudentInvitePage } from './pages/StudentInvitePage';
 import { FindTrainerDirectoryPage } from './pages/FindTrainerDirectoryPage';
 import { TrainerDashboardPage } from './pages/trainer/TrainerDashboardPage';
 import { StudentsPage } from './pages/trainer/StudentsPage';
+import { StudentDetailPage } from './pages/trainer/StudentDetailPage';
 import { WorkoutsBuilderPage } from './pages/trainer/WorkoutsBuilderPage';
 import { ExercisesLibraryPage } from './pages/trainer/ExercisesLibraryPage';
 import { StudentWorkoutPage } from './pages/student/StudentWorkoutPage';
@@ -207,6 +208,14 @@ export function AppRoutes() {
         element={
           <RoleRoute allowedRole="personal" requireActiveSubscription>
             <StudentsPage />
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/app/personal/alunos/:id"
+        element={
+          <RoleRoute allowedRole="personal" requireActiveSubscription>
+            <StudentDetailPage />
           </RoleRoute>
         }
       />

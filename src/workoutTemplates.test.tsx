@@ -1,0 +1,251 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+import { ToastProvider } from "./components/ToastProvider";
+import { AppRoutes } from "./App";
+import { dataService } from "./services/dataService";
+import { BASE_EXERCISES_CATALOG } from "./data/exercisesCatalog";
+import { READY_WORKOUT_TEMPLATES } from "./data/workoutTemplatesCatalog";
+import type { Student, UserProfile, WorkoutPlan } from "./types/domain";
+
+const TRAINER: UserProfile = {
+  id: "tr-1",
+  role: "personal",
+  fullName: "Marcos Morais",
+  email: "marcos@x.com",
+  trainerOnboardingCompleted: true,
+  cpfRegistered: true,
+};
+
+const base: Omit<Student, "id" | "userId" | "fullName" | "email"> = {
+  trainerId: "tr-1",
+  phone: "",
+  birthDate: "1993-05-01",
+  sex: "M",
+  status: "ativo",
+  planName: "x",
+  frequencyPerWeek: 3,
+  goal: "x",
+  nextAssessmentDue: "2027-01-01",
+  inviteStatus: "ativo",
+  lgpdHealthConsent: true,
+  lgpdPhotoConsent: false,
+  onboardingCompleted: true,
+  createdAt: "2026-12-01",
+};
+const A1: Student = {
+  ...base,
+  id: "st-1",
+  userId: "al-1",
+  fullName: "Ana Aluna",
+  email: "a@x.com",
+};
+const A2: Student = {
+  ...base,
+  id: "st-2",
+  userId: "al-2",
+  fullName: "Bruno Aluno",
+  email: "b@x.com",
+};
+
+// Biblioteca do personal: ids de banco diferentes dos ids do catálogo
+const LIBRARY = BASE_EXERCISES_CATALOG.map((e) => ({
+  ...e,
+  id: `db-${e.id}`,
+  trainerId: "tr-1",
+}));
+
+const BRUNO_PLAN: WorkoutPlan = {
+  id: "plan-2",
+  trainerId: "tr-1",
+  studentId: "st-2",
+  title: "Ficha do Bruno",
+  objective: "Força",
+  active: true,
+  startsAt: "2026-12-01",
+  days: [
+    {
+      id: "d-b",
+      code: "A",
+      name: "Treino A Bruno",
+      weekdayHint: "Segunda",
+      sortOrder: 0,
+      exercises: [
+        {
+          id: "w-b",
+          exerciseId: "db-ex-supino-reto-barra",
+          sortOrder: 0,
+          sets: 4,
+          reps: "6-8",
+          loadKg: 60,
+          restSeconds: 90,
+          notes: "",
+        },
+      ],
+    },
+  ],
+};
+
+function renderPage() {
+  cleanup();
+  vi.spyOn(dataService, "getSessionUser").mockResolvedValue(TRAINER);
+  return render(
+    <ToastProvider>
+      <AuthProvider>
+        <MemoryRouter initialEntries={["/app/personal/treinos?aluno=st-1"]}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    </ToastProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+  vi.spyOn(dataService, "isSupabaseReady").mockReturnValue(true);
+  vi.spyOn(dataService, "getMySubscriptionStatus").mockResolvedValue({
+    isExempt: false,
+    hasAccess: true,
+    status: "ativo",
+    planCode: "personal_ilimitado",
+    monthlyAmountCents: 3990,
+  });
+  vi.spyOn(dataService, "listStudents").mockResolvedValue([A1, A2]);
+  vi.spyOn(dataService, "listExercises").mockResolvedValue(LIBRARY);
+  vi.spyOn(dataService, "listWorkoutTemplates").mockResolvedValue([]);
+  vi.spyOn(dataService, "listCheckins").mockResolvedValue([]);
+  vi.spyOn(dataService, "listWorkoutPlans").mockImplementation(
+    async (_a, studentId) => (studentId === "st-2" ? [BRUNO_PLAN] : []),
+  );
+  vi.spyOn(dataService, "getFailedCheckins").mockReturnValue([]);
+  vi.spyOn(dataService, "subscribeCheckinsRealtime").mockReturnValue(() => {});
+  vi.spyOn(dataService, "listTrainingRequests").mockResolvedValue([]);
+  vi.spyOn(dataService, "listPayments").mockResolvedValue([]);
+});
+
+describe("Modelos prontos: catálogo", () => {
+  it("todo exercício dos modelos existe no catálogo base e passa na validação", () => {
+    const ids = new Set(BASE_EXERCISES_CATALOG.map((e) => e.id));
+    for (const tpl of READY_WORKOUT_TEMPLATES) {
+      expect(tpl.days.length).toBeGreaterThan(0);
+      for (const day of tpl.days) {
+        expect(day.exercises.length).toBeGreaterThan(0);
+        for (const row of day.exercises) {
+          expect(ids.has(row.catalogId)).toBe(true);
+          expect(row.sets).toBeGreaterThanOrEqual(1);
+          expect(row.restSeconds).toBeGreaterThanOrEqual(15);
+        }
+      }
+    }
+  });
+});
+
+describe("Construtor de treino: simplificação", () => {
+  it("aplicar modelo pronto preenche as divisões e salvar envia exercícios resolvidos", async () => {
+    const save = vi
+      .spyOn(dataService, "saveWorkoutPlan")
+      .mockImplementation(async (_a, plan) => ({ ...plan, id: "novo" }));
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /Aplicar modelo Hipertrofia — ABC/i,
+      }),
+    );
+    expect(
+      await screen.findByRole("button", { name: /Treino C \(6\)/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Treino A \(5\)/ }),
+    ).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Salvar ficha do aluno/i }),
+    );
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    const plan = save.mock.calls[0][1];
+    expect(plan.studentId).toBe("st-1");
+    expect(plan.days).toHaveLength(3);
+    expect(plan.days[0].exercises[0].exerciseId).toBe(
+      "db-ex-supino-reto-barra",
+    );
+    expect(
+      plan.days.every((d) =>
+        d.exercises.every((e) => e.exerciseId.startsWith("db-")),
+      ),
+    ).toBe(true);
+  });
+
+  it("copiar ficha de outro aluno traz divisões e exercícios", async () => {
+    const save = vi
+      .spyOn(dataService, "saveWorkoutPlan")
+      .mockImplementation(async (_a, plan) => ({ ...plan, id: "novo" }));
+    renderPage();
+    const select = (await screen.findByLabelText(
+      /Copiar ficha de outro aluno/i,
+      undefined,
+      {
+        timeout: 4000,
+      },
+    )) as HTMLSelectElement;
+    await screen.findByRole("option", { name: /Bruno Aluno — Ficha do Bruno/ });
+    fireEvent.change(select, { target: { value: "st-2" } });
+    fireEvent.click(screen.getByRole("button", { name: /Copiar ficha/i }));
+    expect(
+      await screen.findByRole("button", { name: /Treino A \(1\)/ }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Salvar ficha do aluno/i }),
+    );
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const plan = save.mock.calls[0][1];
+    expect(plan.studentId).toBe("st-1");
+    expect(plan.days[0].id).not.toBe("d-b");
+    expect(plan.days[0].exercises[0].id).not.toBe("w-b");
+    expect(plan.days[0].exercises[0].sets).toBe(4);
+  });
+
+  it("exercício adicionado vem com 3 séries x 10-12, 60 s e carga 0", async () => {
+    const save = vi
+      .spyOn(dataService, "saveWorkoutPlan")
+      .mockImplementation(async (_a, plan) => ({ ...plan, id: "novo" }));
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Inserir no Treino A/i }),
+    );
+    expect(await screen.findByDisplayValue("10-12")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Salvar ficha do aluno/i }),
+    );
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const item = save.mock.calls[0][1].days[0].exercises[0];
+    expect([item.sets, item.reps, item.restSeconds, item.loadKg]).toEqual([
+      3,
+      "10-12",
+      60,
+      0,
+    ]);
+  });
+
+  it("pede confirmação antes de substituir uma ficha com exercícios", async () => {
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Inserir no Treino A/i }),
+    );
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Aplicar modelo Hipertrofia — ABC/i }),
+    );
+    expect(confirm).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /Treino C/ })).toBeNull();
+  });
+});

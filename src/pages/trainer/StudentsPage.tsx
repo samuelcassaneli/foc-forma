@@ -599,6 +599,11 @@ export function StudentsPage() {
                 Montar treino agora
               </Button>
             </Link>
+            <Link to={`/app/personal/alunos/${justCreated.id}`}>
+              <Button type="button" variant="secondary">
+                Abrir ficha
+              </Button>
+            </Link>
             {!justCreated.userId && justCreated.inviteToken && (justCreated.email || justCreated.phone) && (
               <Button type="button" variant="secondary" onClick={() => setQrStudent(justCreated)}>
                 Enviar convite
@@ -724,7 +729,12 @@ export function StudentsPage() {
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-display text-base font-bold text-[#16181C]">
-                        {student.fullName}
+                        <Link
+                          to={`/app/personal/alunos/${student.id}`}
+                          className="underline-offset-2 hover:text-[#0E7482] hover:underline"
+                        >
+                          {student.fullName}
+                        </Link>
                       </h2>
                       <StatusBadge tone="warning">Convite pendente</StatusBadge>
                     </div>
@@ -841,7 +851,12 @@ export function StudentsPage() {
                   <div className="space-y-2 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-display text-base font-bold text-[#16181C]">
-                        {student.fullName}
+                        <Link
+                          to={`/app/personal/alunos/${student.id}`}
+                          className="underline-offset-2 hover:text-[#0E7482] hover:underline"
+                        >
+                          {student.fullName}
+                        </Link>
                       </h2>
                       <StatusBadge tone={student.status === 'ativo' ? 'success' : 'neutral'}>
                         {student.status === 'ativo' ? 'Ativo' : 'Pausado'}

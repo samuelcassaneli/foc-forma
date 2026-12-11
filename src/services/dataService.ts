@@ -1482,6 +1482,7 @@ export const dataService = {
       Pick<
         Student,
         | 'fullName'
+        | 'email'
         | 'phone'
         | 'status'
         | 'planName'
@@ -1496,11 +1497,28 @@ export const dataService = {
       throw new Error('Apenas o personal trainer pode editar dados cadastrais de alunos.');
     }
 
+    let emailValue: string | null | undefined;
+    if (patch.email !== undefined) {
+      const normalized = patch.email.trim().toLowerCase();
+      if (normalized && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+        throw new Error('Digite um e-mail válido.');
+      }
+      const current = await this.getStudentById(actor, studentId);
+      if (!current) throw new Error('Aluno não encontrado.');
+      if (current.userId && normalized !== (current.email ?? '').trim().toLowerCase()) {
+        throw new Error(
+          'Este aluno já tem conta no app: o e-mail não pode ser alterado pelo personal.'
+        );
+      }
+      emailValue = current.userId ? undefined : normalized || null;
+    }
+
     const supabase = requireSupabaseClient();
     const { error } = await supabase
       .from('students')
       .update({
         ...(patch.fullName !== undefined ? { full_name: patch.fullName } : {}),
+        ...(emailValue !== undefined ? { email: emailValue } : {}),
         ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
         ...(patch.status !== undefined ? { status: patch.status } : {}),
         ...(patch.planName !== undefined ? { plan_name: patch.planName } : {}),
@@ -1516,7 +1534,10 @@ export const dataService = {
       })
       .eq('id', studentId)
       .eq('trainer_id', actor.id);
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === '23505') throw new Error('Você já tem um aluno com este e-mail.');
+      throw new Error(error.message);
+    }
 
     const refreshed = await this.getStudentById(actor, studentId);
     if (!refreshed) throw new Error('Aluno não encontrado.');
