@@ -19,7 +19,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { buildDailyCheckinFeed } from '../../domain/checkinStats';
-import { dataService } from '../../services/dataService';
+import {
+  dataService,
+  isTrainerOnboardingDoneHere,
+  rememberTrainerOnboardingDone,
+} from '../../services/dataService';
 import type {
   Exercise,
   PhysicalAssessment,
@@ -175,7 +179,10 @@ export function TrainerDashboardPage() {
   if (
     user &&
     user.role === 'personal' &&
-    ((!onboardingDismissed && (forceOnboarding || !user.trainerOnboardingCompleted)) ||
+    // Configuração inicial só para quem nunca concluiu nem pulou (perfil OU marca neste aparelho)
+    ((!onboardingDismissed &&
+      (forceOnboarding ||
+        (!user.trainerOnboardingCompleted && !isTrainerOnboardingDoneHere(user.id)))) ||
       // Personal sem CPF (cadastro anterior à migração 009) precisa registrar antes de seguir
       (user.cpfRegistered === false && !isOwnerExempt(user)))
   ) {
@@ -183,6 +190,7 @@ export function TrainerDashboardPage() {
       <TrainerOnboardingWizard
         user={user}
         onFinished={async () => {
+          rememberTrainerOnboardingDone(user.id);
           setOnboardingDismissed(true);
           if (forceOnboarding) setSearchParams({});
           await refreshSession();

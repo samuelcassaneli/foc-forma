@@ -259,6 +259,25 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
  * Conta dupla (personal em modo aluno): o RLS de personal enxerga todos os alunos dele, então as
  * leituras do modo aluno filtram sempre pela própria ficha. Aluno comum e personal: sem mudança.
  */
+const TRAINER_ONBOARDING_DONE_PREFIX = 'foc_trainer_onboarding_done_';
+
+/** "Pular/Concluir configuração inicial" lembrado no aparelho, por usuário (vale offline e no Ver como). */
+export function rememberTrainerOnboardingDone(userId: string): void {
+  try {
+    window.localStorage.setItem(`${TRAINER_ONBOARDING_DONE_PREFIX}${userId}`, '1');
+  } catch {
+    // sem armazenamento: o perfil no servidor continua valendo
+  }
+}
+
+export function isTrainerOnboardingDoneHere(userId: string): boolean {
+  try {
+    return window.localStorage.getItem(`${TRAINER_ONBOARDING_DONE_PREFIX}${userId}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const SELF_CHARGE_MESSAGE = 'Você não cobra de si mesmo: esta é a sua própria ficha de aluno.';
 export const SELF_CONSULTORIA_MESSAGE = 'Você não agenda consultoria consigo mesmo.';
 const NO_STUDENT_ID = '00000000-0000-0000-0000-000000000000';
@@ -3340,15 +3359,15 @@ export const dataService = {
   },
 
   async markTrainerOnboardingDone(actor: UserProfile): Promise<void> {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(`foc_trainer_onboarding_done_${actor.id}`, '1');
-    }
+    rememberTrainerOnboardingDone(actor.id);
     if (!isSupabaseConfigured) return;
     const supabase = requireSupabaseClient();
-    await supabase
+    const { error } = await supabase
       .from('profiles')
       .update({ trainer_onboarding_completed: true, updated_at: new Date().toISOString() })
       .eq('id', actor.id);
+    // A marca no aparelho já evita reabrir; o servidor fica para a próxima tentativa
+    if (error) throw new Error('Não foi possível salvar no servidor. Tente de novo mais tarde.');
   },
 
   async getMyTrainerSummary(actor: UserProfile): Promise<LinkedTrainerSummary | null> {

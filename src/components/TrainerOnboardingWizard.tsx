@@ -10,7 +10,7 @@ import {
   Smartphone,
   UserCheck,
 } from 'lucide-react';
-import { dataService } from '../services/dataService';
+import { dataService, rememberTrainerOnboardingDone } from '../services/dataService';
 import { isPwaStandalone } from '../hooks/usePwaInstall';
 import type { ServiceMode, UserProfile } from '../types/domain';
 import { Button, Field, TextInput } from './ui';
@@ -188,6 +188,9 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
   };
 
   const handleSkipAll = async () => {
+    // Lembra antes de gravar no servidor: no "Ver como" (somente leitura) ou sem rede o método
+    // é bloqueado/falha, e o pular não pode voltar a cada visita ao Início
+    rememberTrainerOnboardingDone(user.id);
     await dataService.markTrainerOnboardingDone(user).catch(() => {});
     await onFinished();
   };

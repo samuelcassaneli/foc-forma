@@ -72,6 +72,50 @@ const STUDENT_NAV: NavItem[] = [
 
 const STUDENT_PRIMARY = ['/app/aluno', '/app/aluno/evolucao', '/app/aluno/consultorias'];
 
+// Menu "Mais" em seções curtas (nada removido; itens sem grupo caem em "Outros")
+const MORE_GROUPS: Array<{ title: string; paths: string[] }> = [
+  {
+    title: 'Meu negócio',
+    paths: ['/app/personal/pagamentos', '/app/personal/perfil-publico', '/app/personal/assinatura'],
+  },
+  {
+    title: 'Conteúdo',
+    paths: [
+      '/app/personal/exercicios',
+      '/app/personal/avaliacoes',
+      '/app/personal/evolucao',
+      '/app/personal/comunidade',
+      '/app/personal/em-casa',
+    ],
+  },
+  {
+    title: 'Meu treino',
+    paths: ['/app/aluno/avaliacoes', '/app/aluno/em-casa', '/app/aluno/comunidade'],
+  },
+  {
+    title: 'Conta',
+    paths: [
+      '/app/personal/senha',
+      '/app/aluno/pagamentos',
+      '/app/aluno/privacidade',
+      '/app/aluno/senha',
+      '/app/admin/senha',
+    ],
+  },
+];
+
+function groupMoreItems(items: NavItem[]): Array<{ title: string; items: NavItem[] }> {
+  const groups = MORE_GROUPS.map((g) => ({
+    title: g.title,
+    items: g.paths
+      .map((path) => items.find((item) => item.to === path))
+      .filter((item): item is NavItem => Boolean(item)),
+  })).filter((g) => g.items.length > 0);
+  const grouped = new Set(groups.flatMap((g) => g.items.map((item) => item.to)));
+  const rest = items.filter((item) => !grouped.has(item.to));
+  return rest.length > 0 ? [...groups, { title: 'Outros', items: rest }] : groups;
+}
+
 const ADMIN_NAV: NavItem[] = [
   { to: '/app/admin', label: 'Painel Admin', shortLabel: 'Admin', icon: ShieldCheck },
   { to: '/app/admin/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
@@ -101,7 +145,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const moreActive = moreItems.some(
     (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
   );
-  const sidebarItems = moreOpen || moreActive ? [...primaryItems, ...moreItems] : primaryItems;
+  const moreGroups = groupMoreItems(moreItems);
+  const showMoreInSidebar = moreOpen || moreActive;
 
   const handleLogout = async () => {
     await signOut();
@@ -137,7 +182,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="flex-1 space-y-1 px-3 py-3" aria-label="Navegação principal">
-          {sidebarItems.map((item) => {
+          {primaryItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -168,6 +213,33 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span>{moreOpen ? 'Menos' : 'Mais'}</span>
             </button>
           )}
+          {showMoreInSidebar &&
+            moreGroups.map((group) => (
+              <div key={group.title} className="pt-3">
+                <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[#7d8693]">
+                  {group.title}
+                </p>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={({ isActive }) =>
+                        `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                          isActive
+                            ? 'bg-[#232831] text-[#35C8D8]'
+                            : 'text-[#c9cfd8] hover:bg-[#1f232a] hover:text-[#f7f8f7]'
+                        }`
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            ))}
         </nav>
 
         <div className="border-t border-[#272b33] p-3 space-y-1">
@@ -225,28 +297,36 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="mb-2">
               <AccessModeMenuButton tone="light" onDone={() => setMobileMenuOpen(false)} />
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {moreItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.to === '/app/personal' || item.to === '/app/aluno' || item.to === '/app/admin'}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
-                        isActive
-                          ? 'bg-[#e6f7f9] text-[#0E7482]'
-                          : 'text-[#16181C] hover:bg-[#f2f4f3]'
-                      }`
-                    }
-                  >
-                    <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
-                  </NavLink>
-                );
-              })}
+            <div className="space-y-3">
+              {moreGroups.map((group) => (
+                <section key={group.title} aria-label={group.title}>
+                  <h2 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[#646c75]">
+                    {group.title}
+                  </h2>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={({ isActive }) =>
+                            `flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                              isActive
+                                ? 'bg-[#e6f7f9] text-[#0E7482]'
+                                : 'text-[#16181C] hover:bg-[#f2f4f3]'
+                            }`
+                          }
+                        >
+                          <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <span className="truncate">{item.label}</span>
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
             </div>
           </nav>
         )}

@@ -249,3 +249,36 @@ describe("Construtor de treino: simplificação", () => {
     expect(screen.queryByRole("button", { name: /Treino C/ })).toBeNull();
   });
 });
+
+describe("Treinos sem alunos: modelos prontos em pré-visualização", () => {
+  it("mostra os 3 modelos com exercícios, CTA e sem botão de salvar ficha", async () => {
+    renderPage();
+    vi.spyOn(dataService, "listStudents").mockResolvedValue([]);
+    cleanup();
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/app/personal/treinos"]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>,
+    );
+    const link = await screen.findByRole("link", {
+      name: /Cadastrar aluno para usar/i,
+    });
+    expect(link).toHaveAttribute("href", "/app/personal/alunos?novo=1");
+    expect(READY_WORKOUT_TEMPLATES).toHaveLength(3);
+    for (const tpl of READY_WORKOUT_TEMPLATES) {
+      expect(screen.getByText(tpl.title)).toBeInTheDocument();
+    }
+    const first = READY_WORKOUT_TEMPLATES[0].days[0].exercises[0];
+    const name = BASE_EXERCISES_CATALOG.find(
+      (e) => e.id === first.catalogId,
+    )!.namePt;
+    expect(screen.getAllByText((t) => t.includes(name)).length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("button", { name: /Salvar ficha do aluno/i }),
+    ).not.toBeInTheDocument();
+  });
+});

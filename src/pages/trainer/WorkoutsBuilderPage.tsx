@@ -14,7 +14,7 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { getExerciseLoadHistory } from "../../domain/checkinStats";
 import { useToast } from "../../components/ToastProvider";
-import { EmptyStudentState } from "../../components/EmptyStudentState";
+import { ReadyTemplatesPreview } from "../../components/trainer/ReadyTemplatesPreview";
 import { dataService } from "../../services/dataService";
 import type {
   Exercise,
@@ -508,6 +508,7 @@ export function WorkoutsBuilderPage() {
           </p>
         </div>
 
+        {students.length > 0 && (
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -519,6 +520,7 @@ export function WorkoutsBuilderPage() {
             {saving ? "Salvando ficha..." : "Salvar ficha do aluno"}
           </Button>
         </div>
+        )}
       </div>
 
       {plan && (
@@ -757,11 +759,7 @@ export function WorkoutsBuilderPage() {
 
       {/* Aviso quando não há aluno cadastrado */}
       {!loadingStudents && students.length === 0 ? (
-        <EmptyStudentState
-          title="Nenhum aluno cadastrado para montar treino"
-          description="Cadastre seu primeiro aluno na aba Alunos para criar divisões de treino (A/B/C), prescrever cargas e acompanhar os check-ins."
-          actionLabel="Cadastrar primeiro aluno"
-        />
+        <ReadyTemplatesPreview />
       ) : (
         /* Seleção do Aluno e Cabeçalho da Ficha */
         <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">

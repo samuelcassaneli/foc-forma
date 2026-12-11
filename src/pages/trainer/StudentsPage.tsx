@@ -94,6 +94,8 @@ export function StudentsPage() {
   const [frequencyPerWeek, setFrequencyPerWeek] = useState(savedDefaults?.frequencyPerWeek ?? 3);
   const [goal, setGoal] = useState(savedDefaults?.goal ?? 'Hipertrofia e condicionamento');
   const [justCreated, setJustCreated] = useState<Student | null>(null);
+  // Campos com padrão sugerido: marcados até o personal editar
+  const [touched, setTouched] = useState({ goal: false, plan: false, freq: false });
   const [nextAssessmentDue, setNextAssessmentDue] = useState(() => isoDateFromToday(30));
   const [notes, setNotes] = useState('');
 
@@ -331,11 +333,10 @@ export function StudentsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
-            Gestão de Alunos e Convites
+            Alunos
           </h1>
           <p className="mt-1 text-sm text-[#4a5058]">
-            Convide alunos com link/QR exclusivo, aprove solicitações do diretório e acompanhe o
-            onboarding.
+            Cadastre seus alunos, aprove solicitações do diretório e acompanhe o onboarding.
           </p>
         </div>
 
@@ -355,13 +356,14 @@ export function StudentsPage() {
           ) : (
             <>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Convidar aluno
+              Novo aluno
             </>
           )}
         </Button>
       </div>
 
       {/* Abas: Alunos / Convites pendentes / Solicitações */}
+      {(students.length > 0 || requests.length > 0) && (
       <div
         role="tablist"
         aria-label="Seções de gestão de alunos"
@@ -390,6 +392,7 @@ export function StudentsPage() {
           </button>
         ))}
       </div>
+      )}
 
       {feedback && (
         <div
@@ -443,7 +446,7 @@ export function StudentsPage() {
                 required
                 value={phone}
                 onChange={setPhone}
-                placeholder="(11) 99999-0000"
+                placeholder="Ex.: (11) 99999-0000"
               />
             </Field>
           </div>
@@ -463,33 +466,58 @@ export function StudentsPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="bruno@exemplo.com"
+                  placeholder="Ex.: bruno@exemplo.com"
+                  className="placeholder:text-[#8a929c]"
                 />
               </Field>
-              <Field label="Objetivo" htmlFor="st-goal">
+              <Field
+                label="Objetivo"
+                htmlFor="st-goal"
+                helper={!touched.goal ? 'Padrão sugerido — altere se quiser' : undefined}
+              >
                 <TextInput
                   id="st-goal"
                   value={goal}
-                  onChange={(e) => setGoal(e.target.value)}
-                  placeholder="Hipertrofia, emagrecimento, mobilidade..."
+                  onChange={(e) => {
+                    setGoal(e.target.value);
+                    setTouched((t) => ({ ...t, goal: true }));
+                  }}
+                  placeholder="Ex.: hipertrofia, emagrecimento, mobilidade"
+                  className={`placeholder:text-[#8a929c] ${!touched.goal ? 'text-[#646c75]' : ''}`}
                 />
               </Field>
-              <Field label="Modalidade / Plano" htmlFor="st-plan">
+              <Field
+                label="Modalidade / Plano"
+                htmlFor="st-plan"
+                helper={!touched.plan ? 'Padrão sugerido — altere se quiser' : undefined}
+              >
                 <TextInput
                   id="st-plan"
                   value={planName}
-                  onChange={(e) => setPlanName(e.target.value)}
-                  placeholder="Presencial 3x/semana ou Consultoria"
+                  onChange={(e) => {
+                    setPlanName(e.target.value);
+                    setTouched((t) => ({ ...t, plan: true }));
+                  }}
+                  placeholder="Ex.: presencial 3x/semana ou consultoria"
+                  className={`placeholder:text-[#8a929c] ${!touched.plan ? 'text-[#646c75]' : ''}`}
                 />
               </Field>
-              <Field label="Frequência semanal" htmlFor="st-freq">
+              <Field
+                label="Frequência semanal"
+                htmlFor="st-freq"
+                helper={!touched.freq ? 'Padrão sugerido — altere se quiser' : undefined}
+              >
                 <TextInput
                   id="st-freq"
                   type="number"
                   min={1}
                   max={7}
                   value={frequencyPerWeek}
-                  onChange={(e) => setFrequencyPerWeek(Number(e.target.value))}
+                  onChange={(e) => {
+                    setFrequencyPerWeek(Number(e.target.value));
+                    setTouched((t) => ({ ...t, freq: true }));
+                  }}
+                  className={!touched.freq ? 'text-[#646c75]' : ''}
                 />
               </Field>
               <fieldset className="space-y-2">
@@ -552,6 +580,7 @@ export function StudentsPage() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Ex.: Restrição leve no joelho esquerdo; treina às 19h."
+                  className="placeholder:text-[#8a929c]"
                 />
               </Field>
             </div>
@@ -572,7 +601,7 @@ export function StudentsPage() {
             </p>
           )}
 
-          <div className="flex justify-end gap-2">
+          <div className="sticky bottom-16 z-10 -mx-6 -mb-6 flex justify-end gap-2 rounded-b-xl border-t border-[#dce1de] bg-white px-6 py-3 md:bottom-0">
             <Button type="button" variant="secondary" onClick={() => setShowForm(false)}>
               Cancelar
             </Button>
@@ -796,6 +825,7 @@ export function StudentsPage() {
       {/* ABA 1: TODOS OS ALUNOS */}
       {activeTab === 'alunos' && (
         <>
+          {students.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[220px] max-w-md">
               <Search
@@ -832,14 +862,35 @@ export function StudentsPage() {
               ))}
             </div>
           </div>
+          )}
 
-          {filteredStudents.length === 0 ? (
+          {students.length === 0 ? (
+            !showForm && (
+              <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
+                <p className="text-sm font-semibold text-[#16181C]">
+                  Nenhum aluno ainda — toque em Novo aluno
+                </p>
+                <p className="mt-1 text-xs text-[#4a5058]">
+                  Só nome e WhatsApp. Depois de salvar, você monta o treino e convida o aluno.
+                </p>
+                <Button
+                  type="button"
+                  variant="dark"
+                  className="mt-4"
+                  onClick={() => {
+                    setShowForm(true);
+                    setError(null);
+                  }}
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Novo aluno
+                </Button>
+              </div>
+            )
+          ) : filteredStudents.length === 0 ? (
             <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
-              <p className="text-sm font-semibold text-[#16181C]">Nenhum aluno encontrado</p>
-              <p className="mt-1 text-xs text-[#4a5058]">
-                Ajuste a busca ou clique em &quot;Convidar aluno&quot; para gerar um link/QR
-                exclusivo.
-              </p>
+              <p className="text-sm font-semibold text-[#16181C]">Nenhum resultado para a busca</p>
+              <p className="mt-1 text-xs text-[#4a5058]">Ajuste a busca ou o filtro de status.</p>
             </div>
           ) : (
             <div className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
