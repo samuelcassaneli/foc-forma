@@ -1,5 +1,17 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## RODADA 11/dez/2026 — Conta dupla (personal também é aluno) — CONCLUÍDA
+
+Pedido: `CONTA-DUPLA-SPEC.md` (aprovado pelo Samuel). Commit `b72f523` + docs; migração `027_conta_dupla.sql` aplicada em produção.
+
+- **Como funciona:** o personal cadastra o próprio e-mail em Alunos > Novo aluno e a ficha já nasce ativa e vinculada a ele (sem convite, sem e-mail). Ao entrar, uma conta dupla vê "Como você quer entrar?" (Entrar como Personal / Entrar como Aluno); o modo fica lembrado no aparelho e troca pelo menu ("Entrar como Aluno" / "Entrar como Personal"), sem deslogar. `profiles.role` continua `personal`; o modo aluno é só tela, o RLS segue como barreira.
+- **Própria ficha:** sem cobrança (Pagamentos some do menu do aluno; a ficha não aparece na lista de cobrança; banco recusa `AUTO_COBRANCA`) e sem consultoria consigo (`CONSULTORIA_CONSIGO`). Treino, check-in, avaliação e evolução funcionam normal. Onboarding de aluno (LGPD, nascimento e sexo informados por ele) aparece na 1ª entrada em modo aluno.
+- **Também:** personal pode aceitar convite de outro personal feito para o próprio e-mail (vira aluno dele) e pedir consultoria como aluno.
+- **Marcos:** ficha `d830e262-…` ativada e vinculada pela 027 (nada apagado). Nascimento na ficha está 11/12/2026 (digitado no cadastro) e sexo vazio — ele confere/corrige no onboarding de aluno.
+- **Testes:** Vitest 162/162, lint, build; teste de banco em transação desfeita (10 casos) em produção; teste ponta a ponta em produção com conta fictícia (`aiucmt.kiaaivmtq+dual-teste@gmail.com`, cortesia, CPF fictício por dígito): auto-vínculo, convite de terceiro pendente, escolha de modo, onboarding de aluno, treino + check-in, sem Pagamentos/consultoria consigo, troca pelo menu, modo lembrado, cobrança sem a própria ficha, 0 erros JS. Conta apagada, resíduo zero.
+
+---
+
 **Data:** 2026-12-09 ~17:25 (-03). **Último commit:** `f5fb153` (painel do dono /admin, migração 006).
 **Onde parou:** o agy (Antigravity) estourou a cota de TODOS os modelos (Gemini Neon/Carbon/Hydrogen = balde único, reseta ~18:13; Claude Sonnet/Opus = balde único, reseta ~22:09). Trocado para Claude Code (`claude` no tmux `foc-forma`). Nada foi perdido: 33 arquivos em andamento, não commitados, salvos no disco.
 
