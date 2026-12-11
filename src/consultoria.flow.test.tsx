@@ -446,4 +446,23 @@ describe('Consultoria agendada — fluxo completo', () => {
     expect(await screen.findByText(/Nascimento não informado · Sexo não informado/i)).toBeInTheDocument();
     expect(screen.queryByText(/1995/)).not.toBeInTheDocument();
   });
+
+  it('Consultorias está na barra inferior do celular (personal e aluno)', async () => {
+    renderAs(PERSONAL, '/app/personal/consultorias');
+    let bar = await screen.findByRole('navigation', { name: /Navegação inferior/i });
+    expect(within(bar).getByRole('link', { name: /Consultoria/i })).toHaveAttribute(
+      'href',
+      '/app/personal/consultorias'
+    );
+    expect(within(bar).getAllByRole('link')).toHaveLength(5);
+
+    renderAs(ALUNO, '/app/aluno/consultorias');
+    bar = await screen.findByRole('navigation', { name: /Navegação inferior/i });
+    expect(within(bar).getByRole('link', { name: /Consultoria/i })).toHaveAttribute(
+      'href',
+      '/app/aluno/consultorias'
+    );
+    expect(within(bar).getAllByRole('link')).toHaveLength(5);
+  });
 });
+

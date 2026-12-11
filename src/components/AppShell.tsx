@@ -35,7 +35,7 @@ interface NavItem {
 const TRAINER_NAV: NavItem[] = [
   { to: '/app/personal', label: 'Painel', shortLabel: 'Painel', icon: LayoutDashboard },
   { to: '/app/personal/alunos', label: 'Alunos', shortLabel: 'Alunos', icon: Users },
-  { to: '/app/personal/consultorias', label: 'Consultorias', shortLabel: 'Consultas', icon: CalendarClock },
+  { to: '/app/personal/consultorias', label: 'Consultorias', shortLabel: 'Consultoria', icon: CalendarClock },
   { to: '/app/personal/treinos', label: 'Treinos', shortLabel: 'Treinos', icon: Dumbbell },
   { to: '/app/personal/exercicios', label: 'Exercícios', shortLabel: 'Exercícios', icon: Library },
   { to: '/app/personal/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
@@ -48,18 +48,19 @@ const TRAINER_NAV: NavItem[] = [
   { to: '/app/personal/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
 ];
 
+// Barra inferior (máx. 5): Consultorias entra no lugar de Pagamentos, que segue no menu completo
 const TRAINER_MOBILE_PRIMARY = [
   '/app/personal',
   '/app/personal/alunos',
+  '/app/personal/consultorias',
   '/app/personal/treinos',
   '/app/personal/avaliacoes',
-  '/app/personal/pagamentos',
 ];
 
 const STUDENT_NAV: NavItem[] = [
   { to: '/app/aluno', label: 'Meu Treino', shortLabel: 'Treino', icon: Dumbbell },
   { to: '/app/aluno/evolucao', label: 'Evolução e Medalhas', shortLabel: 'Evolução', icon: TrendingUp },
-  { to: '/app/aluno/consultorias', label: 'Minhas consultorias', shortLabel: 'Consultas', icon: CalendarClock },
+  { to: '/app/aluno/consultorias', label: 'Minhas consultorias', shortLabel: 'Consultoria', icon: CalendarClock },
   { to: '/app/aluno/em-casa', label: 'Treino em Casa', shortLabel: 'Em Casa', icon: Radio },
   { to: '/app/aluno/comunidade', label: 'Comunidade', shortLabel: 'Turma', icon: MessageSquareHeart },
   { to: '/app/aluno/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
@@ -70,9 +71,9 @@ const STUDENT_NAV: NavItem[] = [
 
 const STUDENT_MOBILE_PRIMARY = [
   '/app/aluno',
+  '/app/aluno/consultorias',
   '/app/aluno/evolucao',
   '/app/aluno/em-casa',
-  '/app/aluno/comunidade',
   '/app/aluno/pagamentos',
 ];
 
