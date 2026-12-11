@@ -243,7 +243,7 @@ export function TrainerDashboardPage() {
           {greeting}
           {firstName ? `, ${firstName}` : ''}
         </h1>
-        <p className="mt-1 text-sm capitalize text-[#646c75]">{todayLabel}</p>
+        <p className="mt-1 text-sm text-[#646c75] first-letter:uppercase">{todayLabel}</p>
       </header>
 
       <section aria-label="Resumo do dia" className="grid grid-cols-3 gap-3">

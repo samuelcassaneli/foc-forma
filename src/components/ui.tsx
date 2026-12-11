@@ -240,7 +240,7 @@ export function EmptyState({
       >
         <Icon className={compact ? 'h-5 w-5' : 'h-6 w-6'} strokeWidth={1.75} aria-hidden="true" />
       </span>
-      <p className="font-semibold text-[#16181C]">{title}</p>
+      <p className={`font-semibold text-[#16181C] ${compact ? 'text-sm' : ''}`}>{title}</p>
       {description && <p className="max-w-sm text-sm text-[#4a5058]">{description}</p>}
       {action && <div className="mt-1">{action}</div>}
     </div>

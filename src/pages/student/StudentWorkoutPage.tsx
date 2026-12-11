@@ -534,7 +534,9 @@ export function StudentWorkoutPage() {
             Meu Treino de Hoje
           </h1>
           <p className="mt-1 text-sm text-[#4a5058]">
-            {plan ? `${plan.title} · ${plan.objective}` : 'Nenhuma ficha ativa no momento.'}
+            {plan
+              ? [plan.title, plan.objective?.trim()].filter(Boolean).join(' · ')
+              : 'Nenhuma ficha ativa no momento.'}
           </p>
         </div>
 
