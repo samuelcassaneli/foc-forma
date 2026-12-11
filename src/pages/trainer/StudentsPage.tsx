@@ -33,6 +33,30 @@ import { assertValidPhone } from '../../domain/phone';
 
 type StudentsTab = 'alunos' | 'convites' | 'solicitacoes';
 
+type StudentDefaults = { goal: string; planName: string; frequencyPerWeek: number };
+const DEFAULTS_PREFIX = 'foc_student_defaults:';
+
+function readStudentDefaults(trainerId?: string): StudentDefaults | null {
+  if (!trainerId) return null;
+  try {
+    const raw = window.localStorage.getItem(`${DEFAULTS_PREFIX}${trainerId}`);
+    const v = raw ? (JSON.parse(raw) as Partial<StudentDefaults>) : null;
+    if (!v || typeof v.goal !== 'string' || typeof v.planName !== 'string') return null;
+    const freq = Number(v.frequencyPerWeek);
+    return { goal: v.goal, planName: v.planName, frequencyPerWeek: freq >= 1 && freq <= 7 ? freq : 3 };
+  } catch {
+    return null;
+  }
+}
+
+function writeStudentDefaults(trainerId: string, value: StudentDefaults) {
+  try {
+    window.localStorage.setItem(`${DEFAULTS_PREFIX}${trainerId}`, JSON.stringify(value));
+  } catch {
+    // só conveniência
+  }
+}
+
 export function StudentsPage() {
   const { user, refreshSession } = useAuth();
   const toast = useToast();
@@ -64,9 +88,12 @@ export function StudentsPage() {
   // Padrão "Não sei": o personal só informa o nascimento se souber de verdade (vazio = null)
   const [birthKnown, setBirthKnown] = useState(false);
   const [sex, setSex] = useState<Sex | ''>('');
-  const [planName, setPlanName] = useState('Presencial 3x/semana');
-  const [frequencyPerWeek, setFrequencyPerWeek] = useState(3);
-  const [goal, setGoal] = useState('Hipertrofia e condicionamento');
+  // Padrão inteligente: lembra a última escolha do personal neste aparelho
+  const savedDefaults = readStudentDefaults(user?.id);
+  const [planName, setPlanName] = useState(savedDefaults?.planName ?? 'Presencial 3x/semana');
+  const [frequencyPerWeek, setFrequencyPerWeek] = useState(savedDefaults?.frequencyPerWeek ?? 3);
+  const [goal, setGoal] = useState(savedDefaults?.goal ?? 'Hipertrofia e condicionamento');
+  const [justCreated, setJustCreated] = useState<Student | null>(null);
   const [nextAssessmentDue, setNextAssessmentDue] = useState(() => isoDateFromToday(30));
   const [notes, setNotes] = useState('');
 
@@ -152,7 +179,7 @@ export function StudentsPage() {
         sex: sex || undefined,
         status: 'ativo',
         planName,
-        frequencyPerWeek,
+        frequencyPerWeek: Math.min(7, Math.max(1, Math.round(frequencyPerWeek) || 3)),
         goal,
         nextAssessmentDue,
         notes,
@@ -172,6 +199,7 @@ export function StudentsPage() {
         if (searchParams.get('novo')) {
           setSearchParams({});
         }
+        setJustCreated(created);
         const selfNote =
           'A ficha já está ativa, sem convite. Monte seu treino aqui e use "Entrar como Aluno" no menu para treinar.';
         setFeedback(`Você se cadastrou como seu próprio aluno. ${selfNote}`);
@@ -179,15 +207,18 @@ export function StudentsPage() {
         return;
       }
 
-      let inviteNote = 'Link único e QR Code prontos abaixo para enviar no WhatsApp.';
-      if (sendInviteOnCreate) {
+      writeStudentDefaults(user.id, { goal, planName, frequencyPerWeek });
+      let inviteNote = created.email
+        ? 'Convite pronto: envie pelo WhatsApp ou QR Code.'
+        : 'Sem e-mail: envie o convite pelo WhatsApp quando quiser.';
+      if (sendInviteOnCreate && created.email) {
         try {
           await dataService.sendStudentActivationEmail(
             created.email,
             created.fullName,
             created.inviteToken
           );
-          inviteNote = `E-mail de convite enviado para ${created.email}. Link e QR Code também disponíveis abaixo.`;
+          inviteNote = `E-mail de convite enviado para ${created.email}. O link também vai pelo WhatsApp.`;
         } catch (invErr) {
           inviteNote =
             invErr instanceof Error
@@ -197,7 +228,7 @@ export function StudentsPage() {
       }
 
       await loadAll();
-      setQrStudent(created);
+      setJustCreated(created);
       setFullName('');
       setEmail('');
       setPhone('');
@@ -208,8 +239,8 @@ export function StudentsPage() {
       if (searchParams.get('novo')) {
         setSearchParams({});
       }
-      setFeedback(`Convite criado para ${created.fullName}! ${inviteNote}`);
-      toast.success('Convite de aluno criado', inviteNote);
+      setFeedback(`${created.fullName} cadastrado. ${inviteNote}`);
+      toast.success('Aluno cadastrado', inviteNote);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erro ao criar convite.';
       setError(msg);
@@ -382,21 +413,21 @@ export function StudentsPage() {
         />
       )}
 
-      {/* Formulário Inline de Novo Convite de Aluno */}
+      {/* Cadastro rápido: nome + WhatsApp; o resto recolhido em "Detalhes (opcional)" */}
       {showForm && (
         <form
           onSubmit={handleCreate}
+          aria-label="Novo aluno"
           className="rounded-xl border border-[#c3cbc6] bg-white p-6 space-y-5"
         >
           <div>
-            <h2 className="font-display text-lg font-bold text-[#16181C]">Convidar novo aluno</h2>
+            <h2 className="font-display text-lg font-bold text-[#16181C]">Novo aluno</h2>
             <p className="text-xs text-[#4a5058]">
-              O aluno nasce como <strong>convite pendente</strong> já vinculado a você, com link
-              único e QR Code para criar a senha e preencher o onboarding completo.
+              Só nome e WhatsApp. O resto é opcional e dá para completar depois.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Nome completo" htmlFor="st-name">
               <TextInput
                 id="st-name"
@@ -406,17 +437,7 @@ export function StudentsPage() {
                 placeholder="Ex.: Bruno Almeida"
               />
             </Field>
-            <Field label="E-mail do convite" htmlFor="st-email">
-              <TextInput
-                id="st-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="bruno@exemplo.com"
-              />
-            </Field>
-            <Field label="Telefone / WhatsApp" htmlFor="st-phone">
+            <Field label="WhatsApp / Telefone" htmlFor="st-phone">
               <PhoneInput
                 id="st-phone"
                 required
@@ -425,110 +446,125 @@ export function StudentsPage() {
                 placeholder="(11) 99999-0000"
               />
             </Field>
-            <Field label="Objetivo inicial" htmlFor="st-goal">
-              <TextInput
-                id="st-goal"
-                required
-                value={goal}
-                onChange={(e) => setGoal(e.target.value)}
-                placeholder="Hipertrofia, emagrecimento, mobilidade..."
-              />
-            </Field>
-            <Field label="Modalidade / Plano" htmlFor="st-plan">
-              <TextInput
-                id="st-plan"
-                required
-                value={planName}
-                onChange={(e) => setPlanName(e.target.value)}
-                placeholder="Presencial 3x/semana ou Consultoria"
-              />
-            </Field>
-            <Field label="Frequência semanal" htmlFor="st-freq">
-              <TextInput
-                id="st-freq"
-                type="number"
-                min={1}
-                max={7}
-                required
-                value={frequencyPerWeek}
-                onChange={(e) => setFrequencyPerWeek(Number(e.target.value))}
-              />
-            </Field>
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-[#16181C]">Data de nascimento</legend>
-              <div className="flex flex-col gap-1.5 text-sm text-[#16181C]">
-                <label className="flex min-h-11 items-center gap-2">
-                  <input
-                    type="radio"
-                    name="st-birth-mode"
-                    checked={!birthKnown}
-                    onChange={() => {
-                      setBirthKnown(false);
-                      setBirthDate('');
-                    }}
-                  />
-                  Não sei — o aluno informa ao entrar
-                </label>
-                <label className="flex min-h-11 items-center gap-2">
-                  <input
-                    type="radio"
-                    name="st-birth-mode"
-                    checked={birthKnown}
-                    onChange={() => setBirthKnown(true)}
-                  />
-                  Informar data
-                </label>
-              </div>
-              <TextInput
-                id="st-birth"
-                type="date"
-                aria-label="Data de nascimento do aluno"
-                disabled={!birthKnown}
-                value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
-              />
-            </fieldset>
-            <Field label="Sexo biológico (opcional)" htmlFor="st-sex">
-              <select
-                id="st-sex"
-                value={sex}
-                onChange={(e) => setSex(e.target.value as Sex | '')}
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
-              >
-                <option value="">Não informado (o aluno preenche)</option>
-                <option value="F">Feminino</option>
-                <option value="M">Masculino</option>
-              </select>
-            </Field>
-            <Field label="Previsão da 1ª avaliação" htmlFor="st-due">
-              <TextInput
-                id="st-due"
-                type="date"
-                required
-                value={nextAssessmentDue}
-                onChange={(e) => setNextAssessmentDue(e.target.value)}
-              />
-            </Field>
           </div>
 
-          <Field label="Observações iniciais (opcional)" htmlFor="st-notes">
-            <TextInput
-              id="st-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ex.: Restrição leve no joelho esquerdo; treina às 19h."
-            />
-          </Field>
-
-          <label className="flex items-center gap-2.5 text-sm text-[#16181C]">
-            <input
-              type="checkbox"
-              checked={sendInviteOnCreate}
-              onChange={(e) => setSendInviteOnCreate(e.target.checked)}
-              className="h-4 w-4 accent-[#0E7482]"
-            />
-            Enviar e-mail com o link de convite automaticamente ao salvar
-          </label>
+          <details className="rounded-lg border border-[#dce1de] bg-[#f7f8f7] px-4 py-3">
+            <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-[#16181C]">
+              Detalhes (opcional)
+            </summary>
+            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field
+                label="E-mail do convite (opcional)"
+                htmlFor="st-email"
+                helper="Sem e-mail, envie o convite pelo WhatsApp; o aluno informa o e-mail ao entrar."
+              >
+                <TextInput
+                  id="st-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="bruno@exemplo.com"
+                />
+              </Field>
+              <Field label="Objetivo" htmlFor="st-goal">
+                <TextInput
+                  id="st-goal"
+                  value={goal}
+                  onChange={(e) => setGoal(e.target.value)}
+                  placeholder="Hipertrofia, emagrecimento, mobilidade..."
+                />
+              </Field>
+              <Field label="Modalidade / Plano" htmlFor="st-plan">
+                <TextInput
+                  id="st-plan"
+                  value={planName}
+                  onChange={(e) => setPlanName(e.target.value)}
+                  placeholder="Presencial 3x/semana ou Consultoria"
+                />
+              </Field>
+              <Field label="Frequência semanal" htmlFor="st-freq">
+                <TextInput
+                  id="st-freq"
+                  type="number"
+                  min={1}
+                  max={7}
+                  value={frequencyPerWeek}
+                  onChange={(e) => setFrequencyPerWeek(Number(e.target.value))}
+                />
+              </Field>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium text-[#16181C]">Data de nascimento</legend>
+                <div className="flex flex-col gap-1.5 text-sm text-[#16181C]">
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input
+                      type="radio"
+                      name="st-birth-mode"
+                      checked={!birthKnown}
+                      onChange={() => {
+                        setBirthKnown(false);
+                        setBirthDate('');
+                      }}
+                    />
+                    Não sei — o aluno informa ao entrar
+                  </label>
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input
+                      type="radio"
+                      name="st-birth-mode"
+                      checked={birthKnown}
+                      onChange={() => setBirthKnown(true)}
+                    />
+                    Informar data
+                  </label>
+                </div>
+                <TextInput
+                  id="st-birth"
+                  type="date"
+                  aria-label="Data de nascimento do aluno"
+                  disabled={!birthKnown}
+                  value={birthDate}
+                  onChange={(e) => setBirthDate(e.target.value)}
+                />
+              </fieldset>
+              <Field label="Sexo biológico (opcional)" htmlFor="st-sex">
+                <select
+                  id="st-sex"
+                  value={sex}
+                  onChange={(e) => setSex(e.target.value as Sex | '')}
+                  className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
+                >
+                  <option value="">Não informado (o aluno preenche)</option>
+                  <option value="F">Feminino</option>
+                  <option value="M">Masculino</option>
+                </select>
+              </Field>
+              <Field label="Previsão da 1ª avaliação" htmlFor="st-due">
+                <TextInput
+                  id="st-due"
+                  type="date"
+                  value={nextAssessmentDue}
+                  onChange={(e) => setNextAssessmentDue(e.target.value)}
+                />
+              </Field>
+              <Field label="Observações (opcional)" htmlFor="st-notes">
+                <TextInput
+                  id="st-notes"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Ex.: Restrição leve no joelho esquerdo; treina às 19h."
+                />
+              </Field>
+            </div>
+            <label className="mt-3 flex min-h-11 items-center gap-2.5 text-sm text-[#16181C]">
+              <input
+                type="checkbox"
+                checked={sendInviteOnCreate}
+                onChange={(e) => setSendInviteOnCreate(e.target.checked)}
+                className="h-4 w-4 accent-[#0E7482]"
+              />
+              Se tiver e-mail, enviar o convite por e-mail ao salvar
+            </label>
+          </details>
 
           {error && (
             <p role="alert" className="text-sm font-medium text-[#B92B27]">
@@ -541,10 +577,38 @@ export function StudentsPage() {
               Cancelar
             </Button>
             <Button type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Gerando convite...' : 'Criar convite e gerar QR Code'}
+              {saving ? 'Salvando...' : 'Salvar aluno'}
             </Button>
           </div>
         </form>
+      )}
+
+      {/* Depois de salvar: próximos passos em 1 toque */}
+      {justCreated && !showForm && (
+        <section
+          role="status"
+          aria-label="Aluno cadastrado"
+          className="rounded-xl border border-[#bde4d0] bg-[#e7f5ee] p-5 space-y-3"
+        >
+          <p className="text-sm font-semibold text-[#157F4C]">
+            {justCreated.fullName} cadastrado.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link to={`/app/personal/treinos?aluno=${justCreated.id}`}>
+              <Button type="button" variant="dark">
+                Montar treino agora
+              </Button>
+            </Link>
+            {!justCreated.userId && justCreated.inviteToken && (justCreated.email || justCreated.phone) && (
+              <Button type="button" variant="secondary" onClick={() => setQrStudent(justCreated)}>
+                Enviar convite
+              </Button>
+            )}
+            <Button type="button" variant="secondary" onClick={() => setJustCreated(null)}>
+              Fechar
+            </Button>
+          </div>
+        </section>
       )}
 
       {/* ABA 3: SOLICITAÇÕES DO DIRETÓRIO ("Quero treinar com ele") */}
@@ -828,7 +892,7 @@ export function StudentsPage() {
                         </p>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[#4a5058]">
                           <span>
-                            Nível: <strong>{student.onboardingData.experienceLevel}</strong>
+                            Nível: <strong>{student.onboardingData.experienceLevel ?? 'não informado'}</strong>
                           </span>
                           <span>
                             Dias:{' '}
@@ -837,10 +901,10 @@ export function StudentsPage() {
                             </strong>
                           </span>
                           <span>
-                            Turno: <strong>{student.onboardingData.preferredTime}</strong>
+                            Turno: <strong>{student.onboardingData.preferredTime ?? 'não informado'}</strong>
                           </span>
                           <span>
-                            Local: <strong>{student.onboardingData.trainingLocation}</strong>
+                            Local: <strong>{student.onboardingData.trainingLocation ?? 'não informado'}</strong>
                           </span>
                         </div>
                         {(student.onboardingData.injuries ||

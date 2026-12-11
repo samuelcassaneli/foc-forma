@@ -34,6 +34,31 @@ export function StudentInvitePage() {
   const [error, setError] = useState<string | null>(null);
   const [emailConfirmationSent, setEmailConfirmationSent] = useState(false);
   const [cpf, setCpf] = useState('');
+  // Convite de aluno cadastrado sem e-mail: o próprio aluno informa o dele
+  const [ownEmail, setOwnEmail] = useState('');
+  // Logado + convite sem e-mail: aceite só com toque explícito
+  const [confirmAccept, setConfirmAccept] = useState<{ asDual: boolean } | null>(null);
+  const [accepting, setAccepting] = useState(false);
+
+  const handleConfirmAccept = async () => {
+    if (!user || !confirmAccept) return;
+    setAccepting(true);
+    setError(null);
+    try {
+      const linked = await dataService.acceptStudentInviteExistingSession(token);
+      if (!linked) {
+        setError(
+          `Não foi possível aceitar este convite com ${user.email}: ele já foi usado, venceu ou sua conta já é aluna de outro personal. Peça um novo link ao seu personal.`
+        );
+        return;
+      }
+      await refreshSession();
+      if (confirmAccept.asDual) switchAccessMode('aluno');
+      navigate(appPath('/aluno'), { replace: true });
+    } finally {
+      setAccepting(false);
+    }
+  };
   const [cpfConsent, setCpfConsent] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
@@ -51,8 +76,14 @@ export function StudentInvitePage() {
           user.role !== 'aluno' &&
           !user.ownStudentRecordId &&
           info &&
-          user.email.toLowerCase() === info.studentEmail.toLowerCase();
+          (!info.studentEmail || user.email.toLowerCase() === info.studentEmail.toLowerCase());
         if (info && user && (user.role === 'aluno' || accountAcceptsAsStudent)) {
+          // Convite sem e-mail (aluno cadastrado só com nome + WhatsApp): nunca vincula sozinho ao
+          // abrir o link — a pessoa logada confirma com um toque quem é o personal
+          if (!info.studentEmail) {
+            if (active) setConfirmAccept({ asDual: Boolean(accountAcceptsAsStudent) });
+            return;
+          }
           const linked = await dataService.acceptStudentInviteExistingSession(token);
           if (linked) {
             await refreshSession();
@@ -61,7 +92,9 @@ export function StudentInvitePage() {
           } else if (active) {
             // Antes falhava em silêncio: explica por que o vínculo não aconteceu
             setError(
-              `Você está conectado como ${user.email}, mas este convite é para ${info.studentEmail} ou já foi usado. Entre com o e-mail do convite ou peça um novo link ao seu personal.`
+              info.studentEmail
+                ? `Você está conectado como ${user.email}, mas este convite é para ${info.studentEmail} ou já foi usado. Entre com o e-mail do convite ou peça um novo link ao seu personal.`
+                : `Não foi possível aceitar este convite com ${user.email}: ele já foi usado, venceu ou sua conta já é aluna de outro personal. Peça um novo link ao seu personal.`
             );
           }
         }
@@ -112,6 +145,7 @@ export function StudentInvitePage() {
       if (authAction === 'create') {
         const result = await acceptStudentInviteSignUp({
           inviteToken: token,
+          email: invite.studentEmail ? undefined : ownEmail,
           password,
           cpf,
           cpfConsent,
@@ -123,7 +157,7 @@ export function StudentInvitePage() {
           navigate(appPath('/aluno'), { replace: true });
         }
       } else {
-        await signIn(invite.studentEmail, password);
+        await signIn(invite.studentEmail || ownEmail, password);
         const linked = await dataService.acceptStudentInviteExistingSession(token);
         if (!linked) {
           throw new Error(
@@ -171,6 +205,36 @@ export function StudentInvitePage() {
             <Button variant="secondary">Ir para login</Button>
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  if (confirmAccept && user) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] px-4 py-10">
+        <section className="w-full max-w-md space-y-4 rounded-xl border border-[#dce1de] bg-white p-6">
+          <BrandMark />
+          <h1 className="font-display text-xl font-bold text-[#16181C]">
+            Treinar com {invite.trainerName}?
+          </h1>
+          <p className="text-sm text-[#4a5058]">
+            {invite.trainerName} convidou <strong>{invite.studentName}</strong>. Ao aceitar, sua conta
+            ({user.email}) passa a ser aluna dele(a) e ele(a) monta seus treinos.
+          </p>
+          {error && (
+            <p role="alert" className="text-sm font-medium text-[#B92B27]">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="primary" disabled={accepting} onClick={handleConfirmAccept}>
+              {accepting ? 'Aceitando...' : `Aceitar convite de ${invite.trainerName}`}
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => navigate(appPath('/'), { replace: true })}>
+              Agora não
+            </Button>
+          </div>
+        </section>
       </div>
     );
   }
@@ -266,7 +330,7 @@ export function StudentInvitePage() {
                 Confirme seu e-mail para liberar o onboarding
               </div>
               <p className="text-xs leading-relaxed">
-                Enviamos um link de confirmação para <strong>{invite.studentEmail}</strong>. Abra
+                Enviamos um link de confirmação para <strong>{invite.studentEmail || ownEmail}</strong>. Abra
                 sua caixa de entrada (ou spam), clique no link e volte aqui para acessar sua ficha
                 com {invite.trainerName}.
               </p>
@@ -318,19 +382,36 @@ export function StudentInvitePage() {
                 </button>
               </div>
 
-              <Field
-                label="E-mail vinculado ao convite"
-                htmlFor="invite-email"
-                helper="O e-mail é travado ao convite do seu personal para garantir segurança."
-              >
-                <TextInput
-                  id="invite-email"
-                  type="email"
-                  value={invite.studentEmail}
-                  readOnly
-                  className="bg-[#eef1f0] text-[#4a5058]"
-                />
-              </Field>
+              {invite.studentEmail ? (
+                <Field
+                  label="E-mail vinculado ao convite"
+                  htmlFor="invite-email"
+                  helper="O e-mail é travado ao convite do seu personal para garantir segurança."
+                >
+                  <TextInput
+                    id="invite-email"
+                    type="email"
+                    value={invite.studentEmail}
+                    readOnly
+                    className="bg-[#eef1f0] text-[#4a5058]"
+                  />
+                </Field>
+              ) : (
+                <Field
+                  label="Seu e-mail"
+                  htmlFor="invite-email"
+                  helper="Você usa este e-mail para entrar no app. Ele fica na sua ficha com o personal."
+                >
+                  <TextInput
+                    id="invite-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={ownEmail}
+                    onChange={(e) => setOwnEmail(e.target.value)}
+                  />
+                </Field>
+              )}
 
               <Field
                 label={authAction === 'create' ? 'Crie sua senha' : 'Sua senha'}

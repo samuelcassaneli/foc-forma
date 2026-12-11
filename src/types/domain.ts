@@ -90,10 +90,11 @@ export interface LinkedTrainerSummary {
 }
 
 export interface StudentOnboardingData {
-  experienceLevel: 'Iniciante' | 'Intermediário' | 'Avançado';
+  // Opcionais desde a simplificação (11/dez): vazio = o aluno não informou (nada presumido)
+  experienceLevel?: 'Iniciante' | 'Intermediário' | 'Avançado';
   availableDays: string[]; // Ex.: ['Seg', 'Qua', 'Sex']
-  preferredTime: 'Manhã' | 'Tarde' | 'Noite' | 'Flexível';
-  trainingLocation: 'Academia' | 'Em casa' | 'Condomínio' | 'Híbrido';
+  preferredTime?: 'Manhã' | 'Tarde' | 'Noite' | 'Flexível';
+  trainingLocation?: 'Academia' | 'Em casa' | 'Condomínio' | 'Híbrido';
   weightKg?: number;
   heightCm?: number;
   injuries: string;

@@ -120,8 +120,70 @@ describe('aluno informa o próprio nascimento', () => {
     renderAs({ id: 'al-1', role: 'aluno', fullName: 'Marcos', email: 'm@x.com', studentRecordId: 'st-1' }, '/app/aluno');
     expect(await screen.findByLabelText(/Data de nascimento/i, undefined, { timeout: 3000 })).toHaveValue(todayIsoLocal());
     fireEvent.change(screen.getByLabelText(/Sexo biológico/i), { target: { value: 'M' } });
-    fireEvent.click(screen.getByRole('button', { name: /Continuar para rotina/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Não$/ }));
+    fireEvent.click(screen.getByLabelText(/Obrigatório: autorizo/i));
+    const complete = vi.spyOn(dataService, 'completeStudentOnboarding');
+    fireEvent.click(screen.getByRole('button', { name: /Começar a treinar/i }));
     expect(await screen.findByText(/Confira a data de nascimento/i)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Continuar para saúde e LGPD/i })).toBeNull();
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  describe('onboarding simplificado do aluno vinculado', () => {
+    const baseFicha: Student = {
+      id: 'st-2', trainerId: 'tr-1', userId: 'al-2', fullName: 'Lia', email: 'l@x.com', phone: '(11) 99999-0000',
+      status: 'ativo', planName: 'x', frequencyPerWeek: 3, goal: '',
+      nextAssessmentDue: '', inviteStatus: 'ativo', lgpdHealthConsent: false, lgpdPhotoConsent: false,
+      onboardingCompleted: false, createdAt: '2026-12-11',
+    };
+    const user = { id: 'al-2', role: 'aluno' as const, fullName: 'Lia', email: 'l@x.com', studentRecordId: 'st-2' };
+
+    async function open() {
+      vi.spyOn(dataService, 'listStudents').mockResolvedValue([baseFicha]);
+      renderAs(user, '/app/aluno');
+      return await screen.findByLabelText(/Data de nascimento/i, undefined, { timeout: 3000 });
+    }
+
+    it('conclui com nascimento, sexo, objetivo e LGPD', async () => {
+      const complete = vi
+        .spyOn(dataService, 'completeStudentOnboarding')
+        .mockResolvedValue({ ...baseFicha, onboardingCompleted: true, lgpdHealthConsent: true });
+      const birth = await open();
+      fireEvent.change(birth, { target: { value: '1990-05-10' } });
+      fireEvent.change(screen.getByLabelText(/Sexo biológico/i), { target: { value: 'F' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Hipertrofia' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Não$/ }));
+      fireEvent.click(screen.getByLabelText(/Obrigatório: autorizo/i));
+      fireEvent.click(screen.getByRole('button', { name: /Começar a treinar/i }));
+      await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+      const input = complete.mock.calls[0][2];
+      expect(input.healthConsent).toBe(true);
+      expect(input.goal).toBe('Hipertrofia');
+      expect(input.birthDate).toBe('1990-05-10');
+      expect(input.sex).toBe('F');
+      expect(input.photoConsent).toBe(false);
+      expect(input.onboardingData.parqCleared).toBe(true);
+    });
+
+    it('sem LGPD não conclui', async () => {
+      const complete = vi.spyOn(dataService, 'completeStudentOnboarding');
+      const birth = await open();
+      fireEvent.change(birth, { target: { value: '1990-05-10' } });
+      fireEvent.change(screen.getByLabelText(/Sexo biológico/i), { target: { value: 'F' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Não$/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Começar a treinar/i }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(complete).not.toHaveBeenCalled();
+    });
+
+    it('sem nascimento não conclui', async () => {
+      const complete = vi.spyOn(dataService, 'completeStudentOnboarding');
+      await open();
+      fireEvent.change(screen.getByLabelText(/Sexo biológico/i), { target: { value: 'F' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Não$/ }));
+      fireEvent.click(screen.getByLabelText(/Obrigatório: autorizo/i));
+      fireEvent.click(screen.getByRole('button', { name: /Começar a treinar/i }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(complete).not.toHaveBeenCalled();
+    });
   });
 });

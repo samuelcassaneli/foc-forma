@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   BadgeCheck,
   CalendarClock,
@@ -13,6 +13,7 @@ import {
   Library,
   LogOut,
   Menu,
+  MoreHorizontal,
   MessageSquareHeart,
   Radio,
   ShieldCheck,
@@ -34,7 +35,7 @@ interface NavItem {
 }
 
 const TRAINER_NAV: NavItem[] = [
-  { to: '/app/personal', label: 'Painel', shortLabel: 'Painel', icon: LayoutDashboard },
+  { to: '/app/personal', label: 'Início', shortLabel: 'Início', icon: LayoutDashboard },
   { to: '/app/personal/alunos', label: 'Alunos', shortLabel: 'Alunos', icon: Users },
   { to: '/app/personal/consultorias', label: 'Consultorias', shortLabel: 'Consultoria', icon: CalendarClock },
   { to: '/app/personal/treinos', label: 'Treinos', shortLabel: 'Treinos', icon: Dumbbell },
@@ -49,13 +50,12 @@ const TRAINER_NAV: NavItem[] = [
   { to: '/app/personal/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
 ];
 
-// Barra inferior (máx. 5): Consultorias entra no lugar de Pagamentos, que segue no menu completo
-const TRAINER_MOBILE_PRIMARY = [
+// Simplificação (11/dez): só o essencial à vista; o resto fica em "Mais" (nada removido)
+const TRAINER_PRIMARY = [
   '/app/personal',
   '/app/personal/alunos',
-  '/app/personal/consultorias',
   '/app/personal/treinos',
-  '/app/personal/avaliacoes',
+  '/app/personal/consultorias',
 ];
 
 const STUDENT_NAV: NavItem[] = [
@@ -70,13 +70,7 @@ const STUDENT_NAV: NavItem[] = [
   { to: '/app/aluno/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
 ];
 
-const STUDENT_MOBILE_PRIMARY = [
-  '/app/aluno',
-  '/app/aluno/consultorias',
-  '/app/aluno/evolucao',
-  '/app/aluno/em-casa',
-  '/app/aluno/pagamentos',
-];
+const STUDENT_PRIMARY = ['/app/aluno', '/app/aluno/evolucao', '/app/aluno/consultorias'];
 
 const ADMIN_NAV: NavItem[] = [
   { to: '/app/admin', label: 'Painel Admin', shortLabel: 'Admin', icon: ShieldCheck },
@@ -86,7 +80,9 @@ const ADMIN_NAV: NavItem[] = [
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, isOnline, signOut, viewAs, stopViewAs } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   if (!user) return null;
 
@@ -97,16 +93,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     ? STUDENT_NAV.filter((item) => item.to !== '/app/aluno/pagamentos')
     : STUDENT_NAV;
   const navItems = isAdmin ? ADMIN_NAV : isTrainer ? TRAINER_NAV : studentNav;
-  const primarySet = new Set(
-    isAdmin
-      ? ['/app/admin']
-      : isTrainer
-        ? TRAINER_MOBILE_PRIMARY
-        : user.selfCoached
-          ? [...STUDENT_MOBILE_PRIMARY, '/app/aluno/avaliacoes']
-          : STUDENT_MOBILE_PRIMARY
+  const primaryOrder = isAdmin ? ['/app/admin'] : isTrainer ? TRAINER_PRIMARY : STUDENT_PRIMARY;
+  const primaryItems = primaryOrder
+    .map((to) => navItems.find((item) => item.to === to))
+    .filter((item): item is NavItem => Boolean(item));
+  const moreItems = navItems.filter((item) => !primaryOrder.includes(item.to));
+  const moreActive = moreItems.some(
+    (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
   );
-  const mobileNavItems = navItems.filter((item) => primarySet.has(item.to)).slice(0, 5);
+  const sidebarItems = moreOpen || moreActive ? [...primaryItems, ...moreItems] : primaryItems;
 
   const handleLogout = async () => {
     await signOut();
@@ -142,7 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="flex-1 space-y-1 px-3 py-3" aria-label="Navegação principal">
-          {navItems.map((item) => {
+          {sidebarItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -162,6 +157,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               </NavLink>
             );
           })}
+          {moreItems.length > 0 && !moreActive && (
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+              className="flex w-full min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#c9cfd8] hover:bg-[#1f232a] hover:text-[#f7f8f7]"
+            >
+              <MoreHorizontal className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{moreOpen ? 'Menos' : 'Mais'}</span>
+            </button>
+          )}
         </nav>
 
         <div className="border-t border-[#272b33] p-3 space-y-1">
@@ -220,7 +226,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <AccessModeMenuButton tone="light" onDone={() => setMobileMenuOpen(false)} />
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              {navItems.map((item) => {
+              {moreItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <NavLink
@@ -297,7 +303,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="fixed inset-x-0 bottom-0 z-30 border-t border-[#dce1de] bg-white px-2 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="mx-auto flex max-w-lg items-center justify-around">
-          {mobileNavItems.map((item) => {
+          {primaryItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -315,6 +321,22 @@ export function AppShell({ children }: { children: ReactNode }) {
               </NavLink>
             );
           })}
+          {moreItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen((prev) => !prev);
+                window.scrollTo({ top: 0 });
+              }}
+              aria-expanded={mobileMenuOpen}
+              className={`flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium ${
+                mobileMenuOpen || moreActive ? 'text-[#0E7482]' : 'text-[#4a5058]'
+              }`}
+            >
+              <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Mais</span>
+            </button>
+          )}
         </div>
       </nav>
     </div>

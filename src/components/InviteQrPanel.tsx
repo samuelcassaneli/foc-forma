@@ -36,7 +36,7 @@ export function InviteQrPanel({
   const [resending, setResending] = useState(false);
 
   const inviteUrl = buildStudentInviteUrl(inviteToken);
-  const inviteMessage = `Olá ${studentName}! Sou ${trainerName} e criei seu convite exclusivo no FOC Forma. Acesse o link abaixo com o e-mail ${studentEmail} para criar sua senha, preencher seu perfil e liberar seus treinos:\n${inviteUrl}`;
+  const inviteMessage = `Olá ${studentName}! Sou ${trainerName} e criei seu convite exclusivo no FOC Forma. Acesse o link abaixo${studentEmail ? ` com o e-mail ${studentEmail}` : ''} para criar sua senha, preencher seu perfil e liberar seus treinos:\n${inviteUrl}`;
 
   const digits = (studentPhone || '').replace(/\D/g, '');
   const whatsappUrl = digits
@@ -95,8 +95,17 @@ export function InviteQrPanel({
             Convite exclusivo de {studentName}
           </h2>
           <p className="mt-0.5 text-xs text-[#4a5058]">
-            Link pessoal e intransferível vinculado ao e-mail <strong>{studentEmail}</strong> e ao
-            seu perfil de personal.
+            {studentEmail ? (
+              <>
+                Link pessoal e intransferível vinculado ao e-mail <strong>{studentEmail}</strong> e
+                ao seu perfil de personal.
+              </>
+            ) : (
+              <>
+                Link pessoal: envie só para o aluno (pelo WhatsApp). Ao abrir, ele informa o
+                próprio e-mail e cria a senha.
+              </>
+            )}
           </p>
         </div>
         <button

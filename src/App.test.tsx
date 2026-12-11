@@ -486,9 +486,8 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     });
     fireEvent.click(screen.getByRole('button', { name: /Acessar plataforma/i }));
 
-    expect(await screen.findByText(/Dados pessoais e objetivo principal/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Seu perfil de treino/i)).toBeInTheDocument();
     expect(await screen.findByText(/Samuel Personal/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /3\. Saúde e LGPD/i }));
     expect(
       await screen.findByText(/Termo de Consentimento LGPD — Dados de Saúde/i)
     ).toBeInTheDocument();
@@ -861,9 +860,9 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
       .spyOn(dataService, 'upsertCheckin')
       .mockImplementation(async (_a, i) => ({ ...i, id: 'c-1', createdAt: 'x' }));
     renderAt('/app/aluno');
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Desmarcar conclusão de Supino Reto' })
-    );
+    fireEvent.click(await screen.findByRole('button', { name: /^Continuar$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Detalhes$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desmarcar todas as séries' }));
     await vi.waitFor(() =>
       expect(upsert).toHaveBeenCalledWith(
         expect.anything(),

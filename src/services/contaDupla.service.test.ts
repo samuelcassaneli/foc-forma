@@ -213,3 +213,21 @@ describe('nascimento "Não sei" (NASCIMENTO-NAO-SEI-SPEC)', () => {
     ).rejects.toThrow(/Confira a data de nascimento/);
   });
 });
+
+describe('aluno sem e-mail (SIMPLIFICACAO-SPEC / migração 028)', () => {
+  it('cadastro só com nome + WhatsApp grava e-mail nulo e gera link de convite', async () => {
+    insertResult = { data: { id: 'st-7', trainer_id: 'tr-1', user_id: null, full_name: 'Bruno', email: null, invite_token: 'x' }, error: null };
+    const created = await dataService.createStudent(PERSONAL, { ...studentInput, email: '   ' });
+    const payload = calls.find((c) => c.op === 'insert')!.payload as Record<string, unknown>;
+    expect(payload.email).toBeNull();
+    expect(typeof payload.invite_token).toBe('string');
+    expect(payload).not.toHaveProperty('user_id');
+    expect(created.email).toBe('');
+  });
+
+  it('e-mail malformado é recusado com mensagem clara', async () => {
+    await expect(
+      dataService.createStudent(PERSONAL, { ...studentInput, email: 'bruno@' })
+    ).rejects.toThrow(/E-mail inválido/);
+  });
+});

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Film, Gauge, ImageOff } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Film, Gauge, ImageOff, Maximize2, Minimize2 } from 'lucide-react';
 import type { Exercise } from '../types/domain';
 
 interface CadenceSpec {
@@ -142,21 +142,79 @@ function CadenceBar({ pattern }: { pattern: Exercise['animationPattern'] }) {
 export function ExerciseMediaPlayer({
   exercise,
   compact = false,
+  large = false,
 }: {
   exercise: Exercise;
   compact?: boolean;
+  /** Treino em foco: mídia maior (largura total) com toque para tela cheia. */
+  large?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [showCadence, setShowCadence] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [nativeFs, setNativeFs] = useState(false);
+  const [overlay, setOverlay] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     setFailed(false);
     setLoaded(false);
     setShowCadence(false);
+    setSlow(false);
+    setOverlay(false);
   }, [exercise.id, exercise.mediaUrl]);
 
+  // Velocidade só existe para vídeo (GIF/WebP animado não tem playbackRate)
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.playbackRate = slow ? 0.5 : 1;
+  }, [slow]);
+
+  useEffect(() => {
+    const onChange = () => setNativeFs(document.fullscreenElement === rootRef.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!overlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOverlay(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [overlay]);
+
+  const expanded = nativeFs || overlay;
+
+  const toggleExpand = useCallback(async () => {
+    if (nativeFs) {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        /* ignora */
+      }
+      return;
+    }
+    if (overlay) {
+      setOverlay(false);
+      return;
+    }
+    const el = rootRef.current;
+    if (el && typeof el.requestFullscreen === 'function') {
+      try {
+        await el.requestFullscreen();
+        return;
+      } catch {
+        /* cai no overlay */
+      }
+    }
+    setOverlay(true);
+  }, [nativeFs, overlay]);
+
   const hasMedia = Boolean(exercise.mediaUrl) && !failed;
+  const isVideo = hasMedia && exercise.mediaType === 'video';
   const webpSource =
     exercise.mediaUrl &&
     exercise.mediaUrl.startsWith('/exercises/') &&
@@ -164,20 +222,33 @@ export function ExerciseMediaPlayer({
       ? exercise.mediaUrl.replace(/\.gif$/, '.webp')
       : null;
 
+  const heightClass = expanded
+    ? 'min-h-0 flex-1'
+    : compact
+      ? 'h-40'
+      : large
+        ? 'h-72 sm:h-96'
+        : 'h-60 sm:h-72';
+
   return (
-    <div className="overflow-hidden rounded-lg border border-[#dce1de] bg-white">
-      <div
-        className={`relative flex items-center justify-center bg-white ${
-          compact ? 'h-40' : 'h-60 sm:h-72'
-        }`}
-      >
-        {hasMedia && exercise.mediaType === 'video' ? (
+    <div
+      ref={rootRef}
+      className={`overflow-hidden border border-[#dce1de] bg-white ${
+        expanded ? 'flex flex-col bg-[#16181C]' : 'rounded-lg'
+      } ${overlay ? 'fixed inset-0 z-50 rounded-none' : ''} ${nativeFs ? 'h-screen w-screen' : ''}`}
+    >
+      <div className={`relative flex items-center justify-center bg-white ${heightClass}`}>
+        {isVideo ? (
           <video
+            ref={videoRef}
             src={exercise.mediaUrl}
             autoPlay
             loop
             muted
             playsInline
+            onLoadedMetadata={(e) => {
+              e.currentTarget.playbackRate = slow ? 0.5 : 1;
+            }}
             onError={() => setFailed(true)}
             className="h-full w-full bg-[#16181C] object-contain"
           />
@@ -195,9 +266,9 @@ export function ExerciseMediaPlayer({
                 alt={`Animação de execução: ${exercise.namePt}`}
                 onLoad={() => setLoaded(true)}
                 onError={() => setFailed(true)}
-                className={`max-h-full max-w-[300px] object-contain transition-opacity duration-200 ${
-                  loaded ? 'opacity-100' : 'opacity-0'
-                }`}
+                className={`max-h-full object-contain transition-opacity duration-200 ${
+                  large || expanded ? 'w-full' : 'max-w-[300px]'
+                } ${loaded ? 'opacity-100' : 'opacity-0'}`}
               />
             </picture>
           </>
@@ -213,8 +284,53 @@ export function ExerciseMediaPlayer({
           </div>
         )}
 
+        {/* Toque na mídia abre/fecha a tela cheia */}
+        {!compact && hasMedia && (
+          <button
+            type="button"
+            onClick={toggleExpand}
+            aria-label={expanded ? 'Fechar tela cheia' : 'Ampliar animação em tela cheia'}
+            className="absolute inset-0 z-0 cursor-zoom-in bg-transparent"
+          />
+        )}
+
+        {!compact && hasMedia && (
+          <span className="pointer-events-none absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded bg-[#16181C]/90 text-[#35C8D8]">
+            {expanded ? (
+              <Minimize2 className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            )}
+          </span>
+        )}
+
+        {isVideo && !compact && (
+          <div
+            role="group"
+            aria-label="Velocidade da animação"
+            className="absolute left-2 top-2 z-10 inline-flex overflow-hidden rounded bg-[#16181C]/90 text-[11px] font-medium"
+          >
+            {[
+              { label: 'Lento', value: true },
+              { label: 'Normal', value: false },
+            ].map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                aria-pressed={slow === opt.value}
+                onClick={() => setSlow(opt.value)}
+                className={`min-h-8 px-3 transition-colors ${
+                  slow === opt.value ? 'bg-[#35C8D8] text-[#16181C]' : 'text-[#35C8D8]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {!compact && (
-          <div className="absolute inset-x-2 bottom-2 flex items-center justify-between gap-2">
+          <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1 rounded bg-[#16181C]/90 px-2 py-1 text-[11px] text-[#f7f8f7]">
               <Film className="h-3 w-3 text-[#35C8D8]" aria-hidden="true" />
               {exercise.isCustomUpload
@@ -230,7 +346,7 @@ export function ExerciseMediaPlayer({
               type="button"
               onClick={() => setShowCadence((prev) => !prev)}
               aria-pressed={showCadence}
-              className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`pointer-events-auto inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 showCadence
                   ? 'bg-[#35C8D8] text-[#16181C]'
                   : 'bg-[#16181C]/90 text-[#35C8D8] hover:bg-[#16181C]'

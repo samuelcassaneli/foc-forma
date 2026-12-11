@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
+  Flag,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Clock,
   Compass,
@@ -52,7 +55,11 @@ export function StudentWorkoutPage() {
     user ? dataService.getFailedCheckins(user) : []
   );
   const [selectedDayId, setSelectedDayId] = useState<string>('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Fluxo do aluno: lista do dia -> modo foco (1 exercício por vez) -> treino concluído
+  const [mode, setMode] = useState<'home' | 'focus' | 'done'>('home');
+  const [focusIndex, setFocusIndex] = useState(0);
+  const [showDetails, setShowDetails] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const [loadDrafts, setLoadDrafts] = useState<Record<string, number>>({});
   const [rpeDrafts, setRpeDrafts] = useState<Record<string, number>>({});
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
@@ -98,7 +105,6 @@ export function StudentWorkoutPage() {
         setCheckins(chList);
         if (activePlan?.days[0]) {
           setSelectedDayId(activePlan.days[0].id);
-          setExpandedId(activePlan.days[0].exercises[0]?.id ?? null);
         }
       })
       .catch((err) => {
@@ -289,35 +295,49 @@ export function StudentWorkoutPage() {
     return <StudentOnboardingWizard actor={user} student={student} onCompleted={setStudent} />;
   }
 
+  type DayItem = NonNullable<typeof activeDay>['exercises'][number];
+
+  const suggestedLoadFor = (item: DayItem): number =>
+    loadDrafts[item.id] ??
+    todayAnyCheckinByWex.get(item.id)?.actualLoadKg ??
+    getExerciseLoadHistory(checkins, item.exerciseId, 4).lastLoadKg ??
+    item.loadKg;
+
+  const buildCheckinInput = (item: DayItem, completed: boolean, setsDone: number) => {
+    const existing = todayAnyCheckinByWex.get(item.id);
+    const note = noteDrafts[item.id] ?? existing?.studentNote ?? '';
+    return {
+      studentId: student.id,
+      workoutDayId: activeDay!.id,
+      workoutExerciseId: item.id,
+      exerciseId: item.exerciseId,
+      performedDate: todayIso,
+      completed,
+      actualLoadKg: suggestedLoadFor(item),
+      actualReps: `${setsDone}x${item.reps}`,
+      setsCompleted: setsDone,
+      durationSeconds: sessionElapsedSec,
+      rpe: rpeDrafts[item.id] ?? existing?.rpe ?? 8,
+      studentNote: note.trim() || undefined,
+    };
+  };
+
   const persistExerciseCheckin = async (
-    item: NonNullable<typeof activeDay>['exercises'][number],
+    item: DayItem,
     completed: boolean,
     setsCountOverride?: number
   ) => {
     if (!activeDay) return;
     startSessionIfNeeded();
 
-    const existing = todayCheckinByWex.get(item.id);
-    const chosenLoad = loadDrafts[item.id] ?? existing?.actualLoadKg ?? item.loadKg;
-    const chosenRpe = rpeDrafts[item.id] ?? existing?.rpe ?? 8;
-    const chosenNote = noteDrafts[item.id] ?? existing?.studentNote ?? '';
+    const chosenLoad = suggestedLoadFor(item);
     const setsDone = setsCountOverride ?? (completedSetsMap[item.id]?.length || item.sets);
 
     try {
-      const saved = await dataService.upsertCheckin(user, {
-        studentId: student.id,
-        workoutDayId: activeDay.id,
-        workoutExerciseId: item.id,
-        exerciseId: item.exerciseId,
-        performedDate: todayIso,
-        completed,
-        actualLoadKg: chosenLoad,
-        actualReps: `${setsDone}x${item.reps}`,
-        setsCompleted: setsDone,
-        durationSeconds: sessionElapsedSec,
-        rpe: chosenRpe,
-        studentNote: chosenNote.trim() || undefined,
-      });
+      const saved = await dataService.upsertCheckin(
+        user,
+        buildCheckinInput(item, completed, setsDone)
+      );
 
       setCheckins((prev) => {
         const filtered = prev.filter((c) => c.id !== saved.id);
@@ -356,10 +376,7 @@ export function StudentWorkoutPage() {
     }
   };
 
-  const handleToggleSet = async (
-    item: NonNullable<typeof activeDay>['exercises'][number],
-    setNumber: number
-  ) => {
+  const handleToggleSet = async (item: DayItem, setNumber: number) => {
     startSessionIfNeeded();
     const current = completedSetsMap[item.id] ?? savedSetsFor(item.id, item.sets);
     const next = current.includes(setNumber)
@@ -379,13 +396,73 @@ export function StudentWorkoutPage() {
     }
   };
 
-  const handleToggleCheckin = async (item: NonNullable<typeof activeDay>['exercises'][number]) => {
+  const handleToggleCheckin = async (item: DayItem) => {
     const existing = todayCheckinByWex.get(item.id);
     const nextCompleted = !existing;
     const nextSets = nextCompleted ? Array.from({ length: item.sets }, (_, i) => i + 1) : [];
     setCompletedSetsMap((prev) => ({ ...prev, [item.id]: nextSets }));
     // Desmarcar zera as séries do dia no servidor
     await persistExerciseCheckin(item, nextCompleted, nextSets.length);
+  };
+
+  const isItemDone = (item: DayItem) =>
+    (completedSetsMap[item.id] ?? savedSetsFor(item.id, item.sets)).length >= item.sets;
+
+  const startWorkout = () => {
+    if (!activeDay || activeDay.exercises.length === 0) return;
+    startSessionIfNeeded();
+    const firstPending = activeDay.exercises.findIndex((it) => !isItemDone(it));
+    setFocusIndex(firstPending >= 0 ? firstPending : 0);
+    setShowDetails(false);
+    setShowSharePanel(false);
+    setMode('focus');
+  };
+
+  // Conclui o treino: grava o dia inteiro pelo mesmo caminho do check-in (inclusive offline/fila)
+  const finishWorkout = async () => {
+    if (!activeDay || finishing) return;
+    setFinishing(true);
+    const savedList: WorkoutCheckin[] = [];
+    let failed = 0;
+    for (const item of activeDay.exercises) {
+      const marked = completedSetsMap[item.id] ?? savedSetsFor(item.id, item.sets);
+      if (marked.length === 0) continue;
+      try {
+        savedList.push(
+          await dataService.upsertCheckin(
+            user,
+            buildCheckinInput(item, marked.length >= item.sets, marked.length)
+          )
+        );
+      } catch {
+        failed += 1;
+      }
+    }
+    setFinishing(false);
+    if (savedList.length > 0) {
+      setCheckins((prev) => [
+        ...savedList,
+        ...prev.filter((c) => !savedList.some((sv) => sv.id === c.id)),
+      ]);
+    }
+    if (failed > 0) {
+      toast.error(
+        'Não foi possível salvar todo o treino',
+        'Verifique sua conexão e toque em Concluir treino de novo.'
+      );
+      return;
+    }
+    if (savedList.length === 0) {
+      toast.info('Marque ao menos uma série', 'Toque em S1, S2... conforme for executando.');
+      return;
+    }
+    void dataService.notifyEvent('treino_finalizado');
+    window.sessionStorage.removeItem('foc_workout_started_at');
+    setSessionStartedAt(null);
+    setRestRunning(false);
+    setRestRemaining(0);
+    setShowSharePanel(false);
+    setMode('done');
   };
 
   const durationMinutes =
@@ -416,7 +493,7 @@ export function StudentWorkoutPage() {
           className="space-y-2 rounded-xl border border-[#f4c6c5] bg-[#fdecec] p-4 text-sm text-[#7a1d1a]"
         >
           <p className="font-semibold">
-            {failedCheckins.length} check-in(s) feitos sem internet não foram aceitos pelo servidor.
+            {failedCheckins.length} registro(s) de treino feitos sem internet não foram aceitos pelo servidor.
           </p>
           <p className="text-xs">{failedCheckins[0].error}</p>
           <div className="flex flex-wrap gap-2">
@@ -454,19 +531,6 @@ export function StudentWorkoutPage() {
               <Timer className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
               Sessão {formatTimer(sessionElapsedSec)}
             </StatusBadge>
-          ) : plan ? (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                startSessionIfNeeded();
-                toast.info('Treino iniciado', 'Cronômetro da sessão ativo.');
-              }}
-              className="min-h-10 px-3 text-xs"
-            >
-              <Play className="h-3.5 w-3.5" aria-hidden="true" />
-              Iniciar treino
-            </Button>
           ) : null}
 
           {dayStats.totalCount > 0 && (
@@ -487,13 +551,13 @@ export function StudentWorkoutPage() {
       </div>
 
       {/* Resumo de Progresso + Botão Compartilhar (estilo Strava) */}
-      {activeDay && dayStats.completedCount > 0 && (
+      {activeDay && mode === 'home' && dayStats.completedCount > 0 && (
         <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-4">
           <div className="space-y-1">
             <p className="text-sm font-bold text-[#16181C]">
               {dayStats.completedCount === dayStats.totalCount
                 ? `Treino ${activeDay.code} concluído!`
-                : `Check-in em andamento — Treino ${activeDay.code}`}
+                : `Treino ${activeDay.code} em andamento`}
             </p>
             <p className="text-xs text-[#4a5058] tabular-nums">
               {dayStats.totalSets} séries ·{' '}
@@ -602,7 +666,7 @@ export function StudentWorkoutPage() {
       )}
 
       {/* Seletor de Divisão A / B / C */}
-      {plan && (
+      {plan && mode === 'home' && (
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Divisões do treino">
           {plan.days.map((day) => {
             const isSelected = activeDay?.id === day.id;
@@ -614,7 +678,6 @@ export function StudentWorkoutPage() {
                 aria-selected={isSelected}
                 onClick={() => {
                   setSelectedDayId(day.id);
-                  setExpandedId(day.exercises[0]?.id ?? null);
                   setShowSharePanel(false);
                 }}
                 className={`min-h-12 rounded-xl border px-4 py-2 text-left transition-colors ${
@@ -633,9 +696,9 @@ export function StudentWorkoutPage() {
         </div>
       )}
 
-      {/* Lista de Exercícios do Dia */}
-      {activeDay && (
-        <section className="space-y-3">
+      {/* Início: lista curta do dia + botão Começar */}
+      {activeDay && mode === 'home' && (
+        <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold text-[#16181C]">
               Treino {activeDay.code} — {activeDay.name}
@@ -643,284 +706,384 @@ export function StudentWorkoutPage() {
             <span className="text-xs text-[#4a5058]">{activeDay.weekdayHint}</span>
           </div>
 
-          <div className="space-y-3">
+          <ol className="divide-y divide-[#eef1f0] rounded-xl border border-[#dce1de] bg-white">
             {activeDay.exercises.map((item, idx) => {
               const ex = exerciseMap.get(item.exerciseId);
-              const existing = todayCheckinByWex.get(item.id);
-              const done = Boolean(existing);
-              const isExpanded = expandedId === item.id;
-              const loadHistory = getExerciseLoadHistory(checkins, item.exerciseId, 4);
-              const currentLoad =
-                loadDrafts[item.id] ??
-                existing?.actualLoadKg ??
-                loadHistory.lastLoadKg ??
-                item.loadKg;
-              const currentRpe = rpeDrafts[item.id] ?? existing?.rpe ?? 8;
-              const currentNote = noteDrafts[item.id] ?? existing?.studentNote ?? '';
-              const checkedSets = completedSetsMap[item.id] ?? savedSetsFor(item.id, item.sets);
-
-              const progress = computeExerciseProgress(
-                checkins,
-                item.exerciseId,
-                todayIso,
-                currentLoad
-              );
-
+              const done = isItemDone(item);
               return (
-                <article
-                  key={item.id}
-                  className={`rounded-xl border transition-colors ${
-                    done ? 'border-[#bde4d0] bg-[#f5fbf7]' : 'border-[#dce1de] bg-white'
+                <li key={item.id} className="flex items-center gap-3 px-4 py-3">
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                      done ? 'bg-[#157F4C] text-white' : 'bg-[#eef1f0] text-[#16181C]'
+                    }`}
+                  >
+                    {done ? <Check className="h-4 w-4" aria-hidden="true" /> : idx + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#16181C]">
+                    {ex?.namePt ?? 'Exercício'}
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-[#4a5058]">
+                    {item.sets} × {item.reps}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+
+          {activeDay.exercises.length > 0 && (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={startWorkout}
+              className="min-h-14 w-full text-base"
+            >
+              <Play className="h-5 w-5" aria-hidden="true" />
+              {dayStats.completedCount > 0 || sessionStartedAt ? 'Continuar' : 'Começar'}
+            </Button>
+          )}
+        </section>
+      )}
+
+      {/* Modo foco: um exercício por vez */}
+      {activeDay && mode === 'focus' && activeDay.exercises[focusIndex] && (() => {
+        const item = activeDay.exercises[focusIndex];
+        const ex = exerciseMap.get(item.exerciseId);
+        const total = activeDay.exercises.length;
+        const isLast = focusIndex === total - 1;
+        const existing = todayCheckinByWex.get(item.id);
+        const done = Boolean(existing);
+        const loadHistory = getExerciseLoadHistory(checkins, item.exerciseId, 4);
+        const currentLoad = suggestedLoadFor(item);
+        const currentRpe = rpeDrafts[item.id] ?? todayAnyCheckinByWex.get(item.id)?.rpe ?? 8;
+        const currentNote =
+          noteDrafts[item.id] ?? todayAnyCheckinByWex.get(item.id)?.studentNote ?? '';
+        const checkedSets = completedSetsMap[item.id] ?? savedSetsFor(item.id, item.sets);
+        const progress = computeExerciseProgress(checkins, item.exerciseId, todayIso, currentLoad);
+        const goTo = (next: number) => {
+          setFocusIndex(next);
+          setShowDetails(false);
+        };
+
+        return (
+          <section className="space-y-4" aria-label="Exercício em foco">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold tabular-nums text-[#4a5058]">
+                Exercício {focusIndex + 1} de {total} · Treino {activeDay.code}
+              </p>
+              <button
+                type="button"
+                onClick={() => setMode('home')}
+                className="min-h-10 rounded-lg px-3 text-xs font-semibold text-[#0E7482] hover:bg-[#e6f7f9]"
+              >
+                Ver lista
+              </button>
+            </div>
+            <div
+              className="h-1.5 overflow-hidden rounded-full bg-[#dce1de]"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={total}
+              aria-valuenow={focusIndex + 1}
+            >
+              <div
+                className="h-full rounded-full bg-[#0E7482] transition-all"
+                style={{ width: `${((focusIndex + 1) / total) * 100}%` }}
+              />
+            </div>
+
+            <div>
+              <h2
+                className={`font-display text-2xl font-bold ${
+                  done ? 'text-[#157F4C]' : 'text-[#16181C]'
+                }`}
+              >
+                {ex?.namePt ?? 'Exercício'}
+              </h2>
+              <p className="text-sm text-[#4a5058]">
+                {ex?.muscleGroup} · {ex?.equipment}
+              </p>
+            </div>
+
+            {ex && <ExerciseMediaPlayer exercise={ex} large />}
+
+            <div className="rounded-xl border border-[#dce1de] bg-white p-4 space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <p className="font-display text-xl font-bold tabular-nums text-[#16181C]">
+                  {item.sets} séries × {item.reps}
+                </p>
+                <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#dce1de] bg-white px-3 text-sm text-[#16181C]">
+                  <span className="text-[#4a5058]">Carga:</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={0.5}
+                    aria-label={`Carga executada em kg para ${ex?.namePt ?? 'exercício'}`}
+                    value={currentLoad}
+                    onChange={(e) =>
+                      setLoadDrafts((prev) => ({ ...prev, [item.id]: Number(e.target.value) }))
+                    }
+                    className="w-16 bg-transparent font-semibold tabular-nums focus:outline-none"
+                  />
+                  <span className="text-[#4a5058]">kg</span>
+                </label>
+              </div>
+
+              <div>
+                <p className="mb-2 text-xs font-medium text-[#4a5058]">
+                  Séries feitas ({checkedSets.length}/{item.sets}) — toque para marcar
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {Array.from({ length: item.sets }, (_, sIdx) => {
+                    const num = sIdx + 1;
+                    const setChecked = checkedSets.includes(num);
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        onClick={() => handleToggleSet(item, num)}
+                        aria-pressed={setChecked}
+                        className={`min-h-12 min-w-14 rounded-lg border-2 px-3 text-sm font-bold tabular-nums transition-colors ${
+                          setChecked
+                            ? 'border-[#157F4C] bg-[#157F4C] text-white'
+                            : 'border-[#c3cbc6] bg-white text-[#16181C] hover:border-[#0E7482]'
+                        }`}
+                      >
+                        S{num}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {progress.previousLoadKg !== null && (
+                <p
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
+                    (progress.deltaKg ?? 0) > 0
+                      ? 'bg-[#e7f5ee] text-[#157F4C]'
+                      : 'bg-[#eef1f0] text-[#4a5058]'
                   }`}
                 >
-                  <div className="flex items-start gap-3 p-4">
-                    {/* Botão grande de Check-in (alvo touch >= 44px) */}
+                  <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  Última: {progress.previousLoadKg} kg
+                  {progress.deltaKg !== null && progress.deltaKg !== 0
+                    ? ` (${progress.deltaKg > 0 ? '+' : ''}${progress.deltaKg} kg)`
+                    : ''}
+                </p>
+              )}
+
+              {item.notes && (
+                <p className="text-xs text-[#4a5058]">
+                  <strong className="font-semibold text-[#16181C]">Nota do personal:</strong>{' '}
+                  {item.notes}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowDetails((v) => !v)}
+                aria-expanded={showDetails}
+                className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[#0E7482] hover:bg-[#e6f7f9]"
+              >
+                Detalhes
+                {showDetails ? (
+                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+
+              {showDetails && (
+                <div className="space-y-4 border-t border-[#eef1f0] pt-4">
+                  <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+                    <label className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#dce1de] bg-white px-2.5 py-1 text-[#16181C]">
+                      <span className="text-[#4a5058]">Esforço (RPE):</span>
+                      <select
+                        aria-label={`Esforço RPE para ${ex?.namePt ?? 'exercício'}`}
+                        value={currentRpe}
+                        onChange={(e) =>
+                          setRpeDrafts((prev) => ({ ...prev, [item.id]: Number(e.target.value) }))
+                        }
+                        className="bg-transparent font-semibold text-[#16181C] focus:outline-none"
+                      >
+                        {[6, 7, 8, 9, 10].map((n) => (
+                          <option key={n} value={n}>
+                            {n}/10
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => startRest(item.restSeconds)}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-md border border-[#b7e6ec] bg-[#e6f7f9] px-2.5 py-1 font-medium text-[#0E7482] hover:bg-[#d4f1f5]"
+                    >
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      Descanso {item.restSeconds}s
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleToggleCheckin(item)}
                       aria-pressed={done}
-                      aria-label={
-                        done
-                          ? `Desmarcar conclusão de ${ex?.namePt ?? 'exercício'}`
-                          : `Concluir ${ex?.namePt ?? 'exercício'}`
-                      }
-                      className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-2 transition-colors ${
-                        done
-                          ? 'border-[#157F4C] bg-[#157F4C] text-white'
-                          : 'border-[#c3cbc6] bg-white text-transparent hover:border-[#0E7482]'
-                      }`}
+                      className="min-h-9 rounded-md border border-[#c3cbc6] bg-white px-3 font-medium text-[#16181C] hover:bg-[#eef1f0]"
                     >
-                      <Check className="h-5 w-5" strokeWidth={2.5} aria-hidden="true" />
+                      {done ? 'Desmarcar todas as séries' : 'Marcar todas as séries'}
                     </button>
+                  </div>
 
-                    <div className="min-w-0 flex-1 space-y-3">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <h3
-                            className={`font-display text-base font-bold ${
-                              done ? 'text-[#157F4C]' : 'text-[#16181C]'
-                            }`}
-                          >
-                            {idx + 1}. {ex?.namePt ?? 'Exercício'}
-                          </h3>
-                          <p className="text-xs text-[#4a5058]">
-                            {ex?.muscleGroup} · {ex?.equipment}
-                          </p>
-                        </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={currentNote}
+                      onChange={(e) =>
+                        setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
+                      }
+                      placeholder="Feedback rápido para o personal (ex.: subi carga, fácil, dor leve)..."
+                      aria-label={`Observação do aluno para ${ex?.namePt ?? 'exercício'}`}
+                      className="min-h-9 min-w-[200px] flex-1 rounded-md border border-[#dce1de] bg-white px-3 py-1.5 text-xs text-[#16181C] placeholder:text-[#646c75] focus:border-[#0E7482] focus:outline-none"
+                    />
+                    {done && (
+                      <button
+                        type="button"
+                        onClick={() => persistExerciseCheckin(item, true)}
+                        className="min-h-9 rounded-md border border-[#c3cbc6] bg-white px-3 text-xs font-medium text-[#16181C] hover:bg-[#eef1f0]"
+                      >
+                        Atualizar registro
+                      </button>
+                    )}
+                  </div>
 
-                        <button
-                          type="button"
-                          onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                          className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[#0E7482] hover:bg-[#e6f7f9]"
-                        >
-                          {isExpanded ? 'Ocultar guia' : 'Ver animação e passos'}
-                          {isExpanded ? (
-                            <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                          ) : (
-                            <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-
-                      {/* Séries individuais clicáveis (S1, S2, S3...) */}
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-medium text-[#4a5058] mr-1">
-                          Séries ({checkedSets.length}/{item.sets}):
+                  {loadHistory.recentEntries.length > 0 && (
+                    <div className="space-y-2 rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[#16181C]">
+                          Histórico recente de carga
                         </span>
-                        {Array.from({ length: item.sets }, (_, sIdx) => {
-                          const num = sIdx + 1;
-                          const setChecked = checkedSets.includes(num);
-                          return (
-                            <button
-                              key={num}
-                              type="button"
-                              onClick={() => handleToggleSet(item, num)}
-                              aria-pressed={setChecked}
-                              className={`min-h-9 min-w-10 rounded-md border px-2 text-xs font-semibold tabular-nums transition-colors ${
-                                setChecked
-                                  ? 'border-[#157F4C] bg-[#157F4C] text-white'
-                                  : 'border-[#c3cbc6] bg-white text-[#16181C] hover:border-[#0E7482]'
-                              }`}
-                            >
-                              S{num}
-                            </button>
-                          );
-                        })}
-                        <span className="ml-1 text-xs text-[#4a5058] tabular-nums">
-                          × {item.reps}
-                        </span>
-                      </div>
-
-                      {/* Carga editável, RPE, Descanso e Comparativo vs Último Treino */}
-                      <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
-                        <label className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#dce1de] bg-white px-2.5 py-1 text-[#16181C]">
-                          <span className="text-[#4a5058]">Carga:</span>
-                          <input
-                            type="number"
-                            min={0}
-                            step={0.5}
-                            aria-label={`Carga executada em kg para ${ex?.namePt ?? 'exercício'}`}
-                            value={currentLoad}
-                            onChange={(e) =>
-                              setLoadDrafts((prev) => ({
-                                ...prev,
-                                [item.id]: Number(e.target.value),
-                              }))
-                            }
-                            className="w-16 bg-transparent font-semibold text-[#16181C] focus:outline-none"
-                          />
-                          <span className="text-[#4a5058]">kg</span>
-                        </label>
-
-                        <label className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#dce1de] bg-white px-2.5 py-1 text-[#16181C]">
-                          <span className="text-[#4a5058]">Esforço (RPE):</span>
-                          <select
-                            aria-label={`Esforço RPE para ${ex?.namePt ?? 'exercício'}`}
-                            value={currentRpe}
-                            onChange={(e) =>
-                              setRpeDrafts((prev) => ({
-                                ...prev,
-                                [item.id]: Number(e.target.value),
-                              }))
-                            }
-                            className="bg-transparent font-semibold text-[#16181C] focus:outline-none"
-                          >
-                            {[6, 7, 8, 9, 10].map((n) => (
-                              <option key={n} value={n}>
-                                {n}/10
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-
-                        <button
-                          type="button"
-                          onClick={() => startRest(item.restSeconds)}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-md border border-[#b7e6ec] bg-[#e6f7f9] px-2.5 py-1 font-medium text-[#0E7482] hover:bg-[#d4f1f5]"
-                        >
-                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                          Descanso {item.restSeconds}s
-                        </button>
-
-                        {progress.previousLoadKg !== null && (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium ${
-                              (progress.deltaKg ?? 0) > 0
-                                ? 'bg-[#e7f5ee] text-[#157F4C]'
-                                : 'bg-[#eef1f0] text-[#4a5058]'
-                            }`}
-                          >
-                            <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
-                            Última: {progress.previousLoadKg} kg
-                            {progress.deltaKg !== null && progress.deltaKg !== 0
-                              ? ` (${progress.deltaKg > 0 ? '+' : ''}${progress.deltaKg} kg)`
-                              : ''}
+                        {loadHistory.bestLoadKg !== null && (
+                          <span className="font-semibold tabular-nums text-[#0E7482]">
+                            Recorde pessoal: {loadHistory.bestLoadKg} kg
                           </span>
                         )}
                       </div>
-
-                      {/* Nota rápida do aluno para o personal */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <input
-                          type="text"
-                          value={currentNote}
-                          onChange={(e) =>
-                            setNoteDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
-                          }
-                          placeholder="Feedback rápido para o personal (ex.: subi carga, fácil, dor leve)..."
-                          aria-label={`Observação do aluno para ${ex?.namePt ?? 'exercício'}`}
-                          className="min-h-9 flex-1 min-w-[200px] rounded-md border border-[#dce1de] bg-white px-3 py-1.5 text-xs text-[#16181C] placeholder:text-[#646c75] focus:border-[#0E7482] focus:outline-none"
-                        />
-                        {done && (
-                          <button
-                            type="button"
-                            onClick={() => persistExerciseCheckin(item, true)}
-                            className="min-h-9 rounded-md border border-[#c3cbc6] bg-white px-3 text-xs font-medium text-[#16181C] hover:bg-[#eef1f0]"
+                      <div className="flex flex-wrap gap-2">
+                        {loadHistory.recentEntries.map((entry, hIdx) => (
+                          <div
+                            key={`${entry.date}-${hIdx}`}
+                            className="rounded-md border border-[#eef1f0] bg-white px-2.5 py-1.5 text-[11px] tabular-nums"
                           >
-                            Atualizar registro
-                          </button>
-                        )}
-                      </div>
-
-                      {item.notes && (
-                        <p className="text-xs text-[#4a5058]">
-                          <strong className="font-semibold text-[#16181C]">
-                            Nota do personal:
-                          </strong>{' '}
-                          {item.notes}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Painel Expandido: Animação + Cadência + Histórico de Cargas + Passos */}
-                  {isExpanded && ex && (
-                    <div className="border-t border-[#eef1f0] bg-[#f7f8f7] p-4 space-y-4 rounded-b-xl">
-                      <ExerciseMediaPlayer exercise={ex} />
-
-                      {loadHistory.recentEntries.length > 0 && (
-                        <div className="rounded-lg border border-[#dce1de] bg-white p-3 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <span className="font-semibold text-[#16181C]">
-                              Histórico recente de carga
+                            <span className="font-semibold text-[#16181C]">{entry.loadKg} kg</span>{' '}
+                            <span className="text-[#4a5058]">
+                              ({entry.reps}) · {formatDatePtBr(entry.date)}
                             </span>
-                            {loadHistory.bestLoadKg !== null && (
-                              <span className="font-semibold text-[#0E7482] tabular-nums">
-                                Recorde pessoal: {loadHistory.bestLoadKg} kg
-                              </span>
-                            )}
                           </div>
-                          <div className="flex flex-wrap gap-2">
-                            {loadHistory.recentEntries.map((entry, hIdx) => (
-                              <div
-                                key={`${entry.date}-${hIdx}`}
-                                className="rounded-md border border-[#eef1f0] bg-[#f7f8f7] px-2.5 py-1.5 text-[11px] tabular-nums"
-                              >
-                                <span className="font-semibold text-[#16181C]">
-                                  {entry.loadKg} kg
-                                </span>{' '}
-                                <span className="text-[#4a5058]">
-                                  ({entry.reps}) · {formatDatePtBr(entry.date)}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#16181C]">
-                            <ListOrdered
-                              className="h-3.5 w-3.5 text-[#0E7482]"
-                              aria-hidden="true"
-                            />
-                            Como executar
-                          </h4>
-                          <ol className="list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-[#4a5058]">
-                            {ex.stepsPt.map((step, sIdx) => (
-                              <li key={sIdx}>{step}</li>
-                            ))}
-                          </ol>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#9A5B00]">
-                            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                            Erros comuns
-                          </h4>
-                          <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-[#4a5058]">
-                            {ex.commonMistakesPt.map((mistake, mIdx) => (
-                              <li key={mIdx}>{mistake}</li>
-                            ))}
-                          </ul>
-                        </div>
+                        ))}
                       </div>
                     </div>
                   )}
-                </article>
-              );
-            })}
+
+                  {ex && (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#16181C]">
+                          <ListOrdered className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
+                          Como executar
+                        </h4>
+                        <ol className="list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-[#4a5058]">
+                          {ex.stepsPt.map((step, sIdx) => (
+                            <li key={sIdx}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                      <div className="space-y-1.5">
+                        <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#9A5B00]">
+                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                          Erros comuns
+                        </h4>
+                        <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-[#4a5058]">
+                          {ex.commonMistakesPt.map((mistake, mIdx) => (
+                            <li key={mIdx}>{mistake}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={focusIndex === 0}
+                onClick={() => goTo(focusIndex - 1)}
+                className="min-h-14 flex-1"
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                Anterior
+              </Button>
+              {isLast ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={finishing}
+                  onClick={finishWorkout}
+                  className="min-h-14 flex-1"
+                >
+                  <Flag className="h-5 w-5" aria-hidden="true" />
+                  {finishing ? 'Salvando...' : 'Concluir treino'}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => goTo(focusIndex + 1)}
+                  className="min-h-14 flex-1"
+                >
+                  Próximo
+                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                </Button>
+              )}
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* Treino concluído: resumo + compartilhar */}
+      {activeDay && mode === 'done' && (
+        <section className="space-y-4 rounded-xl border border-[#bde4d0] bg-[#f5fbf7] p-6 text-center">
+          <Check className="mx-auto h-9 w-9 text-[#157F4C]" strokeWidth={2.5} aria-hidden="true" />
+          <h2 className="font-display text-2xl font-bold text-[#16181C]">Treino concluído</h2>
+          <p className="text-sm tabular-nums text-[#4a5058]">
+            {dayStats.completedCount}/{dayStats.totalCount} exercícios · {dayStats.totalSets} séries
+            {dayStats.totalVolumeKg > 0
+              ? ` · ${dayStats.totalVolumeKg.toLocaleString('pt-BR')} kg movidos`
+              : ''}
+            {durationMinutes > 0 ? ` · ${durationMinutes} min` : ''}
+          </p>
+          {dayStats.bestHighlight && (
+            <p className="text-sm font-semibold text-[#157F4C]">{dayStats.bestHighlight}</p>
+          )}
+          <div className="flex flex-wrap justify-center gap-3 pt-1">
+            <Button
+              type="button"
+              variant="dark"
+              onClick={() => setShowSharePanel((prev) => !prev)}
+              className="min-h-12 px-5"
+            >
+              <Share2 className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+              {showSharePanel ? 'Ocultar card' : 'Compartilhar treino'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setShowSharePanel(false);
+                setMode('home');
+              }}
+              className="min-h-12 px-5"
+            >
+              Voltar ao início
+            </Button>
           </div>
         </section>
       )}

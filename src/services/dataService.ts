@@ -115,7 +115,7 @@ function mapStudentRow(row: Record<string, any>): Student {
     trainerId: row.trainer_id,
     userId: row.user_id ?? undefined,
     fullName: row.full_name,
-    email: row.email,
+    email: row.email ?? '',
     phone: row.phone ?? '',
     birthDate: row.birth_date ?? undefined,
     sex: row.sex ?? undefined,
@@ -742,7 +742,7 @@ export const dataService = {
     return {
       studentId: row.student_id,
       studentName: row.student_name,
-      studentEmail: row.student_email,
+      studentEmail: row.student_email ?? '',
       goal: row.goal,
       planName: row.plan_name,
       inviteStatus: row.invite_status === 'ativo' ? 'ativo' : 'pendente',
@@ -994,6 +994,8 @@ export const dataService = {
 
   async acceptStudentInviteSignUp(input: {
     inviteToken: string;
+    /** Só quando o convite não tem e-mail (aluno cadastrado só com nome + WhatsApp). */
+    email?: string;
     password: string;
     cpf: string;
     cpfConsent: boolean;
@@ -1017,7 +1019,10 @@ export const dataService = {
       throw new Error('Conclua a verificação anti-robô antes de criar o acesso.');
     }
 
-    const cleanEmail = invite.studentEmail.trim().toLowerCase();
+    const cleanEmail = (invite.studentEmail || input.email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Informe um e-mail válido para criar seu acesso.');
+    }
     const supabase = requireSupabaseClient();
     const redirectUrl =
       typeof window !== 'undefined' ? appAbsoluteUrl(`/convite/${input.inviteToken}`) : undefined;
@@ -1278,11 +1283,16 @@ export const dataService = {
     }
     // Conta dupla: o personal cadastrou o próprio e-mail — a ficha já nasce vinculada a ele
     // (sem convite pendente e sem e-mail de ativação). E-mail de terceiro segue o convite normal.
-    const isSelf = Boolean(actor.email) && cleanEmail === actor.email.trim().toLowerCase();
+    const isSelf = Boolean(actor.email && cleanEmail) && cleanEmail === actor.email.trim().toLowerCase();
+    if (!input.fullName.trim()) throw new Error('Informe o nome do aluno.');
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('E-mail inválido. Confira ou deixe em branco (dá para adicionar depois).');
+    }
     const basePayload = {
       trainer_id: actor.id,
       full_name: input.fullName.trim(),
-      email: cleanEmail,
+      // E-mail opcional (migração 028): sem e-mail o convite vai pelo link (WhatsApp/QR)
+      email: cleanEmail || null,
       phone: input.phone.trim(),
       // Vazio fica vazio: nunca inventar nascimento/sexo (o aluno informa no onboarding)
       birth_date: input.birthDate || null,

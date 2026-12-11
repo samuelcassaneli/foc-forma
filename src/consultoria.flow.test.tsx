@@ -454,7 +454,9 @@ describe('Consultoria agendada — fluxo completo', () => {
       'href',
       '/app/personal/consultorias'
     );
-    expect(within(bar).getAllByRole('link')).toHaveLength(5);
+    // Simplificação: 4 atalhos + botão Mais
+    expect(within(bar).getAllByRole('link')).toHaveLength(4);
+    expect(within(bar).getByRole('button', { name: /Mais/i })).toBeInTheDocument();
 
     renderAs(ALUNO, '/app/aluno/consultorias');
     bar = await screen.findByRole('navigation', { name: /Navegação inferior/i });
@@ -462,7 +464,7 @@ describe('Consultoria agendada — fluxo completo', () => {
       'href',
       '/app/aluno/consultorias'
     );
-    expect(within(bar).getAllByRole('link')).toHaveLength(5);
+    expect(within(bar).getAllByRole('link')).toHaveLength(3);
   });
 });
 
