@@ -8,13 +8,20 @@ import { LgpdPrivacyPanel } from '../../components/LgpdPrivacyPanel';
 export function StudentPrivacyPage() {
   const { user } = useAuth();
   const [student, setStudent] = useState<Student | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (!user) return;
-    dataService.listStudents(user).then((list) => setStudent(list[0] ?? null));
+    dataService
+      .listStudents(user)
+      .then((list) => setStudent(list[0] ?? null))
+      .catch(() => setStudent(null))
+      .finally(() => setLoaded(true));
   }, [user]);
 
-  if (!user || !student) return null;
+  // F1: aluno sem personal (ex.: conta grátis que agenda consultoria) também ativa as notificações;
+  // só o painel LGPD de saúde/fotos depende do vínculo com um personal.
+  if (!user) return null;
 
   return (
     <div className="space-y-6">
@@ -27,7 +34,16 @@ export function StudentPrivacyPage() {
         </p>
       </div>
       <NotificationSettingsCard />
-      <LgpdPrivacyPanel actor={user} student={student} onUpdated={setStudent} />
+      {student ? (
+        <LgpdPrivacyPanel actor={user} student={student} onUpdated={setStudent} />
+      ) : (
+        loaded && (
+          <p className="rounded-xl border border-[#dce1de] bg-white p-4 text-sm text-[#4a5058]">
+            As autorizações de dados de saúde e fotos de evolução aparecem aqui quando você
+            estiver vinculado a um personal.
+          </p>
+        )
+      )}
     </div>
   );
 }

@@ -289,9 +289,12 @@ describe('Consultoria agendada — fluxo completo', () => {
     expect(screen.getByText(/Horário sugerido:/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Pedir no horário sugerido/i }));
     expect((screen.getByLabelText(/Data e horário/i) as HTMLInputElement).value).toBe(inHours(72));
-    fireEvent.change(screen.getByLabelText(/Seu objetivo/i), { target: { value: 'emagrecimento' } });
+    // F4: mantém o modo (presencial) e o objetivo do pedido original
+    expect(screen.getByLabelText(/Modo/i)).toHaveValue('presencial');
+    expect(screen.getByLabelText(/Seu objetivo/i)).toHaveValue('emagrecimento');
     fireEvent.click(screen.getByRole('button', { name: /Pedir consultoria/i }));
     await waitFor(() => expect(db).toHaveLength(2));
+    expect(db[1]).toMatchObject({ modo: 'presencial', objetivo: 'emagrecimento' });
     expect(db[1].status).toBe('solicitada');
 
     // Aluno cancela o novo pedido
@@ -354,6 +357,50 @@ describe('Consultoria agendada — fluxo completo', () => {
       'href',
       '/app/entrar?voltar=%2Fapp%2Fp%2Fpaula'
     );
-    expect(screen.getByRole('link', { name: /Criar conta grátis/i })).toHaveAttribute('href', '/app/cadastro');
+    expect(screen.getByRole('link', { name: /Criar conta grátis/i })).toHaveAttribute(
+      'href',
+      '/app/cadastro?voltar=%2Fapp%2Fp%2Fpaula'
+    );
+  });
+
+  it('F1: aluno sem personal abre Privacidade e vê o cartão de notificações', async () => {
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([]);
+    vi.spyOn(dataService, 'getNotificationPreferences').mockResolvedValue({
+      pushEnabled: true,
+      treinoFinalizado: true,
+      lembreteTreino: true,
+      pagamento: true,
+      convite: true,
+    });
+    renderAs(ALUNO, '/app/aluno/privacidade');
+    expect(await screen.findByRole('heading', { name: /Privacidade e LGPD/i })).toBeInTheDocument();
+    expect(await screen.findByText(/Notificações/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/aparecem aqui quando você estiver vinculado a um personal/i)
+    ).toBeInTheDocument();
+  });
+
+  it('F3: link de confirmação do aluno avisa "E-mail confirmado" e, com sessão aberta, volta ao perfil público', async () => {
+    cleanup();
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue(null);
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/app/entrar?confirmado=1&voltar=%2Fapp%2Fp%2Fpaula']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    );
+    expect(await screen.findByText(/E-mail confirmado\. Entre com sua senha/i)).toBeInTheDocument();
+
+    // Sessão já aberta pelo link: segue direto ao perfil público, sem pedir a senha
+    renderAs(ALUNO, '/app/entrar?confirmado=1&voltar=%2Fapp%2Fp%2Fpaula');
+    expect(await screen.findByRole('heading', { name: /Paula Lima/i })).toBeInTheDocument();
+
+    // Destino externo é ignorado
+    renderAs(ALUNO, '/app/entrar?voltar=https%3A%2F%2Fevil.example');
+    await waitFor(() => expect(screen.queryByText(/Entrar no FOC Forma/i)).not.toBeInTheDocument());
+    expect(screen.getAllByText(/Meu Treino/i).length).toBeGreaterThan(0);
   });
 });

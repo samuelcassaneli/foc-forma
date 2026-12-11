@@ -23,3 +23,9 @@ export function appAbsoluteUrl(route: string): string {
     typeof window !== 'undefined' ? window.location.origin : 'https://focforma.focsmart.com.br';
   return `${origin}${appPath(route)}`;
 }
+
+/** Destino de retorno aceito em ?voltar= : só o perfil público /app/p/<slug> (nada externo). */
+export function safeReturnPath(raw: string | null | undefined): string | null {
+  const value = raw ?? '';
+  return /^\/app\/p\/[a-z0-9-]+$/i.test(value) ? value : null;
+}

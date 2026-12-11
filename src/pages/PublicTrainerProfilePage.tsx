@@ -341,7 +341,7 @@ export function PublicTrainerProfilePage() {
                 <Link to={`/app/entrar?voltar=${encodeURIComponent(`/app/p/${slug}`)}`}>
                   <Button variant="dark">Entrar</Button>
                 </Link>
-                <Link to="/app/cadastro">
+                <Link to={`/app/cadastro?voltar=${encodeURIComponent(`/app/p/${slug}`)}`}>
                   <Button variant="secondary">Criar conta grátis</Button>
                 </Link>
               </div>

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,7 +9,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { appPath } from '../lib/appBase';
+import { appPath, safeReturnPath } from '../lib/appBase';
 import { isTurnstileEnabled } from '../lib/turnstile';
 import { isValidCpf, CPF_INVALID_MESSAGE } from '../domain/cpf';
 import { BrandMark, Button, Field, TextInput } from '../components/ui';
@@ -23,6 +23,10 @@ import { CpfConsentFields } from '../components/CpfConsentFields';
 export function StudentSignUpPage() {
   const { signUpStudentFree } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Veio do perfil público (ex.: Agendar consultoria): volta para lá depois de confirmar e entrar
+  const returnTo = safeReturnPath(searchParams.get('voltar'));
+  const loginPath = appPath(returnTo ? `/entrar?voltar=${encodeURIComponent(returnTo)}` : '/entrar');
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -59,11 +63,12 @@ export function StudentSignUpPage() {
         cpf,
         cpfConsent,
         captchaToken: captchaToken ?? undefined,
+        returnTo: returnTo ?? undefined,
       });
       if (result.emailConfirmationRequired) {
         setConfirmationSentTo(email.trim().toLowerCase());
       } else {
-        navigate(appPath('/aluno'), { replace: true });
+        navigate(returnTo ?? appPath('/aluno'), { replace: true });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível criar sua conta.');
@@ -81,7 +86,7 @@ export function StudentSignUpPage() {
               <BrandMark />
             </Link>
             <Link
-              to={appPath('/entrar')}
+              to={loginPath}
               className="inline-flex min-h-11 items-center gap-1 text-xs text-[#c9cfd8] hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -137,7 +142,7 @@ export function StudentSignUpPage() {
                 Enviamos um link para <strong>{confirmationSentTo}</strong>. Abra sua caixa de
                 entrada (ou spam), clique no link e depois entre com sua senha.
               </p>
-              <Link to={appPath('/entrar')}>
+              <Link to={loginPath}>
                 <Button type="button" variant="dark">
                   Ir para o login
                 </Button>

@@ -1191,13 +1191,19 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     it('checkout não abriu: volta para Minha Assinatura com Tentar de novo, sem perder a conta', async () => {
       const checkout = vi
         .spyOn(dataService, 'startTrainerCheckout')
-        .mockResolvedValueOnce({ checkoutUrl: null, pendingSetup: true, message: 'x' })
+        .mockResolvedValueOnce({
+          checkoutUrl: null,
+          message:
+            'O Mercado Pago não aceita pagar com o mesmo e-mail da conta que recebe. Use outra conta de e-mail.',
+        })
         .mockResolvedValueOnce({ checkoutUrl: 'https://www.mercadopago.com.br/retry' });
       renderAt('/app/personal/ativar');
 
+      // F2: mostra o motivo real, não a mensagem genérica
       expect(
-        await screen.findByText(/Não foi possível abrir o pagamento agora/i)
+        await screen.findByText(/não aceita pagar com o mesmo e-mail da conta que recebe/i)
       ).toBeInTheDocument();
+      expect(screen.queryByText(/Não foi possível abrir o pagamento agora/i)).not.toBeInTheDocument();
       expect(screen.getByRole('heading', { name: /Minha Assinatura/i })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/i }));
       await vi.waitFor(() =>

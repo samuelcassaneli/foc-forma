@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { dataService, EMAIL_NOT_CONFIRMED_MESSAGE } from '../services/dataService';
-import { appPath } from '../lib/appBase';
+import { appPath, safeReturnPath } from '../lib/appBase';
+import type { UserProfile } from '../types/domain';
 import { BrandMark, Button, Field, TextInput } from '../components/ui';
 
 /**
@@ -21,7 +22,7 @@ import { BrandMark, Button, Field, TextInput } from '../components/ui';
  * - Personais: somente pela assinatura na landing page (/ -> /assinar), sem cadastro livre.
  */
 export function AuthPage() {
-  const { signIn, isSupabaseReady } = useAuth();
+  const { signIn, isSupabaseReady, user, loading } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -32,8 +33,24 @@ export function AuthPage() {
   // "Esqueci minha senha": e-mail com link único do Supabase Auth para /app/redefinir-senha
   const [forgotMode, setForgotMode] = useState(searchParams.get('esqueci') === '1');
   const [info, setInfo] = useState<string | null>(
-    searchParams.get('senha') === 'redefinida' ? 'Senha redefinida. Entre com a nova senha.' : null
+    searchParams.get('senha') === 'redefinida'
+      ? 'Senha redefinida. Entre com a nova senha.'
+      : searchParams.get('confirmado') === '1'
+        ? 'E-mail confirmado. Entre com sua senha para continuar.'
+        : null
   );
+  const safeReturn = safeReturnPath(searchParams.get('voltar'));
+  const destFor = (role: UserProfile['role']) =>
+    role === 'admin'
+      ? appPath('/admin')
+      : role === 'personal'
+        ? appPath('/personal')
+        : safeReturn ?? appPath('/aluno');
+
+  // Já entrou (ex.: o link de confirmação abriu a sessão): segue direto, sem pedir a senha de novo
+  useEffect(() => {
+    if (!loading && user) navigate(destFor(user.role), { replace: true });
+  }, [loading, user?.id]);
 
   const [resending, setResending] = useState(false);
   const handleResendConfirmation = async () => {
@@ -73,16 +90,8 @@ export function AuthPage() {
     setSubmitting(true);
     try {
       const profile = await signIn(email, password);
-      // Volta para o perfil público de onde o aluno veio (ex.: "Agendar consultoria").
-      // Só caminhos internos /app/p/<slug>, nada externo.
-      const voltar = searchParams.get('voltar') ?? '';
-      const safeReturn = /^\/app\/p\/[a-z0-9-]+$/i.test(voltar) ? voltar : null;
-      const dest =
-        profile.role === 'admin'
-          ? appPath('/admin')
-          : profile.role === 'personal'
-            ? appPath('/personal')
-            : safeReturn ?? appPath('/aluno');
+      // Volta para o perfil público de onde o aluno veio (ex.: "Agendar consultoria")
+      const dest = destFor(profile.role);
       navigate(dest, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha na autenticação.');

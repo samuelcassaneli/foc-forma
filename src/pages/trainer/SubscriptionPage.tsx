@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowRight, CreditCard, ExternalLink, Lock, Receipt, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSubscriptionAccess } from '../../context/SubscriptionAccessContext';
@@ -55,6 +55,11 @@ export function SubscriptionPage() {
   const [refreshing, setRefreshing] = useState(false);
   // Checkout não aberto (pós-confirmação) ou pagamento cancelado/recusado no Mercado Pago
   const [checkoutFailed, setCheckoutFailed] = useState(searchParams.get('checkout') === 'falhou');
+  // F2: motivo real vindo da ativação (ex.: e-mail igual ao da conta do Mercado Pago)
+  const location = useLocation();
+  const [checkoutMessage, setCheckoutMessage] = useState<string | null>(
+    ((location.state as { checkoutMessage?: string } | null)?.checkoutMessage ?? null)
+  );
   const [mpReturnChecked, setMpReturnChecked] = useState(false);
 
   const ownerExempt = isOwnerExempt(user);
@@ -135,6 +140,10 @@ export function SubscriptionPage() {
         return;
       }
       toast.info('Pagamento indisponível', res.message || 'Tente novamente em instantes.');
+      if (res.message) {
+        setCheckoutMessage(res.message);
+        setCheckoutFailed(true);
+      }
     } finally {
       setRedirecting(false);
     }
@@ -182,7 +191,7 @@ export function SubscriptionPage() {
         >
           <p className="text-sm text-[#5c3700]">
             {checkoutFailed
-              ? 'Não foi possível abrir o pagamento agora.'
+              ? checkoutMessage || 'Não foi possível abrir o pagamento agora.'
               : 'O pagamento não foi concluído no Mercado Pago.'}{' '}
             Sua conta está criada e nada foi perdido: tente de novo quando quiser.
           </p>

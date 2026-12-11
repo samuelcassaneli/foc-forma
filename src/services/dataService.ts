@@ -6,7 +6,7 @@ import {
   RECOVERY_LINK_DETECTED,
   requireSupabaseClient,
 } from '../lib/supabase';
-import { appAbsoluteUrl } from '../lib/appBase';
+import { appAbsoluteUrl, safeReturnPath } from '../lib/appBase';
 import { isOwnerExempt } from '../lib/ownerBypass';
 import { BILLING_CONFIG } from '../lib/billingConfig';
 import {
@@ -736,6 +736,8 @@ export const dataService = {
     cpf: string;
     cpfConsent: boolean;
     captchaToken?: string;
+    /** Perfil público de onde o aluno veio (volta para lá depois de confirmar e entrar). */
+    returnTo?: string;
   }): Promise<{ user: UserProfile | null; emailConfirmationRequired: boolean }> {
     const cpf = cleanCpf(input.cpf);
     if (!isValidCpf(cpf)) {
@@ -754,7 +756,14 @@ export const dataService = {
       email: cleanEmail,
       password: input.password,
       options: {
-        emailRedirectTo: appAbsoluteUrl('/entrar'),
+        // F3: a tela de entrar avisa "E-mail confirmado" (e devolve ao perfil público, se veio de lá)
+        emailRedirectTo: appAbsoluteUrl(
+          `/entrar?confirmado=1${
+            safeReturnPath(input.returnTo)
+              ? `&voltar=${encodeURIComponent(safeReturnPath(input.returnTo)!)}`
+              : ''
+          }`
+        ),
         captchaToken: input.captchaToken,
         data: {
           role: 'aluno',

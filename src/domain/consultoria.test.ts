@@ -13,6 +13,7 @@ import {
   type ConsultoriaRow,
 } from '../../supabase/functions/_shared/consultoriaRules';
 import type { Consultoria } from '../types/domain';
+import { safeReturnPath } from '../lib/appBase';
 
 const NOW = new Date('2026-12-11T15:00:00Z');
 const at = (min: number) => new Date(NOW.getTime() + min * 60_000).toISOString();
@@ -121,5 +122,16 @@ describe('consultoria — avisos (push + e-mail)', () => {
     const lembretes = reminderNotices({ ...row, status: 'confirmada' });
     expect(lembretes.map((n) => n.to).sort()).toEqual(['a1', 'p1']);
     expect(reminderNotices(row)).toEqual([]);
+  });
+});
+
+describe('retorno seguro (?voltar=)', () => {
+  it('aceita só /app/p/<slug>', () => {
+    expect(safeReturnPath('/app/p/paula-lima')).toBe('/app/p/paula-lima');
+    expect(safeReturnPath('https://evil.example')).toBeNull();
+    expect(safeReturnPath('//evil.example')).toBeNull();
+    expect(safeReturnPath('/app/admin')).toBeNull();
+    expect(safeReturnPath('/app/p/x?y=1')).toBeNull();
+    expect(safeReturnPath(null)).toBeNull();
   });
 });

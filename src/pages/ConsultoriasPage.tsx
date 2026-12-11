@@ -66,6 +66,8 @@ export function ConsultoriasPage() {
     personalId: string;
     personalNome: string;
     dataHora?: string;
+    modo?: ConsultoriaModo;
+    objetivo?: string;
   } | null>(null);
 
   // Personal: agendar direto para um aluno
@@ -196,6 +198,8 @@ export function ConsultoriasPage() {
           personalId={requestFor.personalId}
           personalNome={requestFor.personalNome}
           initialDataHora={requestFor.dataHora}
+          initialModo={requestFor.modo}
+          initialObjetivo={requestFor.objetivo}
           onCancel={() => setRequestFor(null)}
           onDone={async () => {
             setRequestFor(null);
@@ -288,6 +292,8 @@ export function ConsultoriasPage() {
                 personalId: c.personalId,
                 personalNome: c.personalNome,
                 dataHora: c.horarioSugerido,
+                modo: c.modo,
+                objetivo: c.objetivo,
               })
             }
           />

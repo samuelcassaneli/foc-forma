@@ -16,6 +16,8 @@ export function ConsultoriaRequestForm({
   personalNome,
   serviceMode,
   initialDataHora,
+  initialModo,
+  initialObjetivo,
   onDone,
   onCancel,
 }: {
@@ -23,6 +25,8 @@ export function ConsultoriaRequestForm({
   personalNome: string;
   serviceMode?: ServiceMode;
   initialDataHora?: string;
+  initialModo?: ConsultoriaModo;
+  initialObjetivo?: string;
   onDone: (id: string) => void;
   onCancel?: () => void;
 }) {
@@ -30,8 +34,8 @@ export function ConsultoriaRequestForm({
   const toast = useToast();
   const defaultModo: ConsultoriaModo = serviceMode === 'presencial' ? 'presencial' : 'online';
   const [dataHora, setDataHora] = useState(initialDataHora ? isoToLocalInput(initialDataHora) : '');
-  const [modo, setModo] = useState<ConsultoriaModo>(defaultModo);
-  const [objetivo, setObjetivo] = useState('');
+  const [modo, setModo] = useState<ConsultoriaModo>(initialModo ?? defaultModo);
+  const [objetivo, setObjetivo] = useState(initialObjetivo ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const minValue = isoToLocalInput(new Date(Date.now() + 30 * 60_000).toISOString());

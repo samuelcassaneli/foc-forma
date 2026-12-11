@@ -33,8 +33,12 @@ export function TrainerActivationPage() {
       return;
     }
     started.current = true;
-    const failed = () =>
-      navigate(appPath('/personal/assinatura?checkout=falhou'), { replace: true });
+    // F2: leva o motivo real (ex.: pagador igual ao recebedor) para a tela de assinatura
+    const failed = (message?: string) =>
+      navigate(appPath('/personal/assinatura?checkout=falhou'), {
+        replace: true,
+        state: message ? { checkoutMessage: message } : undefined,
+      });
 
     void (async () => {
       try {
@@ -53,7 +57,7 @@ export function TrainerActivationPage() {
           window.location.assign(res.checkoutUrl);
           return;
         }
-        failed();
+        failed(res.message);
       } catch {
         failed();
       }
