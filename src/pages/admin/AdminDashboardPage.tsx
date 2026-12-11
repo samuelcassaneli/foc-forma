@@ -37,6 +37,7 @@ import { UserActionsPanel } from '../../components/admin/UserActionsPanel';
 import { UserActivityTimeline } from '../../components/admin/UserActivityTimeline';
 import { activityTone, formatDateTimePtBr } from '../../components/admin/adminFormat';
 import { dataService } from '../../services/dataService';
+import { NotificationSettingsCard } from '../../components/NotificationSettingsCard';
 import type { ActivityEventType, AdminOverviewPayload } from '../../types/domain';
 import { Button, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
 
@@ -279,6 +280,9 @@ export function AdminDashboardPage() {
         </Button>
       </div>
 
+
+      {/* Notificações push neste dispositivo (dono também recebe; ex.: teste de push) */}
+      <NotificationSettingsCard />
       {/* Aviso de migrações opcionais ainda pendentes */}
       {payload.missingTables.length > 0 && (
         <div

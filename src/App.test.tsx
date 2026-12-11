@@ -665,6 +665,8 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     renderAt('/app/admin');
 
     expect(await screen.findByRole('heading', { name: /Painel do Dono/i })).toBeInTheDocument();
+    // Dono também ativa push neste dispositivo (cartão de notificações no painel)
+    expect(screen.getByRole('heading', { name: /Notificações/i })).toBeInTheDocument();
     expect(screen.getByText(/Receita B2B de Assinaturas de Personais/i)).toBeInTheDocument();
 
     // Aba Usuários + Detalhes p/ suporte

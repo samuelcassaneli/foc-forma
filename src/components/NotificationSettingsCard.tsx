@@ -22,7 +22,7 @@ import { Button, StatusBadge } from './ui';
 type CategoryKey = Exclude<keyof NotificationPreferences, 'pushEnabled'>;
 
 const CATEGORIES: Record<
-  'personal' | 'aluno',
+  'personal' | 'aluno' | 'admin',
   { key: CategoryKey; label: string; help: string }[]
 > = {
   personal: [
@@ -50,6 +50,8 @@ const CATEGORIES: Record<
     },
     { key: 'pagamento', label: 'Mensalidade', help: 'Mensalidade vencendo ou em atraso.' },
   ],
+  // Dono/admin: só liga/desliga neste dispositivo (avisos operacionais e testes de push)
+  admin: [],
 };
 
 export function NotificationSettingsCard() {
@@ -78,7 +80,9 @@ export function NotificationSettingsCard() {
     void refresh();
   }, [refresh]);
 
-  if (!user || (user.role !== 'personal' && user.role !== 'aluno')) return null;
+  if (!user || (user.role !== 'personal' && user.role !== 'aluno' && user.role !== 'admin')) {
+    return null;
+  }
   const categories = CATEGORIES[user.role];
 
   if (!supported || !configured) {
@@ -178,6 +182,11 @@ export function NotificationSettingsCard() {
 
       {active ? (
         <>
+          {categories.length === 0 && (
+            <p className="text-sm text-[#4a5058]">
+              Este dispositivo recebe os avisos da sua conta, mesmo com o app fechado.
+            </p>
+          )}
           <ul className="divide-y divide-[#eef1f0]">
             {categories.map((c) => {
               const field = c.key;
