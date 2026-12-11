@@ -198,7 +198,7 @@ export function TrainerDashboardPage() {
           <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
             Painel do Personal
           </h1>
-          <p className="mt-1 text-sm capitalize text-[#4a5058]">Hoje, {todayLabel}</p>
+          <p className="mt-1 text-sm text-[#4a5058]">Hoje, {todayLabel}</p>
         </div>
         <Link to="/app/personal/alunos?novo=1">
           <Button variant="primary" className="min-h-12 px-6 text-base">
@@ -280,7 +280,11 @@ export function TrainerDashboardPage() {
             Não treinou hoje ({notTrainedToday.length})
           </h2>
           {notTrainedToday.length === 0 ? (
-            <p className="mt-3 text-sm text-[#4a5058]">Todos os alunos ativos já treinaram.</p>
+            <p className="mt-3 text-sm text-[#4a5058]">
+              {activeStudents.length === 0
+                ? 'Nenhum aluno ativo ainda. Toque em + Aluno para cadastrar.'
+                : 'Todos os alunos ativos já treinaram.'}
+            </p>
           ) : (
             <ul className="mt-3 space-y-1.5 text-sm text-[#16181C]">
               {notTrainedToday.map((s) => (
