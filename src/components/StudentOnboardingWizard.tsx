@@ -11,6 +11,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { dataService } from '../services/dataService';
+import { BIRTH_DATE_INVALID_MESSAGE, isPlausibleBirthDate } from '../domain/birthDate';
 import { isPwaStandalone } from '../hooks/usePwaInstall';
 import type {
   LinkedTrainerSummary,
@@ -133,6 +134,9 @@ export function StudentOnboardingWizard({
 
       if (!birthDate || !sex) {
         throw new Error('Informe sua data de nascimento e o sexo biológico.');
+      }
+      if (!isPlausibleBirthDate(birthDate)) {
+        throw new Error(BIRTH_DATE_INVALID_MESSAGE);
       }
       const updated = await dataService.completeStudentOnboarding(actor, student.id, {
         phone,
@@ -337,6 +341,11 @@ export function StudentOnboardingWizard({
                   // Nascimento e sexo são do aluno: obrigatórios aqui, sem valor padrão
                   if (!birthDate || !sex) {
                     setError('Informe sua data de nascimento e o sexo biológico para continuar.');
+                    return;
+                  }
+                  // Seletor de data abre em hoje: nascimento = hoje/futuro/idade absurda é engano
+                  if (!isPlausibleBirthDate(birthDate)) {
+                    setError(BIRTH_DATE_INVALID_MESSAGE);
                     return;
                   }
                   setError(null);

@@ -1,3 +1,4 @@
+import { isPlausibleBirthDate } from '../domain/birthDate';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -113,9 +114,17 @@ export function AssessmentsPage() {
   const selectedStudent = students.find((s) => s.id === selectedStudentId) ?? null;
 
   // Sem nascimento/sexo informados pelo aluno não há cálculo (nunca valor inventado)
-  const missingBirthSex = Boolean(selectedStudent && (!selectedStudent.birthDate || !selectedStudent.sex));
+  // (data implausível, ex.: hoje, conta como não informada)
+  const missingBirthSex = Boolean(
+    selectedStudent &&
+      (!selectedStudent.birthDate ||
+        !selectedStudent.sex ||
+        !isPlausibleBirthDate(selectedStudent.birthDate, assessedAt))
+  );
   const livePreview = useMemo(() => {
-    if (!selectedStudent || !selectedStudent.birthDate || !selectedStudent.sex) return null;
+    if (!selectedStudent || !selectedStudent.birthDate || !selectedStudent.sex || missingBirthSex) {
+      return null;
+    }
     const age = calculateAge(selectedStudent.birthDate, assessedAt);
     return calculateBodyComposition({
       weightKg,
@@ -126,7 +135,7 @@ export function AssessmentsPage() {
       skinfolds,
       circumferences: circ,
     });
-  }, [selectedStudent, assessedAt, weightKg, heightCm, protocol, skinfolds, circ]);
+  }, [selectedStudent, assessedAt, weightKg, heightCm, protocol, skinfolds, circ, missingBirthSex]);
 
   const requiredFields = selectedStudent?.sex
     ? getRequiredSkinfoldFields(protocol, selectedStudent.sex)
@@ -298,7 +307,8 @@ export function AssessmentsPage() {
               </p>
               {missingBirthSex && (
                 <p role="alert" className="mt-2 rounded-lg bg-[#fef4e4] p-2 text-xs text-[#9A5B00]">
-                  Falta a data de nascimento ou o sexo. O aluno informa no onboarding dele; sem
+                  Falta a data de nascimento ou o sexo (ou a data está incorreta). O aluno informa no
+                  onboarding dele; sem
                   esses dados não dá para calcular a composição corporal.
                 </p>
               )}

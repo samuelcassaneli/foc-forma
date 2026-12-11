@@ -1,5 +1,17 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## RODADA 11/dez/2026 — Nascimento "Não sei" no cadastro de aluno — CONCLUÍDA
+
+Pedido: `NASCIMENTO-NAO-SEI-SPEC.md` (Samuel). Sem migração e sem correção de dados.
+
+- **Cadastro de aluno (Alunos > Novo aluno):** escolha explícita "Não sei — o aluno informa ao entrar" (padrão) / "Informar data". Em "Não sei" o campo de data fica desabilitado e limpo e grava vazio (null). Sexo continua "Não informado (o aluno preenche)" por padrão. Vale também para o auto-cadastro da conta dupla.
+- **Validação (tela + `dataService.createStudent` + onboarding do aluno + "Complete seus dados" + `updateMyBasicData`/`completeStudentOnboarding`):** barra nascimento hoje, no futuro, inexistente ou com idade fora de 5–100 anos ("Confira a data de nascimento... Se não souber, marque \"Não sei\"."). Regra única em `src/domain/birthDate.ts` (`isPlausibleBirthDate`, `ageInYears`).
+- **Idade exibida = idade real** (`formatAgeSex` usa `ageInYears`; ex.: "0 anos", "7 anos"); o limite 12–100 ficou só em `calculateAge`, usado nas fórmulas da avaliação. A avaliação trata data implausível como não informada (não calcula composição com idade mascarada).
+- **Marcos:** ficha `d830e262-…` NÃO alterada (continua 11/12/2026). Ao entrar em modo aluno, o onboarding mostra a data e não deixa avançar até ele corrigir; o painel dele passa a mostrar "0 anos" em vez de "12 anos".
+- **Testes:** Vitest 171/171 (novos: `domain/birthDate.test.ts`, `nascimento.flow.test.tsx`, casos em `services/contaDupla.service.test.ts`), lint, build.
+
+---
+
 ## RODADA 11/dez/2026 — Conta dupla (personal também é aluno) — CONCLUÍDA
 
 Pedido: `CONTA-DUPLA-SPEC.md` (aprovado pelo Samuel). Commit `b72f523` + docs; migração `027_conta_dupla.sql` aplicada em produção.

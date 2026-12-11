@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { UserRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { dataService } from '../services/dataService';
+import { BIRTH_DATE_INVALID_MESSAGE, isPlausibleBirthDate } from '../domain/birthDate';
 import type { Sex } from '../types/domain';
 import { Button, Field, TextInput } from './ui';
 
@@ -16,7 +17,6 @@ export function StudentBasicDataStep() {
   const [sex, setSex] = useState<Sex | ''>(user?.sex ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -24,6 +24,11 @@ export function StudentBasicDataStep() {
     setError(null);
     if (!birthDate || !sex) {
       setError('Informe sua data de nascimento e o sexo biológico para continuar.');
+      return;
+    }
+    // Seletor de data abre em hoje: nascimento = hoje/futuro/idade absurda é engano
+    if (!isPlausibleBirthDate(birthDate)) {
+      setError(BIRTH_DATE_INVALID_MESSAGE);
       return;
     }
     setSaving(true);
@@ -59,7 +64,6 @@ export function StudentBasicDataStep() {
             id="basic-birth"
             type="date"
             required
-            max={today}
             value={birthDate}
             onChange={(e) => setBirthDate(e.target.value)}
           />

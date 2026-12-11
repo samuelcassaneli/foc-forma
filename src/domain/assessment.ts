@@ -1,3 +1,4 @@
+import { ageInYears } from './birthDate';
 import type {
   AssessmentProtocol,
   BodyCompositionResult,
@@ -11,20 +12,21 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/**
+ * Idade para as fórmulas da avaliação física (Pollock etc.): limitada a 12–100 anos, faixa em que
+ * as equações fazem sentido. NÃO usar para exibir idade — para isso, `ageInYears` (idade real).
+ */
 export function calculateAge(birthDate: string, referenceDate?: string): number {
-  const birth = new Date(`${birthDate}T00:00:00`);
-  const ref = referenceDate ? new Date(`${referenceDate}T00:00:00`) : new Date();
-  let age = ref.getFullYear() - birth.getFullYear();
-  const monthDiff = ref.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && ref.getDate() < birth.getDate())) {
-    age -= 1;
-  }
-  return Math.max(12, Math.min(100, age));
+  return Math.max(12, Math.min(100, ageInYears(birthDate, referenceDate)));
 }
 
-/** "28 anos · Feminino"; o que não foi informado aparece como "não informado" (nunca inventado). */
+/** "28 anos · Feminino" com a idade real; o que não foi informado aparece como "não informado". */
 export function formatAgeSex(birthDate?: string, sex?: Sex, referenceDate?: string): string {
-  const age = birthDate ? `${calculateAge(birthDate, referenceDate)} anos` : 'Nascimento não informado';
+  const years = birthDate ? ageInYears(birthDate, referenceDate) : null;
+  const age =
+    years === null
+      ? 'Nascimento não informado'
+      : `${years} ${Math.abs(years) === 1 ? 'ano' : 'anos'}`;
   const sexLabel = sex === 'F' ? 'Feminino' : sex === 'M' ? 'Masculino' : 'Sexo não informado';
   return `${age} · ${sexLabel}`;
 }

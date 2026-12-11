@@ -10,6 +10,11 @@ import { appAbsoluteUrl, safeReturnPath } from '../lib/appBase';
 import { isOwnerExempt } from '../lib/ownerBypass';
 import { BILLING_CONFIG } from '../lib/billingConfig';
 import {
+  BIRTH_DATE_INVALID_MESSAGE,
+  BIRTH_DATE_INVALID_TRAINER_MESSAGE,
+  isPlausibleBirthDate,
+} from '../domain/birthDate';
+import {
   cleanCpf,
   CPF_CONSENT_MESSAGE,
   CPF_DUPLICATE_MESSAGE,
@@ -161,16 +166,16 @@ function mapConsultoriaRow(row: Record<string, any>): Consultoria {
 }
 
 export const STUDENT_BIRTH_SEX_MISSING_MESSAGE =
-  'Falta a data de nascimento ou o sexo do aluno. O próprio aluno informa no onboarding dele; a avaliação usa esses dados no cálculo.';
+  'Falta a data de nascimento ou o sexo do aluno (ou a data está incorreta). O próprio aluno informa no onboarding dele; a avaliação usa esses dados no cálculo.';
 
 /** Nascimento e sexo informados de verdade (nada de valor padrão). */
 function assertBirthSex(birthDate: string | undefined, sex: Sex | undefined | ''): void {
-  if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) {
+  if (!birthDate) {
     throw new Error('Informe sua data de nascimento.');
   }
-  const d = new Date(`${birthDate}T00:00:00`);
-  if (Number.isNaN(d.getTime()) || d > new Date() || d.getFullYear() < 1900) {
-    throw new Error('Data de nascimento inválida.');
+  // Nada de nascimento = hoje (seletor de data abre em hoje), futuro ou idade absurda
+  if (!isPlausibleBirthDate(birthDate)) {
+    throw new Error(BIRTH_DATE_INVALID_MESSAGE);
   }
   if (sex !== 'M' && sex !== 'F') throw new Error('Informe o sexo biológico.');
 }
@@ -1267,6 +1272,10 @@ export const dataService = {
     const supabase = requireSupabaseClient();
     const inviteToken = generateInviteToken();
     const cleanEmail = input.email.trim().toLowerCase();
+    // Nascimento é opcional ("Não sei" = null); se vier, tem de ser plausível (defesa além da tela)
+    if (input.birthDate && !isPlausibleBirthDate(input.birthDate)) {
+      throw new Error(BIRTH_DATE_INVALID_TRAINER_MESSAGE);
+    }
     // Conta dupla: o personal cadastrou o próprio e-mail — a ficha já nasce vinculada a ele
     // (sem convite pendente e sem e-mail de ativação). E-mail de terceiro segue o convite normal.
     const isSelf = Boolean(actor.email) && cleanEmail === actor.email.trim().toLowerCase();
@@ -2178,7 +2187,8 @@ export const dataService = {
       );
     }
 
-    if (!student.birthDate || !student.sex) {
+    // Data implausível (ex.: hoje) conta como não informada: o clamp da fórmula esconderia o erro
+    if (!student.birthDate || !student.sex || !isPlausibleBirthDate(student.birthDate, input.assessedAt)) {
       throw new Error(STUDENT_BIRTH_SEX_MISSING_MESSAGE);
     }
     const ageYears = calculateAge(student.birthDate, input.assessedAt);

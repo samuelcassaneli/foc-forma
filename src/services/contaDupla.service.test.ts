@@ -51,6 +51,7 @@ vi.mock('../lib/supabase', () => ({
 
 const { dataService, SELF_CHARGE_MESSAGE, SELF_CONSULTORIA_MESSAGE } = await import('./dataService');
 const { asStudentMode } = await import('../context/AuthContext');
+const { todayIsoLocal } = await import('../lib/dates');
 
 const PERSONAL: UserProfile = {
   id: 'tr-1',
@@ -182,5 +183,33 @@ describe('conta dupla — modo aluno', () => {
     calls.length = 0;
     await dataService.listWorkoutPlans(PERSONAL);
     expect(byTable('workout_plans')).toEqual([]);
+  });
+});
+
+describe('nascimento "Não sei" (NASCIMENTO-NAO-SEI-SPEC)', () => {
+  const okRow = { data: { id: 'st-9', trainer_id: 'tr-1', user_id: null, full_name: 'Bia', email: 'bia@x.com' }, error: null };
+
+  it('"Não sei" grava null; data válida grava; hoje/futuro barrados antes do banco', async () => {
+    insertResult = okRow;
+    await dataService.createStudent(PERSONAL, { ...studentInput, email: 'bia@x.com' });
+    expect((calls.find((c) => c.op === 'insert')!.payload as Record<string, unknown>).birth_date).toBeNull();
+
+    calls.length = 0;
+    await dataService.createStudent(PERSONAL, { ...studentInput, email: 'bia@x.com', birthDate: '1993-05-01' });
+    expect((calls.find((c) => c.op === 'insert')!.payload as Record<string, unknown>).birth_date).toBe('1993-05-01');
+
+    calls.length = 0;
+    for (const bad of [todayIsoLocal(), '2099-01-01', '1900-01-02']) {
+      await expect(
+        dataService.createStudent(PERSONAL, { ...studentInput, email: 'bia@x.com', birthDate: bad })
+      ).rejects.toThrow(/Confira a data de nascimento.*Não sei/);
+    }
+    expect(calls.some((c) => c.op === 'insert')).toBe(false);
+  });
+
+  it('aluno também não grava nascimento = hoje (dados básicos)', async () => {
+    await expect(
+      dataService.updateMyBasicData(asStudentMode(PERSONAL), { birthDate: todayIsoLocal(), sex: 'M' })
+    ).rejects.toThrow(/Confira a data de nascimento/);
   });
 });

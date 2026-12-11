@@ -27,6 +27,7 @@ import { dataService } from '../../services/dataService';
 import type { Sex, Student, StudentStatus, TrainingRequest } from '../../types/domain';
 import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
 import { isoDateFromToday } from '../../lib/dates';
+import { BIRTH_DATE_INVALID_TRAINER_MESSAGE, isPlausibleBirthDate } from '../../domain/birthDate';
 import { PhoneInput } from '../../components/PhoneInput';
 import { assertValidPhone } from '../../domain/phone';
 
@@ -60,6 +61,8 @@ export function StudentsPage() {
   const [phone, setPhone] = useState('');
   // F5: nascimento/sexo opcionais aqui — vazios até o aluno informar no onboarding dele
   const [birthDate, setBirthDate] = useState('');
+  // Padrão "Não sei": o personal só informa o nascimento se souber de verdade (vazio = null)
+  const [birthKnown, setBirthKnown] = useState(false);
   const [sex, setSex] = useState<Sex | ''>('');
   const [planName, setPlanName] = useState('Presencial 3x/semana');
   const [frequencyPerWeek, setFrequencyPerWeek] = useState(3);
@@ -138,11 +141,14 @@ export function StudentsPage() {
     setSaving(true);
     try {
       assertValidPhone(phone, { required: true });
+      if (birthKnown && !isPlausibleBirthDate(birthDate)) {
+        throw new Error(BIRTH_DATE_INVALID_TRAINER_MESSAGE);
+      }
       const created = await dataService.createStudent(user, {
         fullName,
         email,
         phone,
-        birthDate: birthDate || undefined,
+        birthDate: birthKnown ? birthDate : undefined,
         sex: sex || undefined,
         status: 'ativo',
         planName,
@@ -160,6 +166,8 @@ export function StudentsPage() {
         setEmail('');
         setPhone('');
         setNotes('');
+        setBirthDate('');
+        setBirthKnown(false);
         setShowForm(false);
         if (searchParams.get('novo')) {
           setSearchParams({});
@@ -194,6 +202,8 @@ export function StudentsPage() {
       setEmail('');
       setPhone('');
       setNotes('');
+      setBirthDate('');
+      setBirthKnown(false);
       setShowForm(false);
       if (searchParams.get('novo')) {
         setSearchParams({});
@@ -444,18 +454,40 @@ export function StudentsPage() {
                 onChange={(e) => setFrequencyPerWeek(Number(e.target.value))}
               />
             </Field>
-            <Field
-              label="Data de nascimento (opcional)"
-              htmlFor="st-birth"
-              helper="Se não souber, deixe vazio: o aluno informa no onboarding."
-            >
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-[#16181C]">Data de nascimento</legend>
+              <div className="flex flex-col gap-1.5 text-sm text-[#16181C]">
+                <label className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="radio"
+                    name="st-birth-mode"
+                    checked={!birthKnown}
+                    onChange={() => {
+                      setBirthKnown(false);
+                      setBirthDate('');
+                    }}
+                  />
+                  Não sei — o aluno informa ao entrar
+                </label>
+                <label className="flex min-h-11 items-center gap-2">
+                  <input
+                    type="radio"
+                    name="st-birth-mode"
+                    checked={birthKnown}
+                    onChange={() => setBirthKnown(true)}
+                  />
+                  Informar data
+                </label>
+              </div>
               <TextInput
                 id="st-birth"
                 type="date"
+                aria-label="Data de nascimento do aluno"
+                disabled={!birthKnown}
                 value={birthDate}
                 onChange={(e) => setBirthDate(e.target.value)}
               />
-            </Field>
+            </fieldset>
             <Field label="Sexo biológico (opcional)" htmlFor="st-sex">
               <select
                 id="st-sex"
