@@ -1,12 +1,13 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
-## 12/dez/2026 — QR Pix do banco — VALIDADO LOCALMENTE, publicação em andamento
+## 12/dez/2026 — QR Pix do banco — PUBLICADO (`a4c9bf2`)
 
 - Imagem do banco como opção adicional; QR do sistema com valor da mensalidade permanece padrão. Leitura local, recorte automático, cinco módulos de margem branca, releitura do recorte e ajuste manual por quatro bordas. Print original não é enviado.
 - BR Code/EMV e CRC validados no navegador e no Postgres. Chave extraída, chave alternativa e copia e cola exibidos com rótulos próprios. Avisos para valor ausente/divergente e QR dinâmico sem chave ou com validade definida pelo banco.
 - Migração **032 aplicada**, sem backfill ou alteração de perfis/cobranças existentes. Tabela e bucket privados; RLS do proprietário e leitura do aluno limitada à imagem selecionada para a própria cobrança. URL assinada por cinco minutos. Isolamento testado em transação desfeita; zero resíduos fictícios.
 - **327/327 testes**, 57 arquivos, suíte isolada com `--maxWorkers=1`; build/typecheck/PWA aprovados. Leitor de QR carregado sob demanda para preservar o limite do cache PWA. Timeouts sob execução concorrente de testes/build/Chromium foram resolvidos na suíte isolada sem mudanças nos fluxos afetados.
 - Chromium local: Pix em 375/1440, upload/gravação com falha, recuperação manual, chave extraída/alternativa, valor ausente/fixo/divergente, dinâmico e retorno ao QR do sistema. Animações **28/28**, fullscreen **10/10**, envio da avaliação **375/1440**.
+- **Produção confirmada:** bundle `index-DpJsvYAv.js`, build `2026-12-12T15:44:16.431Z`. Pix **4/4** (personal/aluno em 375/1440), animações **28/28**, fullscreen **10/10**, avaliação **375/1440**. Sem erros JS/overflow; APIs simuladas, capturas revisadas. Commit seguinte só de documentação/evidências.
 - **Dados do Marcos intocados**: nenhuma leitura/escrita de registros reais, login, conta persistente, mensagem ou pagamento real. APIs simuladas e QRs fictícios gerados localmente. Sem Safari/aparelho físico. Evidências: `docs/verification/2026-12-12-bank-pix/README.md`.
 
 ---

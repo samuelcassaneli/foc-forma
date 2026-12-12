@@ -1,0 +1,46 @@
+[
+  {
+    "role": "personal",
+    "width": 375,
+    "passed": true,
+    "build": {
+      "script": "https://focforma.focsmart.com.br/assets/index-DpJsvYAv.js",
+      "version": {
+        "build": "2026-12-12T15:44:16.431Z"
+      }
+    }
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "passed": true,
+    "build": {
+      "script": "https://focforma.focsmart.com.br/assets/index-DpJsvYAv.js",
+      "version": {
+        "build": "2026-12-12T15:44:16.431Z"
+      }
+    }
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "passed": true,
+    "build": {
+      "script": "https://focforma.focsmart.com.br/assets/index-DpJsvYAv.js",
+      "version": {
+        "build": "2026-12-12T15:44:16.431Z"
+      }
+    }
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "passed": true,
+    "build": {
+      "script": "https://focforma.focsmart.com.br/assets/index-DpJsvYAv.js",
+      "version": {
+        "build": "2026-12-12T15:44:16.431Z"
+      }
+    }
+  }
+]

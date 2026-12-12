@@ -38,6 +38,13 @@ python3 scripts/e2e-bank-pix.py
 - Pix local: personal/aluno em 375/1440; QR não-Pix bloqueado, QR sem margem dentro de print, recuperação manual de QR pequeno, upload e gravação com falha, persistência/reabertura, alternância sistema/banco, cópia das duas chaves/código, valor ausente/fixo/divergente e QR dinâmico.
 - Build inicial ultrapassou o limite de 2 MiB por entrada do cache PWA. A importação sob demanda do leitor resolveu sem alterar esse limite; o pacote principal permanece abaixo dele.
 
-Publicação e versão final serão registradas após o deploy.
+## Produção
+
+Commit de implementação **`a4c9bf2`**, enviado para `main`. Bundle **`index-DpJsvYAv.js`**, build **`2026-12-12T15:44:16.431Z`**, confirmado no Chromium e em todos os quatro contextos do teste Pix. HTTP direto retornou 403; a checagem pelo navegador confirmou o deploy.
+
+- Pix: **4/4** (personal/aluno, 375/1440), incluindo upload inválido, recorte/margem, recuperação manual, falhas de upload/gravação, persistência, alternância, cópia das chaves e payload, valores e dinâmico.
+- Animações: **28/28**, com movimento reduzido. Fullscreen nativo: **10/10**, primeiro clique no montador e biblioteca, controles e retorno. Envio de avaliação: **375/1440**, sem envio real.
+- Nenhum erro JavaScript ou overflow nos cenários registrados. Todas as APIs e sessões fictícias; apenas assets públicos carregados da produção. Relatórios e capturas anexos. Capturas mobile/desktop revisadas.
+- Commit seguinte contém somente documentação e evidências da publicação.
 
 Limites: Chromium desktop/mobile emulado; sem Safari/aparelho físico ou confirmação de chave no DICT. Validação verifica estrutura e legibilidade, não titularidade/atividade da conta bancária. Um QR dinâmico pode expirar no banco; isso é explicado na tela.
