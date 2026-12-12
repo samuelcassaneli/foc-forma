@@ -9,7 +9,7 @@ function vendoredExerciseUrl(exerciseDbId: string): string {
  * usadas para semear automaticamente a biblioteca do personal trainer no Supabase.
  * Atribuição: ExerciseDB V1 OSS (https://oss.exercisedb.dev).
  */
-export const BASE_EXERCISES_CATALOG: Exercise[] = [
+const ORIGINAL_EXERCISES_CATALOG: Exercise[] = [
   {
     id: 'ex-crucifixo-cabo',
     trainerId: null,
@@ -900,3 +900,23 @@ export const BASE_EXERCISES_CATALOG: Exercise[] = [
     commonMistakesPt: ['Aterrissar com joelhos travados gerando impacto excessivo.'],
   },
 ];
+
+
+/** Approved originals, hosted with the app; GIFs stay available as fallback. */
+export const BASE_EXERCISES_CATALOG: Exercise[] = ORIGINAL_EXERCISES_CATALOG.map((exercise) => ({
+  ...exercise,
+  mediaType: 'video',
+  mediaUrl: `/exercise-videos/v1/${exercise.id}.mp4`,
+  posterUrl: `/exercise-videos/v1/${exercise.id}.jpg`,
+  fallbackMediaUrl: exercise.mediaUrl,
+}));
+
+/** Existing database UUIDs and prescriptions stay intact; personal uploads take precedence. */
+export function withCatalogVideo(exercise: Exercise): Exercise {
+  if (exercise.isCustomUpload) return exercise;
+  const base = BASE_EXERCISES_CATALOG.find((entry) => entry.id === exercise.id ||
+    (entry.exercisedbId && entry.exercisedbId === exercise.exercisedbId) ||
+    entry.namePt.toLocaleLowerCase('pt-BR') === (exercise.namePt ?? '').toLocaleLowerCase('pt-BR'));
+  return base ? { ...exercise, mediaType: 'video', mediaUrl: base.mediaUrl,
+    posterUrl: base.posterUrl, fallbackMediaUrl: base.fallbackMediaUrl } : exercise;
+}

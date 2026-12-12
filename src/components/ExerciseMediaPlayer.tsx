@@ -152,6 +152,8 @@ export function ExerciseMediaPlayer({
   large?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [inView, setInView] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [showCadence, setShowCadence] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -162,6 +164,7 @@ export function ExerciseMediaPlayer({
 
   useEffect(() => {
     setFailed(false);
+    setVideoFailed(false);
     setLoaded(false);
     setShowCadence(false);
     setSlow(false);
@@ -215,9 +218,31 @@ export function ExerciseMediaPlayer({
     setOverlay(true);
   }, [nativeFs, overlay]);
 
-  const hasMedia = Boolean(exercise.mediaUrl) && !failed;
-  const isVideo = hasMedia && isVideoMedia(exercise);
-  const webpSource = webpFor(exercise.mediaUrl);
+  const mediaUrl = videoFailed ? exercise.fallbackMediaUrl : exercise.mediaUrl;
+  const hasMedia = Boolean(mediaUrl) && !failed;
+  const isVideo = hasMedia && !videoFailed && isVideoMedia(exercise);
+  const webpSource = webpFor(mediaUrl);
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  const slowNetwork = connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? '');
+
+  useEffect(() => {
+    if (!rootRef.current || typeof IntersectionObserver === 'undefined') { setInView(true); return; }
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { rootMargin: '0px' });
+    observer.observe(rootRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const sync = () => {
+      if (inView && !document.hidden) void video.play()?.catch(() => {});
+      else video.pause();
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, [inView, exercise.mediaUrl, videoFailed]);
 
   const heightClass = expanded
     ? 'min-h-0 flex-1'
@@ -238,9 +263,10 @@ export function ExerciseMediaPlayer({
         {isVideo ? (
           <video
             ref={videoRef}
-            src={`${exercise.mediaUrl}#t=0.1`}
-            autoPlay
-            preload="auto"
+            src={inView ? mediaUrl : undefined}
+            poster={exercise.posterUrl}
+            autoPlay={inView}
+            preload={slowNetwork ? "none" : "metadata"}
             aria-label={`Vídeo de execução: ${exercise.namePt}`}
             loop
             muted
@@ -248,10 +274,10 @@ export function ExerciseMediaPlayer({
             onLoadedMetadata={(e) => {
               e.currentTarget.playbackRate = slow ? 0.5 : 1;
             }}
-            onError={() => setFailed(true)}
+            onError={() => { setVideoFailed(true); setLoaded(false); }}
             className="h-full w-full bg-ink object-contain"
           />
-        ) : hasMedia && exercise.mediaUrl ? (
+        ) : hasMedia && mediaUrl ? (
           <>
             {!loaded && (
               <div className="absolute inset-0 flex items-center justify-center bg-surface-subtle">
@@ -261,7 +287,7 @@ export function ExerciseMediaPlayer({
             <picture className="flex h-full w-full items-center justify-center p-2">
               {webpSource && <source srcSet={webpSource} type="image/webp" />}
               <img
-                src={exercise.mediaUrl}
+                src={mediaUrl}
                 alt={`Animação de execução: ${exercise.namePt}`}
                 onLoad={() => setLoaded(true)}
                 onError={() => setFailed(true)}
@@ -307,7 +333,7 @@ export function ExerciseMediaPlayer({
           <div
             role="group"
             aria-label="Velocidade da animação"
-            className="absolute left-2 top-2 z-10 inline-flex overflow-hidden rounded-control bg-ink/80 text-xs font-medium"
+            className="absolute left-2 bottom-2 z-10 inline-flex overflow-hidden rounded-control bg-ink/80 text-xs font-medium"
           >
             {[
               { label: 'Lento', value: true },
@@ -318,7 +344,7 @@ export function ExerciseMediaPlayer({
                 type="button"
                 aria-pressed={slow === opt.value}
                 onClick={() => setSlow(opt.value)}
-                className={`min-h-8 px-3 transition-colors ${
+                className={`min-h-11 px-3 transition-colors ${
                   slow === opt.value ? 'bg-brand text-ink' : 'text-canvas'
                 }`}
               >
@@ -330,14 +356,14 @@ export function ExerciseMediaPlayer({
 
         {!compact && (
           <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1 rounded-control bg-ink/80 px-2 py-1 text-xs text-canvas">
+            <span className={`${isVideo ? "invisible" : ""} inline-flex items-center gap-1 rounded-control bg-ink/80 px-2 py-1 text-xs text-canvas`}>
               <Film className="h-3 w-3 text-brand" aria-hidden="true" />
               {exercise.isCustomUpload
                 ? 'Mídia do Personal'
                 : webpSource
                   ? 'Animação HD (offline)'
-                  : exercise.mediaUrl?.includes('supabase.co/storage')
-                    ? 'Supabase Storage'
+                  : isVideo
+                    ? 'Vídeo do exercício'
                     : 'Animação do exercício'}
             </span>
 

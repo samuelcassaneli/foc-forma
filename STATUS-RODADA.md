@@ -1,5 +1,13 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## Continuidade Codex — Item 2: vídeos reais
+
+44/44 MP4 aprovados + posters em `public/exercise-videos/v1/`, distribuídos pelo Cloudflare Pages (alternativa ao Storage; decisão em `VIDEOS-CATALOGO.md`). Catálogo video, resolução dos registros antigos em leitura sem tocar no banco; uploads próprios preservados; GIF/WebP anterior como fallback. Biblioteca com posters lazy; player sob demanda em viewport, mudo/loop, Lento/Normal, pausa fora da tela, preload reduzido em rede lenta.
+
+Validação: 237/237 testes, typecheck + build PWA. Chromium local validou biblioteca e treino aluno (Começar), vídeo real 540×960 e velocidades, zero erros JS. Item 1 enviado ao main: `cc5eeb5`. Nenhum dado do Marcos alterado.
+
+---
+
 ## Continuidade Codex — 11/dez/2026 — Item 1: navbar mobile
 
 Base preservada: `602e53d` / `e8ed032`. Barra compartilhada personal/aluno recolhe rótulos ao descer, expande ao subir ou após 700 ms parado; ignora pequenas oscilações, restaura ao trocar rota e mantém aberta com menu. Ícone ativo confirma toque/seleção em 200 ms; reduced-motion desliga animações. Área segura preservada e alvos >=44px (medidos no Chromium: barra 59,5 → 45 px).

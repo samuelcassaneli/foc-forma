@@ -29,3 +29,6 @@
 
 /favicon.svg
   Content-Type: image/svg+xml
+
+/exercise-videos/v1/*
+  Cache-Control: public, max-age=31536000, immutable

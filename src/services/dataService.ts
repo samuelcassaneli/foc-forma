@@ -1,4 +1,4 @@
-import { BASE_EXERCISES_CATALOG } from '../data/exercisesCatalog';
+import { BASE_EXERCISES_CATALOG, withCatalogVideo } from '../data/exercisesCatalog';
 import { calculateAge, calculateBmi, calculateBodyComposition } from '../domain/assessment';
 import {
   AUTH_LINK_ERROR,
@@ -1610,7 +1610,7 @@ export const dataService = {
   // EXERCÍCIOS (Catálogo pt-BR + Upload de GIF/vídeo próprio do Personal)
   // --------------------------------------------------------------------------
   async listExercises(actor: UserProfile): Promise<Exercise[]> {
-    return this.offlineRead(actor.id, 'exercises', async () => {
+    return (await this.offlineRead<Exercise[]>(actor.id, 'exercises', async () => {
       const supabase = requireSupabaseClient();
       let { data, error } = await supabase.from('exercises').select('*').order('name_pt');
       if (error) throw new Error(error.message);
@@ -1695,7 +1695,7 @@ export const dataService = {
           patternByName.get(String(row.name_pt ?? '').toLowerCase()) ||
           'press',
       }));
-    });
+    })).map(withCatalogVideo);
   },
 
   async syncBaseExercisesCatalog(actor: UserProfile): Promise<number> {

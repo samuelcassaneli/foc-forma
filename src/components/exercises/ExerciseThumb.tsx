@@ -14,7 +14,9 @@ export function ExerciseThumb({ exercise }: { exercise: Exercise }) {
 
   return (
     <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-subtle">
-      {video ? (
+      {video && exercise.posterUrl ? (
+        <img src={exercise.posterUrl} alt="" loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-contain" />
+      ) : video ? (
         <video
           src={`${url}#t=0.1`}
           muted

@@ -269,6 +269,8 @@ export interface Exercise {
   equipment: string;
   mediaUrl?: string;
   mediaType: MediaType;
+  posterUrl?: string;
+  fallbackMediaUrl?: string;
   isCustomUpload: boolean;
   attribution?: string;
   stepsPt: string[];
