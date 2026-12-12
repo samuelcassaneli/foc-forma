@@ -1,5 +1,20 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## RODADA 11-12/dez/2026 — Redesign claro premium — CONCLUÍDA (aguardando aprovação visual do Samuel)
+
+Pedido: `REDESIGN-CLARO-PREMIUM-SPEC.md` (nível MFIT Personal ou melhor; reforço: um sistema visual só, estados desenhados, biblioteca como diferencial). Commits `039aba2`, `489355f` (+ ajuste de plural). Sem migração.
+
+- **Sistema visual único:** tokens em `src/index.css` (@theme: cores neutras/ciano/semânticas, raios `control/card/sheet`, sombras `card/card-hover/raised/focus`, tipografia Inter 400–800, movimento) e componentes em `src/components/ui.tsx` com estados (hover, foco, desabilitado, carregando, vazio, erro): `Button`/`buttonClass` (links com cara de botão usam a mesma função), `IconButton`, `Chip`, `Tabs`, `Avatar`, `SelectInput`, `TextArea`, `Card`, `CardHeader`, `StatTile`, `EmptyState`, `ErrorState`, `ProgressBar`, `ProgressRing`, `WeekBars`, `Skeleton`, `PageSkeleton`. Auditoria: zero cor em hex solto nas telas (só gráficos Recharts e QR, que não leem classes).
+- **Personal:** casca clara (sidebar/cabeçalho claros, avatar); barra inferior Início/Alunos/Treinos/Mais (Consultorias no Mais, seção Agenda); Início com anel do dia (treinaram/ativos), barras da semana da turma, "Novo aluno" em destaque e "Precisa de atenção" com ação direta (WhatsApp para quem sumiu há 7+ dias, cobrar mensalidade, responder consultoria, ver quem treinou) — só dados reais.
+- **Aluno:** treino com selo de sequência, progresso por séries, mídia grande com selos (séries, descanso), última carga vs hoje, séries como cartões tocáveis com "Marcar feita", "Concluir treino" fixo.
+- **Biblioteca de exercícios:** grade com miniatura da mídia real (vídeo = 1º quadro; GIF/WebP; sem mídia = placeholder com o grupo), busca, filtros por grupo e equipamento, player grande em painel (Esc/clique fora, foco preso, Lento/Normal, tela cheia). Pronta para MP4.
+- **Demais telas** (alunos, ficha, construtor, avaliações, pagamentos, consultorias, evolução, comunidade, treino em casa, perfil público, assinatura, landing, login, cadastro, convite, onboarding, paywall, admin) no mesmo sistema; login/cadastro no celular com formulário primeiro.
+- **Prints antes/depois:** https://claude.ai/artifact/Hvk3qATN3qK6erJpRbQ8An (privado; compartilhar pelo menu Share).
+- **Testes:** Vitest 214/214, lint, build; E2E em produção com contas fictícias (personal cortesia + aluno pelo convite + aluno gerenciado), 0 erros JS; contas apagadas, resíduo zero; ficha do Marcos intacta.
+- **Pendências do Samuel:** (1) o rascunho `~/workspace/foc-forma-ui-rascunho-v3.png` e o "novo lote de 44 vídeos reais" NÃO estão neste servidor nem no Supabase (hoje: 14 mídias próprias GIF/WebP; 30 exercícios aparecem com placeholder). Enviar os vídeos (ou o caminho) para subir ao Storage e ligar no catálogo. (2) Remover exercício / trocar vídeo de exercício existente não existe no dataService (só criar com upload) — definir se entra. (3) Decisão do convite sem e-mail (pendente da rodada anterior).
+
+---
+
 ## RODADA 11/dez/2026 (noite) — UX pós-simplificação + polimento de UI — CONCLUÍDA
 
 Pedidos: `UX-POS-SIMPLIFICACAO-SPEC.md` e `UI-POLIMENTO-SPEC.md` (Samuel). Commits `3b50226` (UX), `1248004` e `535e3a1` (UI). Sem migração.
