@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './components/ToastProvider';
 import { AppRoutes } from './App';
-import { dataService } from './services/dataService';
+import { dataService, isOwnStudentRecord } from './services/dataService';
 import { addDaysToIsoDate, todayIsoLocal } from './lib/dates';
 import type { Student, StudentPayment, UserProfile, WorkoutCheckin } from './types/domain';
 
@@ -241,4 +241,18 @@ it('exclui a própria ficha de métricas e alertas e oferece montar treino', asy
   await screen.findByText('Cadastre seu primeiro aluno');
   expect(screen.queryByText(/Consentimento LGPD pendente/)).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Montar treino' })).toBeInTheDocument();
+});
+
+it('exclui auto-ficha legada sem vínculo pelo e-mail da conta', async () => {
+  cleanup();
+  vi.spyOn(dataService, 'listStudents').mockResolvedValue([{ ...ANA, userId: undefined, email: TRAINER.email.toUpperCase(), lgpdHealthConsent: false }]);
+  renderHome();
+  await screen.findByText('Cadastre seu primeiro aluno');
+  expect(screen.queryByText(/Consentimento LGPD pendente/)).not.toBeInTheDocument();
+});
+
+it('identifica o ID conhecido sem confundir outra conta vinculada nem e-mail vazio', () => {
+  expect(isOwnStudentRecord({...TRAINER, ownStudentRecordId: 'own'}, {id: 'own'})).toBe(true);
+  expect(isOwnStudentRecord(TRAINER, {userId: 'another', email: TRAINER.email})).toBe(false);
+  expect(isOwnStudentRecord({...TRAINER, email: ''}, {email: ''})).toBe(false);
 });

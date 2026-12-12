@@ -296,8 +296,11 @@ function modeCacheKey(actor: UserProfile, key: string): string {
 }
 
 /** Ficha de aluno da própria conta (personal treinando consigo mesmo ou com outro personal). */
-export function isOwnStudentRecord(actor: UserProfile, student: { userId?: string }): boolean {
-  return Boolean(student.userId) && student.userId === actor.id;
+export function isOwnStudentRecord(actor: UserProfile, student: { id?: string; userId?: string; email?: string }): boolean {
+  if (student.userId) return student.userId === actor.id;
+  if (student.id && student.id === actor.ownStudentRecordId) return true;
+  // Fichas antigas podem ter o e-mail da conta sem o vínculo user_id.
+  return Boolean(actor.email?.trim()) && student.email?.trim().toLowerCase() === actor.email.trim().toLowerCase();
 }
 
 /** Linha de public.profiles -> UserProfile (sessão real e modo "Ver como" do admin). */

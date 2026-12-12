@@ -143,8 +143,6 @@ export function EvolutionPage() {
     [checkins, assessments]
   );
 
-  if (loadingStudents) return <PageSkeleton />;
-  if (loadError) return <ErrorState title="Não foi possível carregar a evolução." onRetry={() => window.location.reload()} />;
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -165,7 +163,7 @@ export function EvolutionPage() {
         )}
       </div>
 
-      {isTrainer && !loadingStudents && students.length === 0 ? (
+      {isTrainer && !loadingStudents && !loadError && students.length === 0 ? (
         <EmptyStudentState
           title="Nenhum aluno cadastrado para acompanhar evolução"
           description="Cadastre seu primeiro aluno e registre check-ins ou avaliações físicas para visualizar os gráficos de progresso."
@@ -173,11 +171,12 @@ export function EvolutionPage() {
         />
       ) : (
       <>
-      {isTrainer && students.length > 0 && (
+      {isTrainer && (
         <div className="max-w-md">
           <Field label="Selecionar aluno" htmlFor="evo-student">
             <SelectInput
               id="evo-student"
+              disabled={loadingStudents || students.length === 0}
               value={selectedStudentId}
               onChange={(e) => {
                 setLoadingDetails(true);
@@ -185,6 +184,7 @@ export function EvolutionPage() {
                 setSearchParams({ aluno: e.target.value });
               }}
             >
+              {loadingStudents && <option value="">Carregando alunos…</option>}
               {students.map((st) => (
                 <option key={st.id} value={st.id}>
                   {st.fullName}{isOwnStudentRecord(user!, st) ? " (sua ficha)" : ""}
@@ -195,7 +195,7 @@ export function EvolutionPage() {
         </div>
       )}
 
-      {loadingDetails ? <PageSkeleton /> : <>
+      {loadError ? <ErrorState title="Não foi possível carregar a evolução." onRetry={() => window.location.reload()} /> : loadingStudents || loadingDetails ? <PageSkeleton /> : <>
       {/* Conquistas, Medalhas e Sequência de Treinos */}
       <GamificationBadgesPanel summary={gamification} />
 

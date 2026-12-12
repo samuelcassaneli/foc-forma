@@ -106,8 +106,9 @@ export function TrainerDashboardPage() {
           setCheckins(ch.filter(c => ids.has(c.studentId)));
           setAssessments(as.filter(a => ids.has(a.studentId)));
           setPayments(pay.filter(p => ids.has(p.studentId)));
-          setRequests(reqs);
-          setConsultorias(cons);
+          const ownIds = new Set(st.filter(s => isOwnStudentRecord(user, s)).map(s => s.id));
+          setRequests(reqs.filter(r => !ownIds.has(r.studentId ?? '') && r.requesterEmail?.trim().toLowerCase() !== user.email?.trim().toLowerCase()));
+          setConsultorias(cons.filter(c => c.alunoId !== user.id && !ownIds.has(c.alunoId)));
         })
         .catch(() => {
           if (active) setLoadError(true);

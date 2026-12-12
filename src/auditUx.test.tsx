@@ -60,3 +60,10 @@ it('erro no histórico não é apresentado como ausência de avaliações', asyn
  expect(await screen.findByText('Não foi possível carregar a evolução.')).toBeInTheDocument();
  expect(screen.queryByText('Sem avaliações registradas para gerar o gráfico.')).toBeNull();
 });
+
+it('mantém o seletor visível e desabilitado durante a carga inicial', () => {
+ vi.spyOn(dataService,'listStudents').mockReturnValue(new Promise(() => {}));
+ render(<MemoryRouter><EvolutionPage /></MemoryRouter>);
+ expect(screen.getByLabelText('Selecionar aluno')).toBeDisabled();
+ expect(screen.getByRole('option', {name: 'Carregando alunos…'})).toBeInTheDocument();
+});

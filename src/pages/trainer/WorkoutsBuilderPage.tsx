@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -33,7 +33,7 @@ import type {
   WorkoutPlan,
   WorkoutTemplate,
 } from "../../types/domain";
-import { ExerciseMediaPlayer } from "../../components/ExerciseMediaPlayer";
+import { ExercisePlayerSheet } from "../../components/exercises/ExercisePlayerSheet";
 import {
   PageSkeleton,
   ErrorState,
@@ -70,7 +70,6 @@ export function WorkoutsBuilderPage() {
   const [loadingPlan, setLoadingPlan] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState("");
-  const previewRef = useRef<HTMLDivElement>(null);
   const [plan, setPlan] = useState<WorkoutPlan | null>(null);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -93,7 +92,7 @@ export function WorkoutsBuilderPage() {
   const [copyFromId, setCopyFromId] = useState("");
 
   const confirmLeave = useUnsavedChanges(!!plan && !!savedSnapshot && JSON.stringify(plan) !== savedSnapshot);
-  useEffect(() => { previewRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); }, [previewExerciseId]);
+  const closePreview = useCallback(() => setPreviewExerciseId(null), []);
   useEffect(() => {
     if (!user) return;
     let active = true;
@@ -565,7 +564,7 @@ export function WorkoutsBuilderPage() {
     <div className="foc-enter space-y-6 pb-24">
       {activeDay && createPortal(<div className="fixed bottom-20 inset-x-3 z-30 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-raised md:bottom-5 md:left-auto md:right-6">
         <a href="#workout-order" className="min-w-0 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand-ink">
-          Treino {activeDay.code} · <span key={activeDay.exercises.length} className="foc-pop inline-block tabular-nums">{activeDay.exercises.length} exercícios</span>
+          Treino {activeDay.code} · <span key={activeDay.exercises.length} className="foc-pop inline-block tabular-nums">{activeDay.exercises.length} {activeDay.exercises.length === 1 ? 'exercício' : 'exercícios'}</span>
         </a>
         <Button size="sm" disabled={saving || !currentHasExercises} onClick={handleSave}>{saving ? 'Salvando…' : 'Salvar ficha'}</Button>
       </div>, document.body)}
@@ -625,7 +624,7 @@ export function WorkoutsBuilderPage() {
                   </p>
                   <p className="mt-1 text-xs font-medium text-ink-muted">
                     {tpl.days.length} {tpl.days.length === 1 ? "treino" : "treinos"} ·{" "}
-                    {tpl.days.reduce((n, d) => n + d.exercises.length, 0)} exercícios
+                    {tpl.days.reduce((n, d) => n + d.exercises.length, 0)} {tpl.days.reduce((n, d) => n + d.exercises.length, 0) === 1 ? 'exercício' : 'exercícios'}
                   </p>
                 </div>
                 <Button
@@ -779,7 +778,7 @@ export function WorkoutsBuilderPage() {
                         </p>
                         <p className="text-xs font-medium text-ink-muted">
                           {tpl.days.length} {tpl.days.length === 1 ? "treino" : "treinos"} ·{" "}
-                          {tpl.days.reduce((n, d) => n + d.exercises.length, 0)} exercícios
+                          {tpl.days.reduce((n, d) => n + d.exercises.length, 0)} {tpl.days.reduce((n, d) => n + d.exercises.length, 0) === 1 ? 'exercício' : 'exercícios'}
                         </p>
                       </div>
                       <IconButton
@@ -964,26 +963,7 @@ export function WorkoutsBuilderPage() {
                 <p role="status" className="text-sm text-brand-ink">{reorderMessage}</p>
               </div>
 
-              {/* Preview rápido de animação quando solicitado */}
-              {previewExercise && (
-                <div ref={previewRef} className="scroll-mt-24 rounded-control border border-brand-line bg-brand-soft p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-ink">
-                      Prévia da animação: {previewExercise.namePt}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewExerciseId(null)}
-                      className="text-xs font-medium text-brand-ink hover:underline"
-                    >
-                      Fechar prévia
-                    </button>
-                  </div>
-                  <div className="max-w-sm">
-                    <ExerciseMediaPlayer exercise={previewExercise} />
-                  </div>
-                </div>
-              )}
+              {previewExercise && <ExercisePlayerSheet exercise={previewExercise} onClose={closePreview} />}
 
               {/* Lista de exercícios da divisão */}
               {activeDay.exercises.length === 0 ? (

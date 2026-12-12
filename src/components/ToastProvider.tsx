@@ -3,6 +3,8 @@ import {
   useCallback,
   useContext,
   useState,
+  useEffect,
+  useRef,
   type ReactNode,
 } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
@@ -30,6 +32,11 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
+  const timers = useRef(new Set<number>());
+  useEffect(() => () => {
+    timers.current.forEach(timer => window.clearTimeout(timer));
+    timers.current.clear();
+  }, []);
 
   const dismiss = useCallback((id: string) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
@@ -39,9 +46,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (toast: Omit<ToastItem, 'id'>) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setItems((prev) => [...prev.slice(-3), { ...toast, id }]);
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
+        timers.current.delete(timer);
         setItems((prev) => prev.filter((item) => item.id !== id));
       }, 5000);
+      timers.current.add(timer);
     },
     []
   );
