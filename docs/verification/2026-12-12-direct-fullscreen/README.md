@@ -18,4 +18,9 @@ Referência: [MDN requestFullscreen](https://developer.mozilla.org/en-US/docs/We
 
 ## Publicação
 
-Pendente de push e confirmação do bundle público.
+- Commit `38547e4` publicado em main. Build público `2026-12-12T14:16:29.168Z`, bundle `index-Cmctbea8.js`, confirmado em todos os contextos com registro de versão.
+- Produção: nativo **10/10**, API ausente **10/10**, recusa **10/10**, montador e biblioteca em **375/1440**. Fullscreen real confirmado pelo elemento do navegador antes de tocar no ícone; controles, vídeo inteiro e retorno preservados.
+- Motion **28/28** (390/1440), incluindo movimento reduzido; envio de avaliação **375/1440** aprovado com APIs simuladas. Relatórios sem erros JS/overflow. Capturas nativas desktop/mobile revisadas.
+- Testes não consultaram/alteraram dados do Marcos e não enviaram mensagens reais. Sem Safari/aparelho físico; fallback testado por API ausente/recusada no Chromium.
+- Nota operacional: o comando encadeado dos três cenários fullscreen terminou com sinal 143 após o último `PASS 10 route/viewport combinations`, fechamento do navegador e gravação de todos os relatórios/builds. Os três logs mostram PASS e os 30 resultados completos foram revalidados ao arquivar. Motion e avaliação encerraram com código 0.
+- Commit seguinte somente de documentação/evidências.

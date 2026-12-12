@@ -1,12 +1,13 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
-## 12/dez/2026 — Fullscreen nativo no primeiro clique — EM VALIDAÇÃO
+## 12/dez/2026 — Fullscreen nativo no primeiro clique — PUBLICADO (`38547e4`)
 
 - Causa confirmada: miniatura abria apenas o modal com tamanho da viewport; `requestFullscreen` ficava restrito ao botão de expandir. Agora o diálogo compartilhado solicita fullscreen na montagem síncrona, sem aguardar animação, uma vez por abertura (inclusive StrictMode).
 - Fullscreen do diálogo mantém vídeo inteiro (`object-fit: contain`), pausa, lento/normal, cadência e Fechar. API ausente, exceção ou recusa mantém a prévia grande. Nenhum estilo/animação ou fluxo de avaliação alterado.
 - **313/313 testes (54 arquivos)** e build/typecheck/PWA aprovados. Teste de regressão falhou antes da correção (0 chamadas ao abrir) e passou depois. Chromium local confirmou `document.fullscreenElement === diálogo` no primeiro clique, montador/biblioteca em 375/1440; fallbacks ausente/recusado 10/10 cada, motion 28/28 e envio de avaliação 375/1440 aprovados.
 - Nenhum dado do Marcos acessado/alterado, nenhuma migração, nenhuma mensagem real enviada. APIs fictícias nos testes; Safari/aparelho físico não testados.
-- Evidências e validação de publicação: `docs/verification/2026-12-12-direct-fullscreen/README.md`.
+- **Produção confirmada:** bundle `index-Cmctbea8.js`, build `2026-12-12T14:16:29.168Z`. Nativo/sem suporte/recusa: **10/10 cada**, incluindo montador/biblioteca em 375/1440; fullscreen real no primeiro clique verificado pelo elemento do navegador. Motion **28/28**, envio **375/1440**, sem erros JS/overflow. Capturas revisadas.
+- Evidências e limites: `docs/verification/2026-12-12-direct-fullscreen/README.md`. O processo dos cenários fullscreen recebeu sinal 143 após todos os PASS e gravação dos relatórios; resultados completos revalidados. Commit seguinte só de documentação/evidências.
 
 ---
 
