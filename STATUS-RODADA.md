@@ -1,5 +1,15 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## 12/dez/2026 — Item 3 (Samuel): menu Mais do personal
+
+- Banner de teste no fluxo, menu com altura delimitada e rolagem interna clara; todos os itens alcançáveis, rótulos sem corte, grupos preservados, alvos >=44px e layout de uma coluna em 320px.
+- Saída única: “Voltar ao admin” no modo Ver como (sem deslogar); “Sair da conta” normal. Removida saída duplicada do cabeçalho. Esc fecha o menu.
+- 263/263 testes; regressão adicional de menu/retorno/Esc e 35/35 focados. Typecheck/build PWA aprovados; detector visual sem alertas.
+- E2E Chromium local e produção: detalhes e situação de publicação em `docs/verification/2026-12-12-menu/README.md`.
+- Backend simulado, sem login real, sem acesso/alteração de dados do Marcos. Sem migração. Limite: viewports e toque sintetizado, sem aparelho físico/Safari.
+
+---
+
 ## 12/dez/2026 — Item 2 (Samuel): busca do catálogo — CONCLUÍDO
 
 - Montador com busca instantânea sem acento/caixa, palavras em qualquer ordem e sinônimos comuns; filtros visíveis em chips por músculo/equipamento, agrupamento muscular e favoritos/recentes no topo. Preferências por conta no aparelho, sem migração.

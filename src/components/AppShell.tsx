@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BadgeCheck,
@@ -292,6 +292,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const compactNav = useCompactNav(location.pathname, mobileMenuOpen);
   const [navTap, setNavTap] = useState(0);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
+
   if (!user) return null;
 
   const isAdmin = user.role === "admin";
@@ -319,6 +328,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     await signOut();
     navigate("/app/entrar", { replace: true });
   };
+
+  const returnToAdmin = () => {
+    stopViewAs();
+    setMobileMenuOpen(false);
+    navigate("/app/admin", { replace: true });
+  };
+  const testNotice = viewAs && (
+    <p className="flex items-start gap-2 text-sm text-ink">
+      <Eye className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>
+        <strong>Você está vendo como {viewAs.role === "aluno" ? "Aluno" : "Personal"} — modo de teste</strong>{" "}
+        ({viewAs.fullName}). Somente leitura: nada é criado, editado ou excluído.
+      </span>
+    </p>
+  );
 
   return (
     <div className="min-h-dvh bg-canvas text-ink md:flex">
@@ -420,7 +444,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="shrink-0 space-y-1 border-t border-line p-3">
           <AccessModeMenuButton tone="light" />
-          <button
+          {!viewAs && <button
             type="button"
             onClick={handleLogout}
             className={`${SIDE_ITEM} w-full ${SIDE_IDLE}`}
@@ -431,7 +455,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-hidden="true"
             />
             <span>Sair da conta</span>
-          </button>
+          </button>}
         </div>
       </aside>
 
@@ -461,14 +485,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Menu className="h-5 w-5" strokeWidth={ICON_STROKE} />
               )}
             </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label="Sair da conta"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-subtle"
-            >
-              <LogOut className="h-5 w-5" strokeWidth={ICON_STROKE} />
-            </button>
             <Avatar name={user.fullName} src={user.avatarUrl} size="sm" />
           </div>
         </header>
@@ -477,51 +493,46 @@ export function AppShell({ children }: { children: ReactNode }) {
         {mobileMenuOpen && (
           <nav
             aria-label="Menu completo"
-            className="sticky top-14 z-20 flex max-h-[calc(100dvh-3.5rem-4.5rem)] flex-col border-b border-line bg-surface shadow-card md:hidden"
+            className="fixed inset-x-0 top-14 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 flex flex-col overflow-hidden border-b border-line bg-surface shadow-card md:hidden"
           >
-            <div className="relative min-h-0 flex-1">
-              <div className="max-h-full overflow-y-auto overscroll-contain px-4 pb-6 pt-3 scrollbar-none">
-                <div className="space-y-3">
-                  {moreGroups.map((group) => (
-                    <section key={group.title} aria-label={group.title}>
-                      <h2 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                        {group.title}
-                      </h2>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {group.items.map((item) => {
-                          const Icon = item.icon;
-                          const active = activeTo === item.to;
-                          return (
-                            <Link
-                              key={item.to}
-                              to={item.to}
-                              aria-current={active ? "page" : undefined}
-                              onClick={() => setMobileMenuOpen(false)}
-                              className={`flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-xs font-medium transition-colors ${
-                                active
-                                  ? "bg-brand-soft text-brand-ink"
-                                  : "text-ink hover:bg-surface-subtle"
-                              }`}
-                            >
-                              <Icon
-                                className="h-4 w-4 shrink-0"
-                                strokeWidth={ICON_STROKE}
-                                aria-hidden="true"
-                              />
-                              <span className="truncate">{item.label}</span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  ))}
-                </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 [scrollbar-gutter:stable]" tabIndex={0} aria-label="Seções do menu">
+              {viewAs && <div role="status" className="mb-4 rounded-control border border-warning-line bg-warning-soft p-3">{testNotice}</div>}
+              <p className="mb-3 text-xs text-ink-muted">Role para ver todas as opções</p>
+              <div className="space-y-4">
+                {moreGroups.map((group) => (
+                  <section key={group.title} aria-label={group.title}>
+                    <h2 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                      {group.title}
+                    </h2>
+                    <div className="grid grid-cols-1 gap-1.5 min-[360px]:grid-cols-2">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const active = activeTo === item.to;
+                        return (
+                          <Link
+                            key={item.to}
+                            to={item.to}
+                            aria-current={active ? "page" : undefined}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={`flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-xs font-medium transition-colors ${
+                              active
+                                ? "bg-brand-soft text-brand-ink"
+                                : "text-ink hover:bg-surface-subtle"
+                            }`}
+                          >
+                            <Icon
+                              className="h-4 w-4 shrink-0"
+                              strokeWidth={ICON_STROKE}
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 break-words">{item.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
               </div>
-              {/* sombra sutil indica que há mais itens abaixo */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-surface to-transparent"
-              />
             </div>
             <div className="shrink-0 space-y-1 border-t border-line bg-surface px-4 py-2">
               <AccessModeMenuButton
@@ -530,7 +541,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               />
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={viewAs ? returnToAdmin : handleLogout}
                 className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
               >
                 <LogOut
@@ -538,7 +549,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   strokeWidth={ICON_STROKE}
                   aria-hidden="true"
                 />
-                <span>Sair da conta</span>
+                <span>{viewAs ? "Voltar ao admin" : "Sair da conta"}</span>
               </button>
             </div>
           </nav>
@@ -557,29 +568,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         {viewAs && (
           <div
             role="status"
-            className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-3 border-b-2 border-warning bg-warning-soft px-4 py-3 md:top-0 md:px-8"
+            className={`${mobileMenuOpen ? "hidden md:flex" : "flex"} flex-wrap items-center justify-between gap-3 border-b border-warning-line bg-warning-soft px-4 py-3 md:px-8`}
           >
-            <p className="flex items-start gap-2 text-sm text-ink">
-              <Eye className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                <strong>
-                  Você está vendo como{" "}
-                  {viewAs.role === "aluno" ? "Aluno" : "Personal"} — modo de
-                  teste
-                </strong>{" "}
-                ({viewAs.fullName}). Somente leitura: nada é criado, editado ou
-                excluído.
-              </span>
-            </p>
+            {testNotice}
             <button
               type="button"
-              onClick={() => {
-                stopViewAs();
-                navigate("/app/admin", { replace: true });
-              }}
+              onClick={returnToAdmin}
               className="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-sm font-semibold text-canvas hover:bg-ink-hover"
             >
-              Sair e voltar ao admin
+              Voltar ao admin
             </button>
           </div>
         )}

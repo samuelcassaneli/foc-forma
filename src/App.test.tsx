@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './components/ToastProvider';
@@ -1061,7 +1061,15 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
         })
       ).rejects.toThrow(/somente leitura/i);
 
-      fireEvent.click(screen.getByRole('button', { name: /Sair e voltar ao admin/i }));
+      fireEvent.click(within(screen.getByRole('navigation', { name: 'Navegação inferior' })).getByRole('button', { name: 'Mais' }));
+      let menu = screen.getByRole('navigation', { name: 'Menu completo' });
+      expect(within(menu).queryByRole('button', { name: 'Sair da conta' })).toBeNull();
+      expect(within(menu).getByRole('status')).toHaveTextContent(/somente leitura/i);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('navigation', { name: 'Menu completo' })).toBeNull();
+      fireEvent.click(within(screen.getByRole('navigation', { name: 'Navegação inferior' })).getByRole('button', { name: 'Mais' }));
+      menu = screen.getByRole('navigation', { name: 'Menu completo' });
+      fireEvent.click(within(menu).getByRole('button', { name: 'Voltar ao admin' }));
       expect(await screen.findByRole('heading', { name: /Painel do Dono/i })).toBeInTheDocument();
       expect(screen.queryByText(/modo de teste/i)).not.toBeInTheDocument();
       expect(dataService.isViewAsReadOnly()).toBe(false);
