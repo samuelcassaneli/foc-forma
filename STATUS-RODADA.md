@@ -1,5 +1,16 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## 12/dez/2026 — Revisão completa Samuel + fullscreen — IMPLEMENTADA, publicação em andamento
+
+- Miniaturas no catálogo/busca do montador e biblioteca abrem visualizador de tela inteira, com play/pause, velocidade, orientações responsivas, Fechar/Esc e fullscreen nativo opcional. Busca, filtros, favoritos, rascunho, foco e rolagem preservados.
+- Revisão personal/aluno/admin/público: erros recuperáveis em comunidade/aulas/diretório/perfil; falha de aplausos revertida; confirmação ao remover aula; lives com link/data necessários e horário local consistente; admin responsivo e zero neutro; concordância no resumo do aluno.
+- **280/280 testes, 46 arquivos**, mais **43/43 focados** após o ajuste final de texto e **7/7 em Manaus**. Typecheck/build PWA e detector visual aprovados nas verificações da rodada.
+- Chromium local: **68 combinações de rota/viewport 375/1440**, incluindo abas admin/ficha, vídeo real, teclado, fullscreen, preservação da busca/scroll e conclusão de treino; catálogo **2/2**, menu **8/8**, Pix personal/aluno **375/844/1440**. Sem erros JS/overflow/botões sem nome nos cenários verificados.
+- Sem migração, login real, criação de conta ou dados do Marcos acessados/alterados. APIs inteiramente simuladas; mobile em Chromium, sem aparelho físico/Safari. Revisão independente sem bloqueador. Evidências e limites: `docs/verification/2026-12-12-revisao/README.md`.
+- Próximo passo desta mesma rodada: confirmar deploy e repetir a validação no domínio publicado.
+
+---
+
 ## 12/dez/2026 — Auditoria UX Rex — PUBLICADA (`4993f39`)
 
 - Todos os itens do pedido tratados: identidade/busca do montador, Pix e explicação da própria ficha, toast por página, auto-ficha fora do Início, evolução por aluno, CTA e privacidade, skeleton/erro, menu desktop, cadastro sem valores inventados, rascunho protegido, player/filtros, badges/calendário e landing com captura real.

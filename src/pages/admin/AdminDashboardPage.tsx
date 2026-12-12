@@ -268,7 +268,7 @@ export function AdminDashboardPage() {
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
               Painel do Dono · FOC Forma
             </h1>
@@ -437,7 +437,7 @@ export function AdminDashboardPage() {
 
             <Card className="space-y-1 p-5">
               <p className="text-xs font-medium text-ink-secondary">Inadimplência em aberto</p>
-              <p className="font-display text-2xl font-bold text-danger tabular-nums">
+              <p className={`font-display text-2xl font-bold tabular-nums ${snapshot.overduePaymentsCents > 0 ? 'text-danger' : 'text-ink'}`}>
                 {formatBrl(snapshot.overduePaymentsCents)}
               </p>
               <p className="text-[11px] text-ink-secondary tabular-nums">

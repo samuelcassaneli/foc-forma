@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import { dataService } from '../services/dataService';
 import type { CommunityChallenge, CommunityPost, Student } from '../types/domain';
-import { Card, Button, Field, formatDatePtBr, StatusBadge, TextInput, SelectInput, TextArea, EmptyState, ICON_STROKE } from '../components/ui';
+import { Card, Button, Field, formatDatePtBr, StatusBadge, TextInput, SelectInput, TextArea, EmptyState, PageSkeleton, ErrorState, ICON_STROKE } from '../components/ui';
 import { isoDateFromToday, todayIsoLocal } from '../lib/dates';
 
 export function CommunityPage() {
@@ -15,7 +15,7 @@ export function CommunityPage() {
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [challenges, setChallenges] = useState<CommunityChallenge[]>([]);
   const [studentSelf, setStudentSelf] = useState<Student | null>(null);
-  const [migrationWarning, setMigrationWarning] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Novo post
@@ -24,6 +24,7 @@ export function CommunityPage() {
   );
   const [postContent, setPostContent] = useState('');
   const [posting, setPosting] = useState(false);
+  const [cheering, setCheering] = useState<string[]>([]);
 
   // Novo desafio (Personal)
   const [showChallengeForm, setShowChallengeForm] = useState(false);
@@ -37,7 +38,7 @@ export function CommunityPage() {
   const load = async () => {
     if (!user) return;
     setLoading(true);
-    setMigrationWarning(null);
+    setLoadError(false);
     try {
       const [pList, cList, stList] = await Promise.all([
         dataService.listCommunityPosts(),
@@ -47,13 +48,8 @@ export function CommunityPage() {
       setPosts(pList);
       setChallenges(cList);
       setStudentSelf(stList[0] ?? null);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erro ao carregar comunidade.';
-      if (msg.includes('004_priority_medium_features.sql')) {
-        setMigrationWarning(msg);
-      } else {
-        toast.error('Erro na comunidade', msg);
-      }
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -86,12 +82,17 @@ export function CommunityPage() {
   };
 
   const handleCheer = async (post: CommunityPost) => {
+    if (cheering.includes(post.id)) return;
+    setCheering(ids => [...ids, post.id]);
     const next = post.cheersCount + 1;
     setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, cheersCount: next } : p)));
     try {
       await dataService.cheerCommunityPost(post.id, next);
     } catch {
-      // ignora erro silencioso
+      setPosts(prev => prev.map(p => p.id === post.id ? { ...p, cheersCount: post.cheersCount } : p));
+      toast.error('Não foi possível aplaudir', 'Tente novamente quando a conexão voltar.');
+    } finally {
+      setCheering(ids => ids.filter(id => id !== post.id));
     }
   };
 
@@ -146,6 +147,9 @@ export function CommunityPage() {
     }
   };
 
+  if (loading) return <PageSkeleton label="Carregando comunidade..." />;
+  if (loadError) return <ErrorState title="Não foi possível carregar a comunidade." onRetry={load} />;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -159,7 +163,7 @@ export function CommunityPage() {
           </p>
         </div>
 
-        {isTrainer && !migrationWarning && (
+        {isTrainer && (
           <Button
             type="button"
             variant={showChallengeForm ? 'secondary' : 'dark'}
@@ -180,18 +184,9 @@ export function CommunityPage() {
         )}
       </div>
 
-      {migrationWarning && (
-        <div
-          role="alert"
-          className="rounded-card border border-warning-line bg-warning-soft p-4 text-sm text-warning"
-        >
-          <p className="font-semibold">Ação pendente no banco Supabase</p>
-          <p className="mt-1 text-xs">{migrationWarning}</p>
-        </div>
-      )}
 
       {/* Formulário de Novo Desafio (Personal) */}
-      {isTrainer && showChallengeForm && !migrationWarning && (
+      {isTrainer && showChallengeForm && (
         <Card as="form" onSubmit={handleCreateChallenge} className="p-5 space-y-4 border-border-strong!">
           <h2 className="font-display text-lg font-bold text-ink">
             Criar desafio para a turma
@@ -229,6 +224,7 @@ export function CommunityPage() {
             <Field label="Encerramento" htmlFor="ch-end">
               <TextInput
                 id="ch-end"
+                min={todayIsoLocal()}
                 type="date"
                 required
                 value={chEndsAt}
@@ -256,7 +252,7 @@ export function CommunityPage() {
         </Card>
       )}
 
-      {!migrationWarning && !loading && (
+      {!loading && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Coluna Esquerda: Grupos de Desafios */}
           <section className="space-y-4 lg:col-span-5">
@@ -304,7 +300,7 @@ export function CommunityPage() {
                           variant={joined ? 'secondary' : 'dark'}
                           disabled={joined}
                           onClick={() => handleJoinChallenge(ch.id)}
-                          className="min-h-9 px-3 text-xs"
+                          className="min-h-11 px-3 text-xs"
                         >
                           {joined ? 'Participando' : 'Participar'}
                         </Button>
@@ -336,6 +332,7 @@ export function CommunityPage() {
                 </SelectInput>
               </div>
               <TextArea
+                aria-label="Sua publicação"
                 rows={2}
                 required
                 value={postContent}
@@ -347,7 +344,7 @@ export function CommunityPage() {
                 }
               />
               <div className="flex justify-end">
-                <Button type="submit" variant="primary" disabled={posting} className="min-h-10 text-xs">
+                <Button type="submit" variant="primary" disabled={posting} className="min-h-11 text-xs">
                   <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
                   {posting ? 'Publicando...' : 'Publicar no feed'}
                 </Button>
@@ -380,7 +377,7 @@ export function CommunityPage() {
                       <span className="text-[11px] uppercase tracking-wide text-ink-secondary">
                         {post.category}
                       </span>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => handleCheer(post)} className="text-brand-ink!">
+                      <Button type="button" variant="ghost" size="sm" disabled={cheering.includes(post.id)} onClick={() => handleCheer(post)} className="text-brand-ink!">
 <ThumbsUp className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                         Aplaudir ({post.cheersCount})
                       </Button>

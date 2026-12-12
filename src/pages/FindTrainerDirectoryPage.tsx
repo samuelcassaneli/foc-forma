@@ -21,6 +21,7 @@ import {
   Card,
   Chip,
   EmptyState,
+  ErrorState,
   SelectInput,
   Skeleton,
   StatusBadge,
@@ -56,6 +57,8 @@ function formatServiceMode(mode: ServiceMode): string {
 export function FindTrainerDirectoryPage() {
   const [trainers, setTrainers] = useState<PublicTrainerProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [query, setQuery] = useState('');
   const [modeFilter, setModeFilter] = useState<'todos' | ServiceMode>('todos');
   const [priceFilter, setPriceFilter] = useState<
@@ -68,12 +71,14 @@ export function FindTrainerDirectoryPage() {
   const nearbyActive = geo.status === 'active' && geo.position !== null;
 
   useEffect(() => {
+    setLoading(true);
+    setLoadError(false);
     dataService
       .listPublicTrainers()
       .then(setTrainers)
-      .catch(() => setTrainers([]))
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
-  }, []);
+  }, [retry]);
 
   const allSpecialties = useMemo(() => {
     const set = new Set<string>();
@@ -311,6 +316,8 @@ export function FindTrainerDirectoryPage() {
               <Skeleton key={i} className="h-56 rounded-card" />
             ))}
           </div>
+        ) : loadError ? (
+          <ErrorState title="Não foi possível buscar personais." onRetry={() => setRetry(value => value + 1)} />
         ) : results.length === 0 ? (
           <Card className="p-6 sm:p-10">
             <EmptyState

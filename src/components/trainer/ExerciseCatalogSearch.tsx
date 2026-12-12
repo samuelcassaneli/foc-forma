@@ -1,8 +1,9 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Plus, Search, Star } from 'lucide-react';
 import type { Exercise } from '../../types/domain';
 import { equipmentTags, searchExercises } from '../../domain/exerciseSearch';
 import { dedupeExercises, isVideoMedia } from '../exercises/exerciseMedia';
+import { ExercisePlayerSheet } from '../exercises/ExercisePlayerSheet';
 import { ExerciseThumb } from '../exercises/ExerciseThumb';
 import { Button, Chip, IconButton, TextInput } from '../ui';
 
@@ -14,7 +15,7 @@ function readPreferences(key: string): Preferences {
     return { favorites: ids(value.favorites), recent: ids(value.recent) };
   } catch { return { favorites: [], recent: [] }; }
 }
-function Preview({ exercise, active, onActivate }: { exercise: Exercise; active: boolean; onActivate: (active: boolean) => void }) {
+function Preview({ exercise, active, onActivate, onOpen }: { exercise: Exercise; active: boolean; onActivate: (active: boolean) => void; onOpen: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -23,11 +24,11 @@ function Preview({ exercise, active, onActivate }: { exercise: Exercise; active:
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, [active, onActivate]);
-  return <button ref={ref} type="button" aria-label={`Prévia de ${exercise.namePt}`} aria-pressed={active}
+  return <button ref={ref} type="button" aria-label={`Prévia de ${exercise.namePt}`} aria-haspopup="dialog"
     className="relative block w-full overflow-hidden rounded-control focus-visible:outline-2 focus-visible:outline-brand-ink"
     onPointerEnter={e => { if (e.pointerType === 'mouse' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) onActivate(true); }}
     onPointerLeave={e => { if (e.pointerType === 'mouse') onActivate(false); }}
-    onClick={e => onActivate((e.nativeEvent as PointerEvent).pointerType === 'mouse' ? true : !active)}>
+    onClick={() => { onActivate(false); onOpen(); }}>
     <ExerciseThumb exercise={exercise} />
     {active && !failed && isVideoMedia(exercise) && <video src={exercise.mediaUrl} poster={exercise.posterUrl} autoPlay muted playsInline loop preload="none" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full bg-surface-subtle object-contain" />}
     {failed && <span className="absolute inset-x-0 bottom-0 bg-surface p-1 text-xs text-ink-secondary">Vídeo indisponível</span>}
@@ -42,6 +43,8 @@ export function ExerciseCatalogSearch({ exercises, ownerId, onAdd, counts }: {
   const deferredQuery = useDeferredValue(query);
   const [muscle, setMuscle] = useState('');
   const [equipment, setEquipment] = useState('');
+  const [opened, setOpened] = useState<Exercise | null>(null);
+  const closePlayer = useCallback(() => setOpened(null), []);
   const [activePreview, setActivePreview] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState({ id: '', name: '', sequence: 0 });
   const [limit, setLimit] = useState(12);
@@ -79,7 +82,7 @@ export function ExerciseCatalogSearch({ exercises, ownerId, onAdd, counts }: {
       const items = group.items.slice(0, Math.max(0, limit - shown)); shown += items.length;
       if (!items.length) return null;
       return <section key={group.title} aria-label={group.title} className="space-y-2"><h3 className="text-sm font-semibold text-ink">{group.title}</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{items.map(ex => <article key={ex.id} className="foc-enter grid min-w-0 grid-cols-[96px_minmax(0,1fr)] gap-2 rounded-card sm:flex sm:flex-col border border-line bg-surface p-2 shadow-card sm:p-3">
-        <div className="relative row-span-3 self-start sm:w-full"><Preview exercise={ex} active={activePreview === ex.id} onActivate={active => setActivePreview(current => active ? ex.id : current === ex.id ? null : current)} />
+        <div className="relative row-span-3 self-start sm:w-full"><Preview exercise={ex} onOpen={() => setOpened(ex)} active={activePreview === ex.id} onActivate={active => setActivePreview(current => active ? ex.id : current === ex.id ? null : current)} />
         <div className="mt-1 flex justify-center rounded-control bg-surface/95 sm:absolute sm:right-1 sm:top-1 sm:mt-0"><IconButton icon={Star} label={`${prefs.favorites.includes(ex.id) ? 'Desfavoritar' : 'Favoritar'} ${ex.namePt}`} aria-pressed={prefs.favorites.includes(ex.id)} className={prefs.favorites.includes(ex.id) ? 'shrink-0 text-brand-ink bg-brand-soft' : 'shrink-0'} onClick={() => persist({ ...prefs, favorites: prefs.favorites.includes(ex.id) ? prefs.favorites.filter(id => id !== ex.id) : [...prefs.favorites, ex.id] })} /></div></div>
         <h4 className="text-sm font-semibold text-ink">{ex.namePt}</h4>
         <p className="text-xs text-ink-secondary">{ex.equipment}</p>
@@ -89,6 +92,7 @@ export function ExerciseCatalogSearch({ exercises, ownerId, onAdd, counts }: {
       </article>)}</div></section>;
     })}
     {results.length > limit && <Button variant="secondary" className="w-full" onClick={() => setLimit(n => n + 12)}>Ver mais exercícios ({results.length - limit})</Button>}
+    {opened && <ExercisePlayerSheet exercise={opened} onClose={closePlayer} />}
     <p className="text-xs text-ink-muted">Favoritos e recentes ficam salvos neste aparelho, para sua conta.</p>
   </section>;
 }

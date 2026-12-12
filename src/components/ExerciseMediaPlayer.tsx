@@ -111,7 +111,6 @@ function CadenceBar({ pattern }: { pattern: Exercise['animationPattern'] }) {
   return (
     <div
       className="border-t border-line bg-surface-subtle px-3.5 py-3 text-ink"
-      aria-live="polite"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink">
@@ -145,11 +144,14 @@ export function ExerciseMediaPlayer({
   exercise,
   compact = false,
   large = false,
+  fill = false,
 }: {
   exercise: Exercise;
   compact?: boolean;
   /** Treino em foco: mídia maior (largura total) com toque para tela cheia. */
   large?: boolean;
+  /** Ocupa a área disponível no visualizador de tela inteira. */
+  fill?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
@@ -246,7 +248,7 @@ export function ExerciseMediaPlayer({
     return () => document.removeEventListener('visibilitychange', sync);
   }, [inView, exercise.mediaUrl, videoFailed, paused]);
 
-  const heightClass = expanded
+  const heightClass = expanded || fill
     ? 'min-h-0 flex-1'
     : compact
       ? 'h-40'
@@ -258,7 +260,7 @@ export function ExerciseMediaPlayer({
     <div
       ref={rootRef}
       className={`overflow-hidden border border-line bg-surface ${
-        expanded ? 'flex flex-col bg-ink' : 'rounded-card shadow-card'
+        expanded || fill ? 'flex h-full flex-col bg-ink' : 'rounded-card shadow-card'
       } ${overlay ? 'fixed inset-0 z-50 rounded-none' : ''} ${nativeFs ? 'h-screen w-screen' : ''}`}
     >
       <div className={`relative flex items-center justify-center bg-surface ${heightClass}`}>
@@ -313,7 +315,7 @@ export function ExerciseMediaPlayer({
 
         {isVideo && <button type="button" onClick={() => setPaused(value => !value)} aria-label={paused ? 'Reproduzir vídeo' : 'Pausar vídeo'} className="absolute left-2 top-2 z-10 min-h-11 rounded-control bg-ink/80 px-3 text-sm font-semibold text-white">{paused ? 'Reproduzir' : 'Pausar'}</button>}
         {/* Toque na mídia abre/fecha a tela cheia */}
-        {!compact && hasMedia && (
+        {!compact && !fill && hasMedia && (
           <button
             type="button"
             onClick={toggleExpand}
@@ -322,7 +324,7 @@ export function ExerciseMediaPlayer({
           />
         )}
 
-        {!compact && hasMedia && (
+        {!compact && !fill && hasMedia && (
           <span className="pointer-events-none absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-control bg-ink/80 text-canvas">
             {expanded ? (
               <Minimize2 className="h-4 w-4" aria-hidden="true" />
@@ -374,7 +376,7 @@ export function ExerciseMediaPlayer({
               type="button"
               onClick={() => setShowCadence((prev) => !prev)}
               aria-pressed={showCadence}
-              className={`pointer-events-auto inline-flex items-center gap-1 rounded-control px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`pointer-events-auto inline-flex min-h-11 items-center gap-1 rounded-control px-2.5 py-1 text-xs font-medium transition-colors ${
                 showCadence
                   ? 'bg-brand text-ink'
                   : 'bg-ink/80 text-canvas hover:bg-ink'

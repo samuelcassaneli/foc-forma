@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { formatConsultoriaWhen } from '../domain/consultoria';
 import { LinkButton } from '../components/shared/LinkButton';
 import { Calendar, Clock, ExternalLink, Home, Plus, Radio, Trash2, Video, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import { dataService } from '../services/dataService';
 import type { HomeSession } from '../types/domain';
-import { Card, Button, Field, formatDatePtBr, StatusBadge, TextInput, SelectInput, TextArea, Chip, EmptyState, IconButton } from '../components/ui';
+import { Card, Button, Field, StatusBadge, TextInput, SelectInput, TextArea, Chip, EmptyState, IconButton, PageSkeleton, ErrorState } from '../components/ui';
 
 function getYoutubeEmbedUrl(rawUrl?: string): string | null {
   if (!rawUrl) return null;
@@ -31,7 +32,7 @@ export function HomeWorkoutsPage() {
   const [sessions, setSessions] = useState<HomeSession[]>([]);
   const [filter, setFilter] = useState<'todos' | 'gravado' | 'live'>('todos');
   const [showForm, setShowForm] = useState(false);
-  const [migrationWarning, setMigrationWarning] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [title, setTitle] = useState('');
@@ -46,17 +47,12 @@ export function HomeWorkoutsPage() {
 
   const load = async () => {
     setLoading(true);
-    setMigrationWarning(null);
+    setLoadError(false);
     try {
       const list = await dataService.listHomeSessions();
       setSessions(list);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erro ao carregar sessões.';
-      if (msg.includes('004_priority_medium_features.sql')) {
-        setMigrationWarning(msg);
-      } else {
-        toast.error('Erro ao carregar treinos em casa', msg);
-      }
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -102,7 +98,7 @@ export function HomeWorkoutsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!user) return;
+    if (!user || !window.confirm('Remover esta aula? Ela deixará de aparecer para os alunos.')) return;
     try {
       await dataService.deleteHomeSession(user, id);
       setSessions((prev) => prev.filter((s) => s.id !== id));
@@ -113,6 +109,9 @@ export function HomeWorkoutsPage() {
   };
 
   const filtered = sessions.filter((s) => filter === 'todos' || s.sessionType === filter);
+
+  if (loading) return <PageSkeleton label="Carregando aulas..." />;
+  if (loadError) return <ErrorState title="Não foi possível carregar as aulas." onRetry={load} />;
 
   return (
     <div className="space-y-6">
@@ -127,7 +126,7 @@ export function HomeWorkoutsPage() {
           </p>
         </div>
 
-        {isTrainer && !migrationWarning && (
+        {isTrainer && (
           <Button
             type="button"
             variant={showForm ? 'secondary' : 'dark'}
@@ -148,17 +147,8 @@ export function HomeWorkoutsPage() {
         )}
       </div>
 
-      {migrationWarning && (
-        <div
-          role="alert"
-          className="rounded-card border border-warning-line bg-warning-soft p-4 text-sm text-warning"
-        >
-          <p className="font-semibold">Ação pendente no banco Supabase</p>
-          <p className="mt-1 text-xs">{migrationWarning}</p>
-        </div>
-      )}
 
-      {isTrainer && showForm && !migrationWarning && (
+      {isTrainer && showForm && (
         <Card as="form" onSubmit={handleCreate} className="p-5 space-y-4 border-border-strong!">
           <h2 className="font-display text-lg font-bold text-ink">
             Nova sessão em casa / live
@@ -216,16 +206,18 @@ export function HomeWorkoutsPage() {
               <TextInput
                 id="hs-url"
                 type="url"
+                required={sessionType === 'live'}
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
                 placeholder="https://youtube.com/watch?v=... ou https://meet.google.com/..."
               />
             </Field>
             {sessionType === 'live' && (
-              <Field label="Data e horário da Live" htmlFor="hs-sched">
+              <Field label="Data e horário da Live (horário local)" htmlFor="hs-sched">
                 <TextInput
                   id="hs-sched"
                   type="datetime-local"
+                  required
                   value={scheduledAt}
                   onChange={(e) => setScheduledAt(e.target.value)}
                 />
@@ -253,7 +245,7 @@ export function HomeWorkoutsPage() {
         </Card>
       )}
 
-      {!migrationWarning && (
+      {(
         <div className="flex flex-wrap gap-1.5">
           {(
             [
@@ -269,10 +261,10 @@ export function HomeWorkoutsPage() {
         </div>
       )}
 
-      {!loading && !migrationWarning && (
+      {!loading && (
         filtered.length === 0 ? (
           <Card className="px-5">
-<EmptyState icon={Home} title={<>Nenhuma aula ou live cadastrada ainda</>} description={<>
+<EmptyState icon={Home} title={filter === 'todos' ? 'Nenhuma aula ou live cadastrada ainda' : filter === 'live' ? 'Nenhuma live agendada' : 'Nenhuma aula gravada'} description={<>
               {isTrainer
                 ? 'Clique em "Publicar aula ou live" para liberar treinos em casa para seus alunos.'
                 : 'Assim que seu personal publicar aulas gravadas ou lives, elas aparecerão aqui.'}
@@ -335,7 +327,7 @@ export function HomeWorkoutsPage() {
                       {s.scheduledAt && (
                         <span className="inline-flex items-center gap-1 font-medium text-brand-ink">
                           <Calendar className="h-3 w-3" aria-hidden="true" />
-                          {formatDatePtBr(s.scheduledAt)} às {s.scheduledAt.slice(11, 16)}
+                          {formatConsultoriaWhen(s.scheduledAt)}
                         </span>
                       )}
                     </div>

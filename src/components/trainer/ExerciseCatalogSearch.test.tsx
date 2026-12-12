@@ -7,6 +7,24 @@ const renderSearch = (ownerId = 'qa') => {
   return { ...render(<ExerciseCatalogSearch ownerId={ownerId} exercises={BASE_EXERCISES_CATALOG} onAdd={onAdd} counts={{}} />), onAdd };
 };
 describe('catálogo na montagem', () => {
+  it('abre vídeo ao clicar e fecha sem perder busca, filtro, foco ou adicionar exercício', () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const { onAdd } = renderSearch();
+    fireEvent.change(screen.getByLabelText('Buscar exercício no catálogo'), {target:{value:'supino'}});
+    fireEvent.click(within(screen.getByRole('group', {name:'Grupo muscular'})).getByRole('button', {name:'Peito'}));
+    const thumb = screen.getByRole('button', {name:'Prévia de Supino Reto com Barra'});
+    thumb.focus();
+    fireEvent.click(thumb);
+    const dialog = screen.getByRole('dialog', {name:'Supino Reto com Barra'});
+    fireEvent.click(within(dialog).getByRole('button', {name:'Pausar vídeo'}));
+    expect(within(dialog).getByRole('button', {name:'Reproduzir vídeo'})).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', {name:'Fechar'}));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByLabelText('Buscar exercício no catálogo')).toHaveValue('supino');
+    expect(thumb).toHaveFocus();
+    expect(onAdd).not.toHaveBeenCalled();
+  });
   it('adiciona repetidamente sem perder busca, mostra poster real e confirmação', () => {
     const { onAdd } = renderSearch();
     fireEvent.change(screen.getByLabelText('Buscar exercício no catálogo'), {target:{value:'supino'}});

@@ -3131,7 +3131,7 @@ export const dataService = {
     const { data, error } = await supabase.rpc('get_public_trainer_profile', {
       p_slug: slug.trim().toLowerCase(),
     });
-    if (error) return null;
+    if (error) throw new Error(error.message);
     const row = Array.isArray(data) ? data[0] : data;
     if (!row) return null;
     return mapPublicTrainerRow(row);

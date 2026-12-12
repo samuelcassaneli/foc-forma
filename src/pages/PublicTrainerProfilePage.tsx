@@ -21,6 +21,7 @@ import {
   Button,
   Card,
   Field,
+  ErrorState,
   formatDatePtBr,
   StatusBadge,
   TextArea,
@@ -58,6 +59,8 @@ export function PublicTrainerProfilePage() {
   const [profile, setProfile] = useState<PublicTrainerProfile | null>(null);
   const [reviews, setReviews] = useState<TrainerReview[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   // Formulário "Quero treinar com ele"
   const [showRequestForm, setShowRequestForm] = useState(false);
@@ -72,6 +75,8 @@ export function PublicTrainerProfilePage() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError(false);
     dataService
       .getPublicTrainerProfile(slug)
       .then(async (prof) => {
@@ -82,13 +87,14 @@ export function PublicTrainerProfilePage() {
           if (active) setReviews(rev);
         }
       })
+      .catch(() => { if (active) setLoadError(true); })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, retry]);
 
   const handleSubmitRequest = async (e: FormEvent) => {
     e.preventDefault();
@@ -128,6 +134,8 @@ export function PublicTrainerProfilePage() {
       </div>
     );
   }
+
+  if (loadError) return <div className="min-h-dvh bg-canvas p-6"><ErrorState title="Não foi possível carregar o perfil." onRetry={() => setRetry(value => value + 1)} /></div>;
 
   if (!profile) {
     return (

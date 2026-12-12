@@ -385,7 +385,7 @@ export function StudentWorkoutPage() {
           `${exName} registrado`,
           progress.deltaKg !== null && progress.deltaKg > 0
             ? `Evolução de +${progress.deltaKg} kg comparado ao último treino.`
-            : `${setsDone} séries salvas para o acompanhamento do seu personal.`
+            : `${setsDone} ${setsDone === 1 ? 'série salva' : 'séries salvas'} para o acompanhamento do seu personal.`
         );
         if (item.restSeconds > 0) {
           startRest(item.restSeconds);
@@ -591,7 +591,7 @@ export function StudentWorkoutPage() {
                 : `${activeDayLabel} em andamento`}
             </p>
             <p className="text-xs text-ink-secondary tabular-nums">
-              {dayStats.totalSets} séries ·{' '}
+              {dayStats.totalSets} {dayStats.totalSets === 1 ? 'série' : 'séries'} ·{' '}
               {dayStats.totalVolumeKg > 0
                 ? `${dayStats.totalVolumeKg.toLocaleString('pt-BR')} kg movidos`
                 : 'Peso corporal'}
@@ -761,7 +761,7 @@ export function StudentWorkoutPage() {
                 label="Progresso do dia em séries"
               />
               <p className="text-xs tabular-nums text-ink-secondary">
-                {daySets.done} de {daySets.total} séries
+                {daySets.done} de {daySets.total} {daySets.total === 1 ? 'série' : 'séries'}
               </p>
             </div>
           </Card>
@@ -841,7 +841,7 @@ export function StudentWorkoutPage() {
             <div className="space-y-1.5">
               <ProgressBar value={daySets.done} max={daySets.total} label="Progresso do treino" />
               <p className="text-xs tabular-nums text-ink-muted">
-                {daySets.done} de {daySets.total} séries do treino
+                {daySets.done} de {daySets.total} {daySets.total === 1 ? 'série' : 'séries'} do treino
               </p>
             </div>
 
@@ -1159,8 +1159,8 @@ export function StudentWorkoutPage() {
           <h2 className="text-2xl font-extrabold tracking-tight text-ink">Treino concluído</h2>
           <div className="grid grid-cols-3 gap-2" aria-hidden="true">
             {[
-              { n: dayStats.totalSets, l: 'séries' },
-              { n: dayStats.completedCount, l: 'exercícios' },
+              { n: dayStats.totalSets, l: dayStats.totalSets === 1 ? 'série' : 'séries' },
+              { n: dayStats.completedCount, l: dayStats.completedCount === 1 ? 'exercício' : 'exercícios' },
               { n: durationMinutes > 0 ? `${durationMinutes} min` : '-', l: 'duração' },
             ].map((x) => (
               <div key={x.l} className="rounded-card bg-surface-subtle px-2 py-4">
@@ -1170,7 +1170,7 @@ export function StudentWorkoutPage() {
             ))}
           </div>
           <p className="text-sm tabular-nums text-ink-secondary">
-            {dayStats.completedCount}/{dayStats.totalCount} exercícios · {dayStats.totalSets} séries
+            {dayStats.completedCount}/{dayStats.totalCount} {dayStats.totalCount === 1 ? 'exercício' : 'exercícios'} · {dayStats.totalSets} {dayStats.totalSets === 1 ? 'série' : 'séries'}
             {dayStats.totalVolumeKg > 0
               ? ` · ${dayStats.totalVolumeKg.toLocaleString('pt-BR')} kg movidos`
               : ''}

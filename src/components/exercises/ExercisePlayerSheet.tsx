@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
-import { useEffect, useId, useRef } from 'react';
-import { AlertTriangle, CheckCircle2, ListOrdered, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, ListOrdered, Maximize2, Minimize2, X } from 'lucide-react';
 import type { Exercise } from '../../types/domain';
 import { ExerciseMediaPlayer } from '../ExerciseMediaPlayer';
 import { ICON_STROKE, IconButton, StatusBadge } from '../ui';
@@ -19,11 +19,17 @@ export function ExercisePlayerSheet({
   actions?: React.ReactNode;
 }) {
   const titleId = useId();
+  const [details, setDetails] = useState(false);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
+  const hasDetails = Boolean(exercise.stepsPt?.length || exercise.commonMistakesPt?.length || exercise.attribution);
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
+    const app = document.getElementById('root');
+    const wasInert = app?.inert ?? false;
+    if (app) app.inert = true;
     panel?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -32,7 +38,7 @@ export function ExercisePlayerSheet({
         return;
       }
       if (e.key !== 'Tab' || !panel) return;
-      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(item => item.getClientRects().length > 0);
       if (items.length === 0) return;
       const first = items[0];
       const last = items[items.length - 1];
@@ -48,16 +54,21 @@ export function ExercisePlayerSheet({
     document.addEventListener('keydown', onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const fullscreenChanged = () => setNativeFullscreen(document.fullscreenElement === panel);
+    document.addEventListener('fullscreenchange', fullscreenChanged);
     return () => {
+      if (app) app.inert = wasInert;
+      document.removeEventListener('fullscreenchange', fullscreenChanged);
+      if (document.fullscreenElement === panel) void document.exitFullscreen()?.catch(() => {});
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = overflow;
-      previous?.focus?.();
+      previous?.focus?.({ preventScroll: true });
     };
   }, [onClose]);
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-0 sm:items-center sm:p-6"
+      className="fixed inset-0 z-[100] bg-surface"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -67,11 +78,11 @@ export function ExercisePlayerSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="foc-enter flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-sheet bg-surface shadow-raised sm:rounded-sheet"
+        className="flex h-dvh w-full flex-col overflow-hidden bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-6">
           <div className="min-w-0">
-            <h2 id={titleId} className="font-display text-xl font-bold text-ink">
+            <h2 id={titleId} className="font-display text-base font-bold text-ink sm:text-xl">
               {exercise.namePt}
             </h2>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
@@ -79,19 +90,25 @@ export function ExercisePlayerSheet({
               <span>{exercise.equipment}</span>
               {exercise.isCustomUpload && <StatusBadge tone="brand">Próprio</StatusBadge>}
             </div>
-            {exercise.secondaryMuscles.length > 0 && (
+            {exercise.secondaryMuscles?.length > 0 && (
               <p className="mt-1 text-xs text-ink-muted">
                 Secundários: {exercise.secondaryMuscles.join(', ')}
               </p>
             )}
           </div>
-          <IconButton label="Fechar" icon={X} onClick={onClose} data-autofocus="true" />
+          <div className="flex shrink-0 gap-1">
+            {document.fullscreenEnabled && <IconButton label={nativeFullscreen ? 'Mostrar barras do navegador' : 'Ocultar barras do navegador'} icon={nativeFullscreen ? Minimize2 : Maximize2} onClick={() => {
+              const request = nativeFullscreen ? document.exitFullscreen() : panelRef.current?.requestFullscreen();
+              void request?.catch(() => {});
+            }} />}
+            <IconButton label="Fechar" icon={X} onClick={onClose} data-autofocus="true" className="shrink-0" />
+          </div>
         </div>
 
-        <div className="min-h-0 space-y-5 overflow-y-auto p-5">
-          <ExerciseMediaPlayer exercise={exercise} large />
-
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div className={`min-h-0 min-w-0 flex-1 ${details ? 'hidden lg:block' : 'block'}`}><ExerciseMediaPlayer exercise={exercise} large fill /></div>
+          {hasDetails && <div className={`${details ? 'block' : 'hidden lg:block'} min-h-0 overflow-y-auto p-5 lg:w-80 lg:shrink-0 xl:w-96`}>
+          <div className="grid grid-cols-1 gap-5">
             {exercise.stepsPt?.length > 0 && (
               <section className="space-y-2">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -126,6 +143,11 @@ export function ExercisePlayerSheet({
               Fonte / Atribuição: {exercise.attribution}
             </p>
           )}
+          </div>}
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2">
+          {hasDetails && <button type="button" className="min-h-11 rounded-control px-3 text-sm font-semibold text-brand-ink lg:hidden" aria-expanded={details} onClick={() => setDetails(value => !value)}>{details ? 'Voltar ao vídeo' : 'Passo a passo e orientações'}</button>}
+          <span className={`${hasDetails ? 'hidden lg:block' : ''} text-sm text-ink-secondary`}>Feche para voltar à busca no mesmo lugar.</span>
           {actions && <div className="flex flex-wrap gap-2 border-t border-line pt-4">{actions}</div>}
         </div>
       </div>

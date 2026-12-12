@@ -69,6 +69,7 @@ with sync_playwright() as p:
   preview.click()
   page.wait_for_function("document.querySelector('video')?.readyState >= 2 && document.querySelector('video')?.currentTime > 0")
   assert page.locator('video').count()==1
+  page.get_by_role('dialog').get_by_role('button',name='Fechar',exact=True).click()
   page.get_by_role('button',name='Adicionar Supino Reto com Barra',exact=True).click()
   assert search.input_value()=='supino'
   page.get_by_role('button',name='Adicionar Supino Inclinado com Halteres',exact=True).click()
