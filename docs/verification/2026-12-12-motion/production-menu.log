@@ -1,0 +1,8 @@
+PASS menu 320 568 viewAs True
+PASS menu 375 667 viewAs True
+PASS menu 667 375 viewAs True
+PASS menu 1440 900 viewAs True
+PASS menu 320 568 viewAs False
+PASS menu 375 667 viewAs False
+PASS menu 667 375 viewAs False
+PASS menu 1440 900 viewAs False

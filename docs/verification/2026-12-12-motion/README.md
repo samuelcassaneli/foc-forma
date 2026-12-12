@@ -36,4 +36,15 @@
 - **8/8 regressões Rex**, mais auto-ficha vinculada/legada e navegação Treinos → Pagamentos. Busca, foco, scroll, controles e enquadramento fullscreen preservados.
 - **8/8 cenários Mais**, em quatro viewports, normal/Ver como. Links alcançáveis e alvos >=44 px.
 - Capturas de menu, confirmação e formulário revisadas. Corrigidos durante a verificação: unidade `s` emitida pelo minificador e interferência de `overflow:hidden` no rodapé sticky (agora `overflow:clip`). Testes E2E aguardam a saída antes da próxima interação.
-- Produção: aguardando publicação e reteste.
+### Produção — aprovado
+
+Código **df407de**, commit e push para main concluídos. Publicação confirmada às **10:37 de 12/dez/2026 (São Paulo)**, antes do prazo das 12h. Bundle **index-Dqpo4vf6.js**, CSS **index-Czd8oRO_.css**, build **2026-12-12T13:37:11.302Z**; mesma versão em todos os contextos da verificação.
+
+- **68/68 combinações** em produção (personal 28, aluno/admin 22, público 18), incluindo abas e motion em 390/1440 px. Zero erros JS/overflow/botões sem nome nas rotas registradas.
+- **8/8 Rex**, mais auto-ficha vinculada/legada e navegação. Fullscreen inteiro, controles acessíveis, vídeo real reproduzindo, busca/scroll/foco preservados.
+- **8/8 Mais** em 320/375/667/1440 px, normal/Ver como. Toque/rolagem e alvos >=44 px aprovados.
+- Backend completamente simulado em todas as execuções. Não houve login, leitura ou alteração de dados reais do Marcos.
+- A primeira execução longa foi encerrada pelo executor (exit 143); o resultado definitivo acima foi repetido em quatro grupos, todos exit 0. Verificação final concluída às **10:43 (São Paulo)**.
+- Capturas representativas de menus, confirmação, formulário, toast e fullscreen revisadas e incluídas neste diretório. Os dados das capturas são fixtures; o mock de listagem não persiste o status simulado da ação Pausar.
+
+O commit seguinte registra somente documentação/evidências; não modifica o código validado.
