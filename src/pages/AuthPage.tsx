@@ -102,9 +102,9 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-12">
+    <div className="flex min-h-dvh flex-col bg-canvas lg:grid lg:grid-cols-12">
       {/* Painel institucional claro */}
-      <section className="border-b border-line bg-surface-subtle px-6 py-10 text-ink lg:border-b-0 lg:border-r lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
+      <section className="order-2 border-t border-line bg-surface-subtle px-6 py-10 text-ink lg:order-none lg:border-t-0 lg:border-r lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
         <div>
           <div className="flex items-center justify-between gap-4">
             <Link to="/" aria-label="Voltar para a página inicial">
@@ -159,8 +159,12 @@ export function AuthPage() {
       </section>
 
       {/* Painel de Login Exclusivo (sem cadastro aberto) */}
-      <section className="flex items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7 lg:px-14">
+      <section className="order-1 flex items-center justify-center px-4 py-10 sm:px-8 lg:order-none lg:col-span-7 lg:px-14">
         <div className="w-full max-w-md space-y-6">
+          {/* No celular o formulário vem primeiro; a marca aparece aqui */}
+          <div className="lg:hidden">
+            <BrandMark />
+          </div>
           <div>
             <h2 className="font-display text-2xl font-bold text-ink">Entrar no FOC Forma</h2>
             <p className="mt-1 text-sm text-ink-secondary">

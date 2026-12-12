@@ -255,7 +255,10 @@ export function TrainerDashboardPage() {
           </h1>
           <p className="mt-1 text-sm text-ink-muted first-letter:uppercase">{todayLabel}</p>
         </div>
-        <Avatar name={user?.fullName ?? ''} src={user?.avatarUrl} size="lg" />
+        {/* No celular o avatar já está no topo da tela */}
+        <span className="hidden md:block">
+          <Avatar name={user?.fullName ?? ''} src={user?.avatarUrl} size="lg" />
+        </span>
       </header>
 
       {activeStudents.length === 0 && students.length === 0 ? (
@@ -292,7 +295,7 @@ export function TrainerDashboardPage() {
                 <span className="block text-xs text-white/80">Cadastre em segundos: nome e WhatsApp</span>
               </span>
             </span>
-            <span className="text-base font-bold">+ Aluno</span>
+            <span className="shrink-0 whitespace-nowrap text-base font-bold">+ Aluno</span>
           </Link>
 
           <AttentionList items={attentionItems} />

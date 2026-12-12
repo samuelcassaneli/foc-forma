@@ -713,9 +713,11 @@ export function StudentWorkoutPage() {
                 }`}
               >
                 <p className="text-sm font-bold">Treino {day.code}</p>
-                <p className={`text-xs ${isSelected ? 'text-brand' : 'text-ink-secondary'}`}>
-                  {day.weekdayHint}
-                </p>
+                {day.weekdayHint?.trim() && (
+                  <p className={`text-xs ${isSelected ? 'text-brand' : 'text-ink-secondary'}`}>
+                    {day.weekdayHint}
+                  </p>
+                )}
               </button>
             );
           })}
@@ -733,7 +735,9 @@ export function StudentWorkoutPage() {
                   Treino {activeDay.code} — {activeDay.name}
                 </h2>
               </div>
-              <StatusBadge tone="neutral">{activeDay.weekdayHint}</StatusBadge>
+              {activeDay.weekdayHint?.trim() && (
+                <StatusBadge tone="neutral">{activeDay.weekdayHint}</StatusBadge>
+              )}
             </div>
             <div className="space-y-1.5">
               <ProgressBar
