@@ -1,5 +1,13 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## Continuidade Codex — 11/dez/2026 — Item 1: navbar mobile
+
+Base preservada: `602e53d` / `e8ed032`. Barra compartilhada personal/aluno recolhe rótulos ao descer, expande ao subir ou após 700 ms parado; ignora pequenas oscilações, restaura ao trocar rota e mantém aberta com menu. Ícone ativo confirma toque/seleção em 200 ms; reduced-motion desliga animações. Área segura preservada e alvos >=44px (medidos no Chromium: barra 59,5 → 45 px).
+
+Validação: 233/233 testes, typecheck + build PWA, detector visual sem alertas; Chromium local com API simulada, personal e aluno, rolagem/pausa/Mais/reduced-motion, zero erros JS. Nenhuma escrita em produção, nenhum dado do Marcos acessado ou alterado. Próximos: item 2 vídeos; depois item 3 recursos MFIT.
+
+---
+
 ## RODADA 12/dez/2026 — Correções pós-prints do redesign (revisão do Rex) — CONCLUÍDA
 
 Commit `602e53d`. Sem migração. 14 itens:

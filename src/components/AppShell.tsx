@@ -22,6 +22,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
+import { useCompactNav } from "../hooks/useCompactNav";
 import { BillingAlertsBanner } from "./BillingAlertsBanner";
 import { AccessModeMenuButton } from "./AccessModeSwitch";
 import { useAuth } from "../context/AuthContext";
@@ -287,6 +288,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+
+  const compactNav = useCompactNav(location.pathname, mobileMenuOpen);
+  const [navTap, setNavTap] = useState(0);
 
   if (!user) return null;
 
@@ -595,7 +599,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Bottom Navigation Mobile (<= 5 itens, alvos >= 44px) */}
       <nav
         aria-label="Navegação inferior"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-10px_rgba(22,24,28,0.15)] backdrop-blur md:hidden"
+        data-compact={compactNav}
+        className="foc-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-10px_rgba(22,24,28,0.15)] backdrop-blur md:hidden"
       >
         <div className="mx-auto flex max-w-lg items-center justify-around">
           {primaryItems.map((item) => {
@@ -605,7 +610,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 aria-current={activeTo === item.to ? "page" : undefined}
-                className={`group flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition-colors ${
+                aria-label={item.shortLabel}
+                onClick={() => { setNavTap((n) => n + 1); setMobileMenuOpen(false); }}
+                className={`foc-nav-target group flex min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition-colors ${
                   activeTo === item.to ? "text-brand-ink" : "text-ink-secondary"
                 }`}
               >
@@ -622,13 +629,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                         }`}
                       >
                         <Icon
-                          className="h-5 w-5"
+                          key={`${activeTo}-${navTap}`}
+                          className="foc-nav-icon h-5 w-5"
                           strokeWidth={isActive ? 2.1 : 1.75}
                           aria-hidden="true"
                         />
                       </span>
                       <span
-                        className={`truncate ${isActive ? "font-semibold" : ""}`}
+                        className={`foc-nav-label truncate ${isActive ? "font-semibold" : ""}`}
                       >
                         {item.shortLabel}
                       </span>
@@ -642,11 +650,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => {
+                setNavTap((n) => n + 1);
                 setMobileMenuOpen((prev) => !prev);
                 window.scrollTo({ top: 0 });
               }}
+              aria-label="Mais"
               aria-expanded={mobileMenuOpen}
-              className={`flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium ${
+              className={`foc-nav-target flex min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium ${
                 mobileMenuOpen || moreActive
                   ? "text-brand-ink"
                   : "text-ink-secondary"
@@ -658,12 +668,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }`}
               >
                 <MoreHorizontal
-                  className="h-5 w-5"
+                  key={`${activeTo}-${navTap}`}
+                  className="foc-nav-icon h-5 w-5"
                   strokeWidth={ICON_STROKE}
                   aria-hidden="true"
                 />
               </span>
-              <span>Mais</span>
+              <span className="foc-nav-label">Mais</span>
             </button>
           )}
         </div>

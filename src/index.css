@@ -182,3 +182,17 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Mobile navigation keeps its touch area even when labels fold away. */
+.foc-nav-target { min-height: 56px; transition: min-height 180ms ease-out, color 150ms ease-out; }
+.foc-nav-label { max-height: 18px; opacity: 1; transition: max-height 180ms ease-out, opacity 120ms ease-out; }
+.foc-bottom-nav[data-compact="true"] .foc-nav-target { min-height: 44px; gap: 0; }
+.foc-bottom-nav[data-compact="true"] .foc-nav-label { max-height: 0; opacity: 0; overflow: hidden; }
+.foc-nav-target:focus-visible { outline: 2px solid var(--color-brand-ink); outline-offset: -3px; border-radius: var(--radius-control); }
+.foc-nav-target[aria-current="page"] .foc-nav-icon,
+.foc-nav-target[aria-expanded="true"] .foc-nav-icon { animation: foc-nav-select 200ms ease-out; }
+@keyframes foc-nav-select { from { transform: scale(.88); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .foc-nav-target, .foc-nav-label { transition: none; }
+  .foc-nav-target .foc-nav-icon { animation: none; }
+}
