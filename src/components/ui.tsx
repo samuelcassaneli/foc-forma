@@ -237,7 +237,7 @@ export function Tabs<T extends string>({
   label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-line">
+    <div role="tablist" aria-label={label} className="scrollbar-none flex gap-1 overflow-x-auto border-b border-line">
       {tabs.map((t) => {
         const active = t.key === value;
         return (
@@ -421,8 +421,8 @@ export function EmptyState({
       >
         <Icon className={compact ? 'h-5 w-5' : 'h-6 w-6'} strokeWidth={ICON_STROKE} aria-hidden="true" />
       </span>
-      <p className={`font-semibold text-ink ${compact ? 'text-sm' : ''}`}>{title}</p>
-      {description && <p className="max-w-sm text-sm text-ink-secondary">{description}</p>}
+      <p className={`text-balance font-semibold text-ink ${compact ? 'text-sm' : ''}`}>{title}</p>
+      {description && <p className="max-w-sm text-pretty text-sm text-ink-secondary">{description}</p>}
       {action && <div className="mt-1">{action}</div>}
     </div>
   );
@@ -543,7 +543,7 @@ export function WeekBars({
               className={`w-full max-w-7 rounded-md transition-[height] duration-300 ${
                 d.isToday ? 'bg-brand' : d.value > 0 ? 'bg-chart-muted' : 'bg-surface-sunken'
               }`}
-              style={{ height: `${Math.max(6, (d.value / max) * 72)}px` }}
+              style={{ height: d.value > 0 ? `${Math.max(8, (d.value / max) * 72)}px` : '2px' }}
             />
           </div>
         ))}

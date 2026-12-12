@@ -18,6 +18,7 @@ import { CpfConsentFields } from '../components/CpfConsentFields';
 import { appPath } from '../lib/appBase';
 import { CPF_CONSENT_MESSAGE, CPF_INVALID_MESSAGE, isValidCpf } from '../domain/cpf';
 import { isTurnstileEnabled } from '../lib/turnstile';
+import { PasswordInput } from '../components/shell/PasswordInput';
 
 export function StudentInvitePage() {
   const { token = '' } = useParams();
@@ -418,9 +419,8 @@ export function StudentInvitePage() {
                 label={authAction === 'create' ? 'Crie sua senha' : 'Sua senha'}
                 htmlFor="invite-password"
               >
-                <TextInput
+                <PasswordInput
                   id="invite-password"
-                  type="password"
                   required
                   minLength={authAction === 'create' ? 8 : undefined}
                   value={password}
@@ -432,9 +432,8 @@ export function StudentInvitePage() {
 
               {authAction === 'create' && (
                 <Field label="Confirme sua senha" htmlFor="invite-password-confirm">
-                  <TextInput
+                  <PasswordInput
                     id="invite-password-confirm"
-                    type="password"
                     required
                     minLength={8}
                     value={confirmPassword}

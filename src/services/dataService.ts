@@ -1615,6 +1615,24 @@ export const dataService = {
       let { data, error } = await supabase.from('exercises').select('*').order('name_pt');
       if (error) throw new Error(error.message);
 
+      // O RLS deixa o admin (e conta dupla aluna de outro personal) ver catálogos de vários
+      // personais; o escopo certo é: globais + o do próprio personal (ou o personal do aluno).
+      let allowedTrainerIds: Set<string> | null = null;
+      if (actor.role === 'personal') {
+        allowedTrainerIds = new Set([actor.id]);
+      } else if (actor.role === 'aluno') {
+        try {
+          const mine = await this.listStudents(actor);
+          allowedTrainerIds = new Set(mine.map((s) => s.trainerId));
+        } catch {
+          allowedTrainerIds = null;
+        }
+      }
+      if (allowedTrainerIds && data) {
+        const allowed = allowedTrainerIds;
+        data = data.filter((r) => !r.trainer_id || allowed.has(r.trainer_id));
+      }
+
       // Semeia catálogo base pt-BR no primeiro acesso do personal trainer com UUIDs reais
       if ((!data || data.length === 0) && actor.role === 'personal') {
         const seedRows = BASE_EXERCISES_CATALOG.map((ex) => ({

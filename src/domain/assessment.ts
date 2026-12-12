@@ -1,4 +1,4 @@
-import { ageInYears } from './birthDate';
+import { ageInYears, isPlausibleBirthDate } from './birthDate';
 import type {
   AssessmentProtocol,
   BodyCompositionResult,
@@ -22,7 +22,9 @@ export function calculateAge(birthDate: string, referenceDate?: string): number 
 
 /** "28 anos · Feminino" com a idade real; o que não foi informado aparece como "não informado". */
 export function formatAgeSex(birthDate?: string, sex?: Sex, referenceDate?: string): string {
-  const years = birthDate ? ageInYears(birthDate, referenceDate) : null;
+  // Data ausente ou implausível (ex.: hoje) não vira "0 anos": aparece como não informada
+  const years =
+    birthDate && isPlausibleBirthDate(birthDate, referenceDate) ? ageInYears(birthDate, referenceDate) : null;
   const age =
     years === null
       ? 'Nascimento não informado'

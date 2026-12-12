@@ -554,7 +554,13 @@ export function WorkoutsBuilderPage() {
                   <h3 className="font-display text-sm font-bold text-ink">
                     {tpl.title}
                   </h3>
-                  <p className="mt-1 text-xs text-ink-secondary">{tpl.summary}</p>
+                  <p className="mt-1 line-clamp-3 min-h-[3.75rem] text-xs text-ink-secondary">
+                    {tpl.summary}
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-ink-muted">
+                    {tpl.days.length} {tpl.days.length === 1 ? "treino" : "treinos"} ·{" "}
+                    {tpl.days.reduce((n, d) => n + d.exercises.length, 0)} exercícios
+                  </p>
                 </div>
                 <Button
                   type="button"
@@ -611,7 +617,7 @@ export function WorkoutsBuilderPage() {
                 onClick={() => setShowTemplates((prev) => !prev)}
               >
                 <Layers className="h-4 w-4" aria-hidden="true" />
-                Modelos ({templates.length})
+                Meus modelos salvos ({templates.length})
               </Button>
               {plan && (
                 <Button
@@ -702,9 +708,12 @@ export function WorkoutsBuilderPage() {
                         <h3 className="font-display text-sm font-bold text-ink">
                           {tpl.title}
                         </h3>
-                        <p className="text-xs text-ink-secondary">
-                          {tpl.objective || "Sem objetivo"} · {tpl.days.length}{" "}
-                          divisão(ões)
+                        <p className="line-clamp-2 min-h-8 text-xs text-ink-secondary">
+                          {tpl.objective || "Sem objetivo"}
+                        </p>
+                        <p className="text-xs font-medium text-ink-muted">
+                          {tpl.days.length} {tpl.days.length === 1 ? "treino" : "treinos"} ·{" "}
+                          {tpl.days.reduce((n, d) => n + d.exercises.length, 0)} exercícios
                         </p>
                       </div>
                       <IconButton

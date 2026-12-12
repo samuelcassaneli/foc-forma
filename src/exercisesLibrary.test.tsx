@@ -75,6 +75,19 @@ beforeEach(() => {
 const openers = () => within(screen.getByRole('list')).getAllByRole('button', { name: /^Abrir / });
 
 describe('biblioteca de exercícios', () => {
+  it('deduplica exercícios repetidos (mesmo exercisedbId ou nome), preferindo o do personal', async () => {
+    vi.spyOn(dataService, 'listExercises').mockResolvedValue([
+      ex({ id: 'g1', trainerId: 'outro', namePt: 'Supino Reto', exercisedbId: 'X1' }),
+      ex({ id: 'm1', trainerId: 'tr-1', namePt: 'Supino Reto', exercisedbId: 'X1', mediaUrl: '/a.gif', mediaType: 'gif' }),
+      ex({ id: 'g2', trainerId: undefined, namePt: 'supino  reto ' }),
+      ex({ id: 'a1', trainerId: 'tr-1', namePt: 'Agachamento Livre' }),
+    ]);
+    renderPage();
+    await screen.findByRole('button', { name: 'Abrir Agachamento Livre' }, { timeout: 8000 });
+    expect(openers()).toHaveLength(2);
+    expect(screen.getByText('2 exercícios')).toBeInTheDocument();
+  });
+
   it('mostra a grade com contador e filtra por busca', async () => {
     renderPage();
     await screen.findByRole('button', { name: 'Abrir Supino Reto' }, { timeout: 8000 });

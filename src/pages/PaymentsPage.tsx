@@ -49,6 +49,7 @@ export function PaymentsPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [payments, setPayments] = useState<StudentPayment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [migrationWarning, setMigrationWarning] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<'todos' | PaymentStatus>('todos');
   const [showForm, setShowForm] = useState(false);
@@ -75,28 +76,33 @@ export function PaymentsPage() {
     if (!user) return;
     setLoading(true);
     setMigrationWarning(null);
-    try {
-      const [stList, payList] = await Promise.all([
-        dataService.listStudents(user),
-        dataService.listPayments(user),
-      ]);
+    setLoadFailed(false);
+    // Alunos e cobranças carregam separados: falha em uma não esvazia a outra
+    // (antes, erro em listPayments zerava os alunos e mostrava "Nenhum aluno cadastrado").
+    const [stRes, payRes] = await Promise.allSettled([
+      dataService.listStudents(user),
+      dataService.listPayments(user),
+    ]);
+    if (stRes.status === 'fulfilled') {
       // Sem cobrança para si mesmo: a própria ficha de aluno (conta dupla) fica fora da lista
-      const billable = stList.filter((s) => !isOwnStudentRecord(user, s));
+      const billable = stRes.value.filter((s) => !isOwnStudentRecord(user, s));
       setStudents(billable);
-      setPayments(payList);
-      if (!studentId && billable[0]) {
-        setStudentId(billable[0].id);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erro ao carregar pagamentos.';
+      if (!studentId && billable[0]) setStudentId(billable[0].id);
+    }
+    if (payRes.status === 'fulfilled') setPayments(payRes.value);
+    const failed = [stRes, payRes].find((r) => r.status === 'rejected') as
+      | PromiseRejectedResult
+      | undefined;
+    if (failed) {
+      const msg = failed.reason instanceof Error ? failed.reason.message : 'Erro ao carregar pagamentos.';
       if (msg.includes('003_priority_high_features.sql')) {
         setMigrationWarning(msg);
       } else {
+        setLoadFailed(true);
         toast.error('Erro ao carregar financeiro', msg);
       }
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -313,16 +319,24 @@ export function PaymentsPage() {
           <Card className="p-4">
             <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
               <span>Inadimplentes ({summary.overdueCount})</span>
-              <AlertCircle className="h-4 w-4 text-danger" aria-hidden="true" />
+              <AlertCircle
+                className={`h-4 w-4 ${summary.overdueCents > 0 ? 'text-danger' : 'text-ink-muted'}`}
+                aria-hidden="true"
+              />
             </div>
-            <p className="mt-2 font-display text-2xl font-bold text-danger">
+            <p
+              data-testid="overdue-total"
+              className={`mt-2 font-display text-2xl font-bold ${
+                summary.overdueCents > 0 ? 'text-danger' : 'text-ink'
+              }`}
+            >
               {formatBrl(summary.overdueCents)}
             </p>
           </Card>
         </section>
       )}
 
-      {isTrainer && !loading && students.length === 0 && !migrationWarning ? (
+      {isTrainer && !loading && students.length === 0 && !migrationWarning && !loadFailed ? (
         <EmptyStudentState
           title="Nenhum aluno cadastrado para controle financeiro"
           description="Cadastre seu primeiro aluno para lançar mensalidades, acompanhar adimplência e liberar pagamento via Pix no app do aluno."
@@ -443,9 +457,11 @@ export function PaymentsPage() {
       {!loading && !migrationWarning && (isTrainer ? students.length > 0 : true) && (
         filteredPayments.length === 0 ? (
           <Card className="px-5">
-<EmptyState icon={CreditCard} title={<>Nenhuma cobrança encontrada</>} description={<>
+<EmptyState icon={CreditCard} title={<>{isTrainer && filterStatus === 'todos' ? 'Nenhuma cobrança ainda' : 'Nenhuma cobrança encontrada'}</>} description={<>
               {isTrainer
-                ? 'Clique em "Nova cobrança" para lançar a mensalidade de um aluno.'
+                ? filterStatus === 'todos'
+                  ? 'Nenhuma cobrança ainda — lance a primeira mensalidade.'
+                  : 'Nenhuma cobrança com este status.'
                 : 'Nenhuma mensalidade pendente ou registrada no momento.'}
             </>} />
 </Card>

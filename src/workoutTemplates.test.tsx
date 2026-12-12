@@ -282,3 +282,12 @@ describe("Treinos sem alunos: modelos prontos em pré-visualização", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("Contagem dos modelos prontos", () => {
+  it("total de exercicios de cada modelo vem do proprio modelo (nunca 0)", () => {
+    for (const tpl of READY_WORKOUT_TEMPLATES) {
+      const total = tpl.days.reduce((n, d) => n + d.exercises.length, 0);
+      expect(total).toBeGreaterThan(0);
+    }
+  });
+});

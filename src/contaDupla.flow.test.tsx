@@ -131,7 +131,7 @@ describe('Conta dupla — bom senso na própria ficha', () => {
     window.localStorage.setItem('foc_access_mode:tr-1', 'personal');
     renderAs(DUAL, '/app/personal/pagamentos');
     // Espera a lista de alunos carregar (sem alunos o botão só avisa "cadastre um aluno")
-    await screen.findByText(/Nenhuma cobrança encontrada/i, undefined, { timeout: 4000 });
+    await screen.findAllByText(/Nenhuma cobrança ainda/i, undefined, { timeout: 4000 });
     fireEvent.click(screen.getByRole('button', { name: /Nova cobrança/i }));
     const select = (await screen.findByLabelText(/^Aluno$/, undefined, { timeout: 4000 })) as HTMLSelectElement;
     const options = within(select).getAllByRole('option').map((o) => o.textContent);

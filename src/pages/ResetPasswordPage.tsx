@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import { dataService } from '../services/dataService';
 import { appPath } from '../lib/appBase';
-import { BrandMark, Button, Card, Field, TextInput } from '../components/ui';
+import { BrandMark, Button, Card, Field } from '../components/ui';
 import { linkButtonClass } from '../components/public/linkStyles';
+import { PasswordInput } from '../components/shell/PasswordInput';
 
 type Stage = 'checking' | 'ready' | 'invalid';
 
@@ -88,9 +89,8 @@ export function ResetPasswordPage() {
               Crie uma senha nova. Depois você entra de novo com ela em todos os aparelhos.
             </p>
             <Field label="Nova senha" htmlFor="rp-new" helper="Mínimo de 8 caracteres.">
-              <TextInput
+              <PasswordInput
                 id="rp-new"
-                type="password"
                 required
                 minLength={8}
                 autoComplete="new-password"
@@ -99,9 +99,8 @@ export function ResetPasswordPage() {
               />
             </Field>
             <Field label="Confirme a nova senha" htmlFor="rp-confirm">
-              <TextInput
+              <PasswordInput
                 id="rp-confirm"
-                type="password"
                 required
                 minLength={8}
                 autoComplete="new-password"

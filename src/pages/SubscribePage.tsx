@@ -12,6 +12,7 @@ import { CPF_CONSENT_MESSAGE, CPF_INVALID_MESSAGE, isValidCpf } from '../domain/
 import { isTurnstileEnabled } from '../lib/turnstile';
 import { PhoneInput } from '../components/PhoneInput';
 import { assertValidPhone } from '../domain/phone';
+import { PasswordInput } from '../components/shell/PasswordInput';
 
 export function SubscribePage() {
   const { user, signUpPersonal } = useAuth();
@@ -221,9 +222,8 @@ export function SubscribePage() {
                   htmlFor="sub-pass"
                   helper="Mínimo de 8 caracteres. O painel é liberado assim que a assinatura (ou o teste grátis) começar."
                 >
-                  <TextInput
+                  <PasswordInput
                     id="sub-pass"
-                    type="password"
                     required
                     minLength={8}
                     value={password}

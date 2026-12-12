@@ -35,7 +35,12 @@ import {
 import { formatBrlFromCents } from '../../lib/billingConfig';
 import { UserActionsPanel } from '../../components/admin/UserActionsPanel';
 import { UserActivityTimeline } from '../../components/admin/UserActivityTimeline';
-import { activityTone, formatDateTimePtBr } from '../../components/admin/adminFormat';
+import {
+  activityTone,
+  countLabel,
+  formatDateTimePtBr,
+  formatDecimalPtBr,
+} from '../../components/admin/adminFormat';
 import { dataService } from '../../services/dataService';
 import { NotificationSettingsCard } from '../../components/NotificationSettingsCard';
 import type { ActivityEventType, AdminOverviewPayload } from '../../types/domain';
@@ -252,7 +257,7 @@ export function AdminDashboardPage() {
     return (
       <ErrorState
         title="Não foi possível carregar o painel do administrador"
-        description={error || 'Verifique se a migração 006_admin_panel_and_logs.sql foi aplicada.'}
+        description={error || 'Não foi possível ler os dados da plataforma. Tente novamente em instantes.'}
         onRetry={() => void loadOverview(true)}
       />
     );
@@ -269,7 +274,7 @@ export function AdminDashboardPage() {
             </h1>
             <StatusBadge tone="brand">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Acesso Admin (RLS)
+              Acesso restrito ao dono
             </StatusBadge>
           </div>
           <p className="mt-1 text-sm text-ink-secondary">
@@ -303,9 +308,9 @@ export function AdminDashboardPage() {
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            Algumas tabelas ainda não foram criadas no Supabase:{' '}
-            <strong>{payload.missingTables.join(', ')}</strong>. Execute as migrações pendentes no
-            SQL Editor para habilitar 100% dos indicadores e logs.
+            Alguns recursos do painel ainda não estão ativados no servidor, então parte dos
+            indicadores e do histórico pode aparecer vazia. Peça a atualização do banco para
+            liberar tudo.
           </span>
         </div>
       )}
@@ -318,18 +323,18 @@ export function AdminDashboardPage() {
         <StatTile
           label="Total personais"
           value={snapshot.totalPersonals}
-          hint={`${snapshot.activePersonals} ativo(s)`}
+          hint={countLabel(snapshot.activePersonals, 'ativo', 'ativos')}
           icon={Users}
         />
         <StatTile
           label="Total alunos"
           value={snapshot.totalStudents}
-          hint={`${snapshot.activeStudents} ativos · ${snapshot.pendingInvites} convites`}
+          hint={`${countLabel(snapshot.activeStudents, 'ativo', 'ativos')} · ${countLabel(snapshot.pendingInvites, 'convite', 'convites')}`}
           icon={Users}
         />
         <StatTile
           label="Média alunos/personal"
-          value={snapshot.avgStudentsPerPersonal.toFixed(1)}
+          value={formatDecimalPtBr(snapshot.avgStudentsPerPersonal)}
           hint="Base ativa vinculada"
           tone="brand"
         />
@@ -415,8 +420,8 @@ export function AdminDashboardPage() {
                 {formatBrl(snapshot.saasMrrCents)}
               </p>
               <p className="text-[11px] text-ink-secondary tabular-nums">
-                {snapshot.payingPersonals} pagante(s) · {snapshot.activePersonals} personal(is)
-                ativo(s)
+                {countLabel(snapshot.payingPersonals, 'pagante', 'pagantes')} ·{' '}
+                {countLabel(snapshot.activePersonals, 'personal ativo', 'personais ativos')}
               </p>
             </Card>
 
@@ -426,7 +431,7 @@ export function AdminDashboardPage() {
                 {formatBrl(snapshot.monthReceivedCents)}
               </p>
               <p className="text-[11px] text-ink-secondary">
-                Mensalidades quitadas em `student_payments`
+                Mensalidades dos alunos quitadas neste mês
               </p>
             </Card>
 
@@ -436,8 +441,12 @@ export function AdminDashboardPage() {
                 {formatBrl(snapshot.overduePaymentsCents)}
               </p>
               <p className="text-[11px] text-ink-secondary tabular-nums">
-                {snapshot.overduePaymentsCount} cobrança(s) vencida(s) · {snapshot.saasOverdueCount}{' '}
-                assinatura(s) B2B
+                {countLabel(snapshot.overduePaymentsCount, 'cobrança vencida', 'cobranças vencidas')} ·{' '}
+                {countLabel(
+                  snapshot.saasOverdueCount,
+                  'assinatura de personal em atraso',
+                  'assinaturas de personais em atraso'
+                )}
               </p>
             </Card>
           </div>
@@ -823,7 +832,7 @@ export function AdminDashboardPage() {
                       </td>
                       <td className="px-4 py-3 text-ink-secondary">
                         {row.role === 'personal'
-                          ? `${row.studentsCount ?? 0} aluno(s)`
+                          ? countLabel(row.studentsCount ?? 0, 'aluno', 'alunos')
                           : row.linkedTrainerName || '—'}
                       </td>
                       <td className="px-4 py-3">

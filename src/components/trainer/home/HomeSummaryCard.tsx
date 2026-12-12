@@ -1,4 +1,5 @@
-import { Card, ProgressRing, WeekBars } from '../../ui';
+import { CalendarDays } from 'lucide-react';
+import { Card, ICON_STROKE, ProgressRing, WeekBars } from '../../ui';
 
 const WEEKDAY = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
@@ -17,6 +18,7 @@ export function HomeSummaryCard({
   total: number;
   week: Array<{ date: string; count: number; isToday: boolean }>;
 }) {
+  const weekTotal = week.reduce((acc, d) => acc + d.count, 0);
   return (
     <Card as="section" aria-label="Resumo do dia" className="p-5">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
@@ -37,15 +39,31 @@ export function HomeSummaryCard({
           </div>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="mb-2 text-xs font-semibold text-ink-secondary">Turma nos últimos 7 dias</p>
-          <WeekBars
-            label="Alunos que treinaram por dia na última semana"
-            days={week.map((d) => ({
-              label: weekdayLetter(d.date),
-              value: d.count,
-              isToday: d.isToday,
-            }))}
-          />
+          <p className="text-xs font-semibold text-ink-secondary">Turma nos últimos 7 dias</p>
+          <p className="mb-2 text-[11px] text-ink-muted">Alunos que treinaram por dia</p>
+          {weekTotal === 0 ? (
+            <div
+              role="status"
+              className="flex min-h-24 items-center gap-3 rounded-card border border-dashed border-border bg-surface-subtle px-4 py-3"
+            >
+              <CalendarDays className="h-5 w-5 shrink-0 text-ink-muted" strokeWidth={ICON_STROKE} aria-hidden="true" />
+              <p className="text-sm text-ink-secondary">
+                <span className="font-semibold text-ink">Ainda sem treinos nesta semana.</span> Os
+                check-ins dos alunos aparecem aqui.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-card bg-surface-subtle px-3 pb-2 pt-3">
+              <WeekBars
+                label="Alunos que treinaram por dia na última semana"
+                days={week.map((d) => ({
+                  label: weekdayLetter(d.date),
+                  value: d.count,
+                  isToday: d.isToday,
+                }))}
+              />
+            </div>
+          )}
         </div>
       </div>
     </Card>

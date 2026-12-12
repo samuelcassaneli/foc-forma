@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BadgeCheck,
   CalendarClock,
@@ -21,11 +21,11 @@ import {
   Users,
   WifiOff,
   X,
-} from 'lucide-react';
-import { BillingAlertsBanner } from './BillingAlertsBanner';
-import { AccessModeMenuButton } from './AccessModeSwitch';
-import { useAuth } from '../context/AuthContext';
-import { Avatar, BrandMark, ICON_STROKE } from './ui';
+} from "lucide-react";
+import { BillingAlertsBanner } from "./BillingAlertsBanner";
+import { AccessModeMenuButton } from "./AccessModeSwitch";
+import { useAuth } from "../context/AuthContext";
+import { Avatar, BrandMark, ICON_STROKE } from "./ui";
 
 interface NavItem {
   to: string;
@@ -35,91 +35,250 @@ interface NavItem {
 }
 
 const TRAINER_NAV: NavItem[] = [
-  { to: '/app/personal', label: 'Início', shortLabel: 'Início', icon: LayoutDashboard },
-  { to: '/app/personal/alunos', label: 'Alunos', shortLabel: 'Alunos', icon: Users },
-  { to: '/app/personal/consultorias', label: 'Consultorias', shortLabel: 'Consultoria', icon: CalendarClock },
-  { to: '/app/personal/treinos', label: 'Treinos', shortLabel: 'Treinos', icon: Dumbbell },
-  { to: '/app/personal/exercicios', label: 'Exercícios', shortLabel: 'Exercícios', icon: Library },
-  { to: '/app/personal/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
-  { to: '/app/personal/evolucao', label: 'Evolução', shortLabel: 'Evolução', icon: TrendingUp },
-  { to: '/app/personal/comunidade', label: 'Comunidade', shortLabel: 'Turma', icon: MessageSquareHeart },
-  { to: '/app/personal/em-casa', label: 'Treino em Casa', shortLabel: 'Em Casa', icon: Radio },
-  { to: '/app/personal/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
-  { to: '/app/personal/perfil-publico', label: 'Perfil Público', shortLabel: 'Perfil', icon: Globe },
-  { to: '/app/personal/assinatura', label: 'Minha Assinatura', shortLabel: 'Assinatura', icon: BadgeCheck },
-  { to: '/app/personal/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
+  {
+    to: "/app/personal",
+    label: "Início",
+    shortLabel: "Início",
+    icon: LayoutDashboard,
+  },
+  {
+    to: "/app/personal/alunos",
+    label: "Alunos",
+    shortLabel: "Alunos",
+    icon: Users,
+  },
+  {
+    to: "/app/personal/consultorias",
+    label: "Consultorias",
+    shortLabel: "Consultoria",
+    icon: CalendarClock,
+  },
+  {
+    to: "/app/personal/treinos",
+    label: "Treinos",
+    shortLabel: "Treinos",
+    icon: Dumbbell,
+  },
+  {
+    to: "/app/personal/exercicios",
+    label: "Exercícios",
+    shortLabel: "Exercícios",
+    icon: Library,
+  },
+  {
+    to: "/app/personal/avaliacoes",
+    label: "Avaliações",
+    shortLabel: "Avaliações",
+    icon: ClipboardCheck,
+  },
+  {
+    to: "/app/personal/evolucao",
+    label: "Evolução",
+    shortLabel: "Evolução",
+    icon: TrendingUp,
+  },
+  {
+    to: "/app/personal/comunidade",
+    label: "Comunidade",
+    shortLabel: "Turma",
+    icon: MessageSquareHeart,
+  },
+  {
+    to: "/app/personal/em-casa",
+    label: "Treino em Casa",
+    shortLabel: "Em Casa",
+    icon: Radio,
+  },
+  {
+    to: "/app/personal/pagamentos",
+    label: "Pagamentos",
+    shortLabel: "Pagar",
+    icon: CreditCard,
+  },
+  {
+    to: "/app/personal/perfil-publico",
+    label: "Perfil Público",
+    shortLabel: "Perfil",
+    icon: Globe,
+  },
+  {
+    to: "/app/personal/assinatura",
+    label: "Minha Assinatura",
+    shortLabel: "Assinatura",
+    icon: BadgeCheck,
+  },
+  {
+    to: "/app/personal/senha",
+    label: "Alterar senha",
+    shortLabel: "Senha",
+    icon: KeyRound,
+  },
 ];
 
 // Simplificação (11/dez): só o essencial à vista; o resto fica em "Mais" (nada removido)
-const TRAINER_PRIMARY = ['/app/personal', '/app/personal/alunos', '/app/personal/treinos'];
-
-const STUDENT_NAV: NavItem[] = [
-  { to: '/app/aluno', label: 'Meu Treino', shortLabel: 'Treino', icon: Dumbbell },
-  { to: '/app/aluno/evolucao', label: 'Evolução e Medalhas', shortLabel: 'Evolução', icon: TrendingUp },
-  { to: '/app/aluno/consultorias', label: 'Minhas consultorias', shortLabel: 'Consultoria', icon: CalendarClock },
-  { to: '/app/aluno/em-casa', label: 'Treino em Casa', shortLabel: 'Em Casa', icon: Radio },
-  { to: '/app/aluno/comunidade', label: 'Comunidade', shortLabel: 'Turma', icon: MessageSquareHeart },
-  { to: '/app/aluno/avaliacoes', label: 'Avaliações', shortLabel: 'Avaliações', icon: ClipboardCheck },
-  { to: '/app/aluno/pagamentos', label: 'Pagamentos', shortLabel: 'Pagar', icon: CreditCard },
-  { to: '/app/aluno/privacidade', label: 'Privacidade LGPD', shortLabel: 'LGPD', icon: ShieldCheck },
-  { to: '/app/aluno/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
+const TRAINER_PRIMARY = [
+  "/app/personal",
+  "/app/personal/alunos",
+  "/app/personal/treinos",
 ];
 
-const STUDENT_PRIMARY = ['/app/aluno', '/app/aluno/evolucao', '/app/aluno/consultorias'];
+const STUDENT_NAV: NavItem[] = [
+  {
+    to: "/app/aluno",
+    label: "Meu Treino",
+    shortLabel: "Treino",
+    icon: Dumbbell,
+  },
+  {
+    to: "/app/aluno/evolucao",
+    label: "Evolução e Medalhas",
+    shortLabel: "Evolução",
+    icon: TrendingUp,
+  },
+  {
+    to: "/app/aluno/consultorias",
+    label: "Minhas consultorias",
+    shortLabel: "Consultoria",
+    icon: CalendarClock,
+  },
+  {
+    to: "/app/aluno/em-casa",
+    label: "Treino em Casa",
+    shortLabel: "Em Casa",
+    icon: Radio,
+  },
+  {
+    to: "/app/aluno/comunidade",
+    label: "Comunidade",
+    shortLabel: "Turma",
+    icon: MessageSquareHeart,
+  },
+  {
+    to: "/app/aluno/avaliacoes",
+    label: "Avaliações",
+    shortLabel: "Avaliações",
+    icon: ClipboardCheck,
+  },
+  {
+    to: "/app/aluno/pagamentos",
+    label: "Pagamentos",
+    shortLabel: "Pagar",
+    icon: CreditCard,
+  },
+  {
+    to: "/app/aluno/privacidade",
+    label: "Privacidade LGPD",
+    shortLabel: "LGPD",
+    icon: ShieldCheck,
+  },
+  {
+    to: "/app/aluno/senha",
+    label: "Alterar senha",
+    shortLabel: "Senha",
+    icon: KeyRound,
+  },
+];
+
+const STUDENT_PRIMARY = [
+  "/app/aluno",
+  "/app/aluno/evolucao",
+  "/app/aluno/consultorias",
+];
 
 // Menu "Mais" em seções curtas (nada removido; itens sem grupo caem em "Outros")
 const MORE_GROUPS: Array<{ title: string; paths: string[] }> = [
-  { title: 'Agenda', paths: ['/app/personal/consultorias'] },
+  { title: "Agenda", paths: ["/app/personal/consultorias"] },
   {
-    title: 'Meu negócio',
-    paths: ['/app/personal/pagamentos', '/app/personal/perfil-publico', '/app/personal/assinatura'],
-  },
-  {
-    title: 'Conteúdo',
+    title: "Meu negócio",
     paths: [
-      '/app/personal/exercicios',
-      '/app/personal/avaliacoes',
-      '/app/personal/evolucao',
-      '/app/personal/comunidade',
-      '/app/personal/em-casa',
+      "/app/personal/pagamentos",
+      "/app/personal/perfil-publico",
+      "/app/personal/assinatura",
     ],
   },
   {
-    title: 'Meu treino',
-    paths: ['/app/aluno/avaliacoes', '/app/aluno/em-casa', '/app/aluno/comunidade'],
+    title: "Conteúdo",
+    paths: [
+      "/app/personal/exercicios",
+      "/app/personal/avaliacoes",
+      "/app/personal/evolucao",
+      "/app/personal/comunidade",
+      "/app/personal/em-casa",
+    ],
   },
   {
-    title: 'Conta',
+    title: "Meu treino",
     paths: [
-      '/app/personal/senha',
-      '/app/aluno/pagamentos',
-      '/app/aluno/privacidade',
-      '/app/aluno/senha',
-      '/app/admin/senha',
+      "/app/aluno/avaliacoes",
+      "/app/aluno/em-casa",
+      "/app/aluno/comunidade",
+    ],
+  },
+  {
+    title: "Conta",
+    paths: [
+      "/app/personal/senha",
+      "/app/aluno/pagamentos",
+      "/app/aluno/privacidade",
+      "/app/aluno/senha",
+      "/app/admin/senha",
     ],
   },
 ];
 
-function groupMoreItems(items: NavItem[]): Array<{ title: string; items: NavItem[] }> {
+function groupMoreItems(
+  items: NavItem[],
+): Array<{ title: string; items: NavItem[] }> {
   const groups = MORE_GROUPS.map((g) => ({
     title: g.title,
     items: g.paths
       .map((path) => items.find((item) => item.to === path))
       .filter((item): item is NavItem => Boolean(item)),
   })).filter((g) => g.items.length > 0);
-  const grouped = new Set(groups.flatMap((g) => g.items.map((item) => item.to)));
+  const grouped = new Set(
+    groups.flatMap((g) => g.items.map((item) => item.to)),
+  );
   const rest = items.filter((item) => !grouped.has(item.to));
-  return rest.length > 0 ? [...groups, { title: 'Outros', items: rest }] : groups;
+  return rest.length > 0
+    ? [...groups, { title: "Outros", items: rest }]
+    : groups;
 }
 
+/** Único item ativo por rota: o caminho mais específico (maior prefixo) entre todos os itens. */
+export function resolveActiveNav(
+  pathname: string,
+  items: NavItem[],
+): string | null {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  let best: string | null = null;
+  for (const item of items) {
+    if (clean === item.to || clean.startsWith(`${item.to}/`)) {
+      if (!best || item.to.length > best.length) best = item.to;
+    }
+  }
+  return best;
+}
+
+// Entrada de tela: só deslocamento leve, nunca parte de opacidade 0 (evita o "apagão" ao trocar de tela)
+
 const SIDE_ITEM =
-  'flex min-h-11 items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]';
-const SIDE_ACTIVE = 'bg-brand-soft text-brand-ink';
-const SIDE_IDLE = 'text-ink-secondary hover:bg-surface-subtle hover:text-ink';
+  "flex min-h-11 items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]";
+const SIDE_ACTIVE = "bg-brand-soft text-brand-ink";
+const SIDE_IDLE = "text-ink-secondary hover:bg-surface-subtle hover:text-ink";
 
 const ADMIN_NAV: NavItem[] = [
-  { to: '/app/admin', label: 'Painel Admin', shortLabel: 'Admin', icon: ShieldCheck },
-  { to: '/app/admin/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
+  {
+    to: "/app/admin",
+    label: "Painel Admin",
+    shortLabel: "Admin",
+    icon: ShieldCheck,
+  },
+  {
+    to: "/app/admin/senha",
+    label: "Alterar senha",
+    shortLabel: "Senha",
+    icon: KeyRound,
+  },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -131,69 +290,85 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (!user) return null;
 
-  const isAdmin = user.role === 'admin';
-  const isTrainer = user.role === 'personal';
+  const isAdmin = user.role === "admin";
+  const isTrainer = user.role === "personal";
   // Aluno de si mesmo (conta dupla): sem cobrança para si, então sem Pagamentos
   const studentNav = user.selfCoached
-    ? STUDENT_NAV.filter((item) => item.to !== '/app/aluno/pagamentos')
+    ? STUDENT_NAV.filter((item) => item.to !== "/app/aluno/pagamentos")
     : STUDENT_NAV;
   const navItems = isAdmin ? ADMIN_NAV : isTrainer ? TRAINER_NAV : studentNav;
-  const primaryOrder = isAdmin ? ['/app/admin'] : isTrainer ? TRAINER_PRIMARY : STUDENT_PRIMARY;
+  const primaryOrder = isAdmin
+    ? ["/app/admin"]
+    : isTrainer
+      ? TRAINER_PRIMARY
+      : STUDENT_PRIMARY;
   const primaryItems = primaryOrder
     .map((to) => navItems.find((item) => item.to === to))
     .filter((item): item is NavItem => Boolean(item));
   const moreItems = navItems.filter((item) => !primaryOrder.includes(item.to));
-  const moreActive = moreItems.some(
-    (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
-  );
+  const activeTo = resolveActiveNav(location.pathname, navItems);
+  const moreActive = moreItems.some((item) => item.to === activeTo);
   const moreGroups = groupMoreItems(moreItems);
   const showMoreInSidebar = moreOpen || moreActive;
 
   const handleLogout = async () => {
     await signOut();
-    navigate('/app/entrar', { replace: true });
+    navigate("/app/entrar", { replace: true });
   };
 
   return (
     <div className="min-h-dvh bg-canvas text-ink md:flex">
       {/* Sidebar Desktop */}
-      <aside className="hidden border-r border-line bg-surface md:flex md:w-64 md:shrink-0 md:flex-col">
-        <div className="flex h-16 items-center border-b border-line px-5">
+      <aside className="hidden border-r border-line bg-surface md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:self-start">
+        <div className="flex h-16 shrink-0 items-center border-b border-line px-5">
           <BrandMark />
         </div>
 
-        <div className="px-4 pb-2 pt-4">
-          <div className="flex items-center gap-3 rounded-card border border-line bg-surface-subtle px-3 py-2.5">
+        <div className="shrink-0 px-4 pb-2 pt-4">
+          <div className="flex items-start gap-3 rounded-card border border-line bg-surface-subtle px-3 py-2.5">
             <Avatar name={user.fullName} src={user.avatarUrl} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-ink">{user.fullName}</p>
-              <p className="truncate text-xs text-ink-muted">
-                {isAdmin
-                  ? 'Área do Dono · Admin'
-                  : isTrainer
-                    ? 'Área do Personal Trainer'
-                    : user.accountRole
-                      ? 'Área do Aluno · sua conta de personal'
-                      : 'Área do Aluno'}
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 text-balance break-words text-sm font-semibold leading-snug text-ink">
+                {user.fullName}
               </p>
-              {user.cref && <p className="text-xs tabular-nums text-brand-ink">CREF {user.cref}</p>}
+              <p className="text-xs text-ink-muted">
+                {isAdmin
+                  ? "Área do Dono · Admin"
+                  : isTrainer
+                    ? "Área do Personal Trainer"
+                    : user.accountRole
+                      ? "Área do Aluno · sua conta de personal"
+                      : "Área do Aluno"}
+              </p>
+              {user.cref && (
+                <p className="text-xs tabular-nums text-brand-ink">
+                  CREF {user.cref}
+                </p>
+              )}
             </div>
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3" aria-label="Navegação principal">
+        <nav
+          className="flex-1 space-y-1 overflow-y-auto px-3 py-3"
+          aria-label="Navegação principal"
+        >
           {primaryItems.map((item) => {
             const Icon = item.icon;
             return (
-              <NavLink
+              <Link
                 key={item.to}
                 to={item.to}
-                end={item.to === '/app/personal' || item.to === '/app/aluno' || item.to === '/app/admin'}
-                className={({ isActive }) => `${SIDE_ITEM} ${isActive ? SIDE_ACTIVE : SIDE_IDLE}`}
+                aria-current={activeTo === item.to ? "page" : undefined}
+                className={`${SIDE_ITEM} ${activeTo === item.to ? SIDE_ACTIVE : SIDE_IDLE}`}
               >
-                <Icon className="h-5 w-5 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <Icon
+                  className="h-5 w-5 shrink-0"
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
                 <span>{item.label}</span>
-              </NavLink>
+              </Link>
             );
           })}
           {moreItems.length > 0 && !moreActive && (
@@ -203,8 +378,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setMoreOpen((v) => !v)}
               className={`${SIDE_ITEM} w-full ${SIDE_IDLE}`}
             >
-              <MoreHorizontal className="h-5 w-5 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
-              <span>{moreOpen ? 'Menos' : 'Mais'}</span>
+              <MoreHorizontal
+                className="h-5 w-5 shrink-0"
+                strokeWidth={ICON_STROKE}
+                aria-hidden="true"
+              />
+              <span>{moreOpen ? "Menos" : "Mais"}</span>
             </button>
           )}
           {showMoreInSidebar &&
@@ -216,24 +395,37 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   return (
-                    <NavLink
+                    <Link
                       key={item.to}
                       to={item.to}
-                      className={({ isActive }) => `${SIDE_ITEM} ${isActive ? SIDE_ACTIVE : SIDE_IDLE}`}
+                      aria-current={activeTo === item.to ? "page" : undefined}
+                      className={`${SIDE_ITEM} ${activeTo === item.to ? SIDE_ACTIVE : SIDE_IDLE}`}
                     >
-                      <Icon className="h-5 w-5 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                      <Icon
+                        className="h-5 w-5 shrink-0"
+                        strokeWidth={ICON_STROKE}
+                        aria-hidden="true"
+                      />
                       <span>{item.label}</span>
-                    </NavLink>
+                    </Link>
                   );
                 })}
               </div>
             ))}
         </nav>
 
-        <div className="space-y-1 border-t border-line p-3">
+        <div className="shrink-0 space-y-1 border-t border-line p-3">
           <AccessModeMenuButton tone="light" />
-          <button type="button" onClick={handleLogout} className={`${SIDE_ITEM} w-full ${SIDE_IDLE}`}>
-            <LogOut className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
+          <button
+            type="button"
+            onClick={handleLogout}
+            className={`${SIDE_ITEM} w-full ${SIDE_IDLE}`}
+          >
+            <LogOut
+              className="h-5 w-5"
+              strokeWidth={ICON_STROKE}
+              aria-hidden="true"
+            />
             <span>Sair da conta</span>
           </button>
         </div>
@@ -245,13 +437,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 backdrop-blur-sm md:hidden">
           <div className="flex items-center gap-2">
             <BrandMark compact />
-            <span className="font-display text-base font-bold text-ink">FOC Forma</span>
+            <span className="font-display text-base font-bold text-ink">
+              FOC Forma
+            </span>
           </div>
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu completo'}
+              aria-label={
+                mobileMenuOpen ? "Fechar menu" : "Abrir menu completo"
+              }
               aria-expanded={mobileMenuOpen}
               className="inline-flex h-11 w-11 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-subtle"
             >
@@ -277,41 +473,69 @@ export function AppShell({ children }: { children: ReactNode }) {
         {mobileMenuOpen && (
           <nav
             aria-label="Menu completo"
-            className="border-b border-line bg-surface px-4 py-3 shadow-card md:hidden"
+            className="sticky top-14 z-20 flex max-h-[calc(100dvh-3.5rem-4.5rem)] flex-col border-b border-line bg-surface shadow-card md:hidden"
           >
-            <div className="mb-2">
-              <AccessModeMenuButton tone="light" onDone={() => setMobileMenuOpen(false)} />
+            <div className="relative min-h-0 flex-1">
+              <div className="max-h-full overflow-y-auto overscroll-contain px-4 pb-6 pt-3 scrollbar-none">
+                <div className="space-y-3">
+                  {moreGroups.map((group) => (
+                    <section key={group.title} aria-label={group.title}>
+                      <h2 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                        {group.title}
+                      </h2>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const active = activeTo === item.to;
+                          return (
+                            <Link
+                              key={item.to}
+                              to={item.to}
+                              aria-current={active ? "page" : undefined}
+                              onClick={() => setMobileMenuOpen(false)}
+                              className={`flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-xs font-medium transition-colors ${
+                                active
+                                  ? "bg-brand-soft text-brand-ink"
+                                  : "text-ink hover:bg-surface-subtle"
+                              }`}
+                            >
+                              <Icon
+                                className="h-4 w-4 shrink-0"
+                                strokeWidth={ICON_STROKE}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">{item.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              </div>
+              {/* sombra sutil indica que há mais itens abaixo */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-surface to-transparent"
+              />
             </div>
-            <div className="space-y-3">
-              {moreGroups.map((group) => (
-                <section key={group.title} aria-label={group.title}>
-                  <h2 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                    {group.title}
-                  </h2>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <NavLink
-                          key={item.to}
-                          to={item.to}
-                          onClick={() => setMobileMenuOpen(false)}
-                          className={({ isActive }) =>
-                            `flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-xs font-medium transition-colors ${
-                              isActive
-                                ? 'bg-brand-soft text-brand-ink'
-                                : 'text-ink hover:bg-surface-subtle'
-                            }`
-                          }
-                        >
-                          <Icon className="h-4 w-4 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
-                          <span className="truncate">{item.label}</span>
-                        </NavLink>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))}
+            <div className="shrink-0 space-y-1 border-t border-line bg-surface px-4 py-2">
+              <AccessModeMenuButton
+                tone="light"
+                onDone={() => setMobileMenuOpen(false)}
+              />
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 text-sm font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink"
+              >
+                <LogOut
+                  className="h-5 w-5"
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
+                <span>Sair da conta</span>
+              </button>
             </div>
           </nav>
         )}
@@ -335,17 +559,19 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Eye className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 <strong>
-                  Você está vendo como {viewAs.role === 'aluno' ? 'Aluno' : 'Personal'} — modo de
+                  Você está vendo como{" "}
+                  {viewAs.role === "aluno" ? "Aluno" : "Personal"} — modo de
                   teste
-                </strong>{' '}
-                ({viewAs.fullName}). Somente leitura: nada é criado, editado ou excluído.
+                </strong>{" "}
+                ({viewAs.fullName}). Somente leitura: nada é criado, editado ou
+                excluído.
               </span>
             </p>
             <button
               type="button"
               onClick={() => {
                 stopViewAs();
-                navigate('/app/admin', { replace: true });
+                navigate("/app/admin", { replace: true });
               }}
               className="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-sm font-semibold text-canvas hover:bg-ink-hover"
             >
@@ -356,7 +582,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-10">
           {/* key por rota: transição leve de entrada a cada tela (respeita reduced-motion) */}
-          <div key={location.pathname} className="foc-enter mx-auto max-w-6xl">
+          <div
+            key={location.pathname}
+            className="foc-enter mx-auto max-w-6xl"
+          >
             {isTrainer && <BillingAlertsBanner />}
             {children}
           </div>
@@ -372,30 +601,41 @@ export function AppShell({ children }: { children: ReactNode }) {
           {primaryItems.map((item) => {
             const Icon = item.icon;
             return (
-              <NavLink
+              <Link
                 key={item.to}
                 to={item.to}
-                end={item.to === '/app/personal' || item.to === '/app/aluno' || item.to === '/app/admin'}
-                className={({ isActive }) =>
-                  `group flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition-colors ${
-                    isActive ? 'text-brand-ink' : 'text-ink-secondary'
-                  }`
-                }
+                aria-current={activeTo === item.to ? "page" : undefined}
+                className={`group flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition-colors ${
+                  activeTo === item.to ? "text-brand-ink" : "text-ink-secondary"
+                }`}
               >
-                {({ isActive }) => (
-                  <>
-                    {/* Pílula ciano suave atrás do ícone ativo (acento pontual) */}
-                    <span
-                      className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
-                        isActive ? 'bg-brand-soft' : 'group-active:bg-surface-subtle'
-                      }`}
-                    >
-                      <Icon className="h-5 w-5" strokeWidth={isActive ? 2.1 : 1.75} aria-hidden="true" />
-                    </span>
-                    <span className={`truncate ${isActive ? 'font-semibold' : ''}`}>{item.shortLabel}</span>
-                  </>
-                )}
-              </NavLink>
+                {(() => {
+                  const isActive = activeTo === item.to;
+                  return (
+                    <>
+                      {/* Pílula ciano suave atrás do ícone ativo (acento pontual) */}
+                      <span
+                        className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
+                          isActive
+                            ? "bg-brand-soft"
+                            : "group-active:bg-surface-subtle"
+                        }`}
+                      >
+                        <Icon
+                          className="h-5 w-5"
+                          strokeWidth={isActive ? 2.1 : 1.75}
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span
+                        className={`truncate ${isActive ? "font-semibold" : ""}`}
+                      >
+                        {item.shortLabel}
+                      </span>
+                    </>
+                  );
+                })()}
+              </Link>
             );
           })}
           {moreItems.length > 0 && (
@@ -407,15 +647,21 @@ export function AppShell({ children }: { children: ReactNode }) {
               }}
               aria-expanded={mobileMenuOpen}
               className={`flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium ${
-                mobileMenuOpen || moreActive ? 'text-brand-ink' : 'text-ink-secondary'
+                mobileMenuOpen || moreActive
+                  ? "text-brand-ink"
+                  : "text-ink-secondary"
               }`}
             >
               <span
                 className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
-                  mobileMenuOpen || moreActive ? 'bg-brand-soft' : ''
+                  mobileMenuOpen || moreActive ? "bg-brand-soft" : ""
                 }`}
               >
-                <MoreHorizontal className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <MoreHorizontal
+                  className="h-5 w-5"
+                  strokeWidth={ICON_STROKE}
+                  aria-hidden="true"
+                />
               </span>
               <span>Mais</span>
             </button>

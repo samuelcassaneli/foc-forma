@@ -7,6 +7,7 @@ import { dataService } from '../../services/dataService';
 import type { Exercise, MuscleGroup } from '../../types/domain';
 import { ExercisePlayerSheet } from '../../components/exercises/ExercisePlayerSheet';
 import { ExerciseThumb } from '../../components/exercises/ExerciseThumb';
+import { dedupeExercises } from '../../components/exercises/exerciseMedia';
 import {
   Button,
   Card,
@@ -65,7 +66,7 @@ export function ExercisesLibraryPage() {
     if (!user) return;
     setLoadError(null);
     try {
-      setExercises(await dataService.listExercises(user));
+      setExercises(dedupeExercises(await dataService.listExercises(user), user.id));
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Tente novamente.');
     } finally {
@@ -381,21 +382,23 @@ export function ExercisesLibraryPage() {
           />
         </div>
 
-        <div role="group" aria-label="Filtrar por grupo muscular" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+        <div className="relative"><div role="group" aria-label="Filtrar por grupo muscular" className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pr-10 sm:mx-0 sm:px-0 sm:pr-10">
           {['Todos', ...groups].map((g) => (
             <Chip key={g} active={groupFilter === g} onClick={() => setGroupFilter(g)}>
               {g}
             </Chip>
           ))}
-        </div>
+          </div>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-canvas to-transparent" /></div>
         {equipments.length > 0 && (
-          <div role="group" aria-label="Filtrar por equipamento" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          <div className="relative"><div role="group" aria-label="Filtrar por equipamento" className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pr-10 sm:mx-0 sm:px-0 sm:pr-10">
             {['Todos', ...equipments].map((eq) => (
               <Chip key={eq} active={equipFilter === eq} onClick={() => setEquipFilter(eq)}>
                 {eq}
               </Chip>
             ))}
-          </div>
+            </div>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-canvas to-transparent" /></div>
         )}
       </div>
 

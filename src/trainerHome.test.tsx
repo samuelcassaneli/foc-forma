@@ -185,3 +185,52 @@ describe('Início do personal: resumo e atenção', () => {
     expect(within(section).getAllByRole('link', { name: /Ver ficha/i }).length).toBeGreaterThan(0);
   });
 });
+
+describe('Início: semana zerada e vazios compactos', () => {
+  it('semana sem treinos mostra texto útil em vez de barras e cartões vazios ficam em uma linha', async () => {
+    vi.spyOn(dataService, 'listCheckins').mockResolvedValue([]);
+    renderHome();
+    expect(await screen.findByText(/Ainda sem treinos nesta semana/i)).toBeInTheDocument();
+    expect(screen.getByText(/check-ins dos alunos aparecem aqui/i)).toBeInTheDocument();
+    expect(screen.queryByRole('figure', { name: /última semana/i })).toBeNull();
+    expect(screen.getByText(/Alunos que treinaram por dia/i)).toBeInTheDocument();
+    expect(screen.getByText('Nenhuma consultoria hoje.')).toBeInTheDocument();
+  });
+});
+
+describe('Admin: formatação pt-BR', () => {
+  it('média com vírgula e concordância no singular, sem nome de tabela na tela', async () => {
+    vi.spyOn(dataService, 'getSessionUser').mockResolvedValue({
+      id: 'adm-1',
+      role: 'admin',
+      fullName: 'Dono',
+      email: 'dono@focsmart.com.br',
+    });
+    vi.spyOn(dataService, 'getAdminOverview').mockResolvedValue({
+      profiles: [
+        { id: 'tr-1', role: 'personal', fullName: 'P1', email: 'p1@x.com', trainerOnboardingCompleted: true, createdAt: '2026-12-01T10:00:00Z' },
+        { id: 'tr-2', role: 'personal', fullName: 'P2', email: 'p2@x.com', createdAt: '2026-12-01T10:00:00Z' },
+      ],
+      students: [{ ...ANA, trainerId: 'tr-1', createdAt: '2026-12-02T10:00:00Z' }],
+      payments: [],
+      subscriptions: [],
+      logs: [],
+      invoices: [],
+      missingTables: [],
+    });
+    cleanup();
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/app/admin']}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    );
+    expect(await screen.findByText('0,5', {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByText('0.5')).toBeNull();
+    expect(screen.getByText('1 ativo')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/student_payments|RLS|SQL Editor/);
+  });
+});

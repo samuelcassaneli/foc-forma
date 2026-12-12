@@ -93,4 +93,26 @@ describe('Alunos: UX pos-simplificacao', () => {
     // formulario aberto: estado vazio nao manda abrir de novo
     expect(screen.queryByText(/Nenhum aluno ainda/i)).toBeNull();
   });
+
+  it('formulario: asterisco visual nos obrigatorios, required e Detalhes expansivel', async () => {
+    renderAs(PERSONAL, '/app/personal/alunos?novo=1');
+    const form = await screen.findByRole('form', { name: /Novo aluno/i });
+    for (const rx of [/Nome completo/i, /WhatsApp/i]) {
+      const input = within(form).getByLabelText(rx);
+      expect(input).toBeRequired();
+      expect(input).toHaveAttribute('aria-required', 'true');
+    }
+    expect(form.querySelectorAll('label [aria-hidden="true"]').length).toBeGreaterThanOrEqual(2);
+    expect(within(form).getByText(/obrigatório/i)).toBeInTheDocument();
+    expect(within(form).getByText(/toque para abrir/i)).toBeInTheDocument();
+  });
+
+  it('lista: plano nao repete a frequencia ja citada no nome', async () => {
+    vi.spyOn(dataService, 'listStudents').mockResolvedValue([
+      { ...ALUNO, planName: 'Presencial 3x/semana', frequencyPerWeek: 3 },
+    ]);
+    renderAs(PERSONAL, '/app/personal/alunos');
+    expect(await screen.findByText('Presencial 3x/semana')).toBeInTheDocument();
+    expect(screen.queryByText(/\(3x\/sem\)/)).toBeNull();
+  });
 });

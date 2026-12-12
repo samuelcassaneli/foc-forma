@@ -144,4 +144,46 @@ describe('Ficha do aluno', () => {
     renderAt('/app/personal/alunos/st-3?aba=pagamentos');
     expect(await screen.findByText(/Sem cobrança: é a sua própria ficha/i)).toBeInTheDocument();
   });
+
+  it('nascimento ausente/implausível nunca vira "0 anos"', async () => {
+    students = [{ ...base, birthDate: new Date().toISOString().slice(0, 10) }];
+    renderAt('/app/personal/alunos/st-1');
+    await screen.findByRole('heading', { name: 'Bia Sem Conta' });
+    expect(screen.getByText(/Nascimento não informado/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\b0 anos?\b/)).toBeNull();
+  });
+
+  it('falha ao ler a ficha não vira "sem ficha": avisa e permite tentar de novo', async () => {
+    const plan = {
+      id: 'pl-1', trainerId: 'tr-1', studentId: 'st-1', title: 'Hipertrofia A/B', objective: '',
+      active: true, startsAt: '2026-12-01',
+      days: [{ id: 'd1', code: 'A', name: 'Peito', weekdayHint: '', sortOrder: 0, exercises: [] }],
+    };
+    const spy = vi.spyOn(dataService, 'listWorkoutPlans');
+    spy.mockRejectedValueOnce(new Error('rede'));
+    spy.mockResolvedValue([plan] as never);
+    renderAt('/app/personal/alunos/st-1');
+    expect(await screen.findByText(/Não foi possível carregar a ficha de treino/i)).toBeInTheDocument();
+    expect(screen.queryByText(/ainda não tem ficha/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Tentar de novo/i }));
+    expect(await screen.findByText('Hipertrofia A/B')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Editar treino/i })).toBeInTheDocument();
+  });
+
+  it('enquanto a ficha carrega não mostra "sem ficha"; ao chegar mostra o treino', async () => {
+    const plan = {
+      id: 'pl-1', trainerId: 'tr-1', studentId: 'st-1', title: 'Ficha estável', objective: '',
+      active: true, startsAt: '2026-12-01', days: [],
+    };
+    let release: (v: unknown[]) => void = () => {};
+    vi.spyOn(dataService, 'listWorkoutPlans').mockImplementation(
+      () => new Promise((res) => { release = res as never; })
+    );
+    renderAt('/app/personal/alunos/st-1');
+    await screen.findByRole('heading', { name: 'Bia Sem Conta' });
+    expect(screen.queryByText(/ainda não tem ficha/i)).toBeNull();
+    release([plan]);
+    expect(await screen.findByText('Ficha estável')).toBeInTheDocument();
+    expect(screen.queryByText(/ainda não tem ficha/i)).toBeNull();
+  });
 });

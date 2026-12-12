@@ -14,6 +14,7 @@ import { isTurnstileEnabled } from '../lib/turnstile';
 import { isValidCpf, CPF_INVALID_MESSAGE } from '../domain/cpf';
 import { BrandMark, Button, Field, TextInput } from '../components/ui';
 import { CpfConsentFields } from '../components/CpfConsentFields';
+import { PasswordInput } from '../components/shell/PasswordInput';
 
 /**
  * Cadastro GRATUITO do aluno (/app/cadastro): CPF obrigatório e validado (1 CPF = 1 conta),
@@ -176,9 +177,8 @@ export function StudentSignUpPage() {
                 />
               </Field>
               <Field label="Crie sua senha" htmlFor="signup-password">
-                <TextInput
+                <PasswordInput
                   id="signup-password"
-                  type="password"
                   required
                   minLength={8}
                   value={password}
@@ -188,9 +188,8 @@ export function StudentSignUpPage() {
                 />
               </Field>
               <Field label="Confirme sua senha" htmlFor="signup-password-confirm">
-                <TextInput
+                <PasswordInput
                   id="signup-password-confirm"
-                  type="password"
                   required
                   minLength={8}
                   value={confirmPassword}

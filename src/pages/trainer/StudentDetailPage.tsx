@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -102,29 +102,43 @@ export function StudentDetailPage() {
   const [qr, setQr] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
 
+  // Carga mais recente vence: resposta antiga (re-render, troca de aluno) nunca sobrescreve a ficha
+  const loadSeq = useRef(0);
+  const [plansFailed, setPlansFailed] = useState(false);
+
   const load = useCallback(async () => {
     if (!user) return;
+    const seq = ++loadSeq.current;
+    const stale = () => seq !== loadSeq.current;
     setLoading(true);
     try {
       const st = await dataService.getStudentById(user, id);
+      if (stale()) return;
       setStudent(st);
       if (!st) return;
+      let plansOk = true;
       const [pl, ex, as, ck, pa, co] = await Promise.all([
-        dataService.listWorkoutPlans(user, st.id).catch(() => []),
+        dataService.listWorkoutPlans(user, st.id).catch(() => {
+          plansOk = false;
+          return null;
+        }),
         dataService.listExercises(user).catch(() => []),
         dataService.listAssessments(user, st.id).catch(() => []),
         dataService.listCheckins(user, st.id).catch(() => []),
         dataService.listPayments(user, st.id).catch(() => []),
         dataService.listConsultorias(user).catch(() => []),
       ]);
-      setPlans(pl);
+      if (stale()) return;
+      // Falha ao ler a ficha NÃO vira "sem ficha": mantém a ficha já exibida e avisa
+      if (pl) setPlans(pl);
+      setPlansFailed(!plansOk);
       setExercises(ex);
       setAssessments(as);
       setCheckins(ck);
       setPayments(pa);
       setConsultorias(co);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [user, id]);
 
@@ -309,15 +323,35 @@ export function StudentDetailPage() {
       >
         {tab === 'treino' && (
           <>
-            {!activePlan ? (
+            {!activePlan && loading ? (
+              <div role="status" aria-live="polite">
+                <span className="sr-only">Carregando ficha de treino...</span>
+                <Skeleton className="h-28" />
+              </div>
+            ) : !activePlan && plansFailed ? (
+              <Card className="px-4 py-4">
+                <EmptyState
+                  compact
+                  icon={Dumbbell}
+                  title="Não foi possível carregar a ficha de treino."
+                  action={
+                    <Button type="button" variant="secondary" onClick={() => void load()}>
+                      Tentar de novo
+                    </Button>
+                  }
+                />
+              </Card>
+            ) : !activePlan ? (
               <Card className="px-4 py-4">
                 <EmptyState compact icon={Dumbbell} title="Este aluno ainda não tem ficha de treino." />
               </Card>
             ) : (
-              <div className="space-y-3">
-                <CardHeader icon={Dumbbell} title={activePlan.title} />
+              <Card className="overflow-hidden">
+                <div className="p-4 sm:p-5">
+                  <CardHeader icon={Dumbbell} title={activePlan.title} />
+                </div>
                 {activePlan.days.map((day) => (
-                  <Card key={day.id} className="p-4 sm:p-5">
+                  <div key={day.id} className="border-t border-line p-4 sm:p-5">
                     <p className="text-sm font-bold text-ink">
                       {day.code} · {day.name}
                     </p>
@@ -329,15 +363,24 @@ export function StudentDetailPage() {
                         </li>
                       ))}
                     </ul>
-                  </Card>
+                  </div>
                 ))}
-              </div>
+                <div className="border-t border-line bg-surface-subtle p-4 sm:px-5">
+                  <Link to={`/app/personal/treinos?aluno=${student.id}`}>
+                    <Button type="button" variant="primary">
+                      Editar treino
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
             )}
-            <Link to={`/app/personal/treinos?aluno=${student.id}`}>
-              <Button type="button" variant="primary">
-                Editar treino
-              </Button>
-            </Link>
+            {!activePlan && !plansFailed && (
+              <Link to={`/app/personal/treinos?aluno=${student.id}`}>
+                <Button type="button" variant="primary">
+                  Editar treino
+                </Button>
+              </Link>
+            )}
           </>
         )}
 

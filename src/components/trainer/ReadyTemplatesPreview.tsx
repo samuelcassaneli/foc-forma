@@ -32,10 +32,16 @@ export function ReadyTemplatesPreview() {
             <h3 className="font-display text-sm font-bold text-ink">
               {tpl.title}
             </h3>
-            <p className="mt-1 text-xs font-medium text-brand-ink">
+            <p className="mt-1 line-clamp-2 min-h-8 text-xs font-medium text-brand-ink">
               {tpl.objective}
             </p>
-            <p className="mt-1 text-xs text-ink-secondary">{tpl.summary}</p>
+            <p className="mt-1 line-clamp-3 min-h-[3.75rem] text-xs text-ink-secondary">
+              {tpl.summary}
+            </p>
+            <p className="mt-1 text-xs font-medium text-ink-muted">
+              {tpl.days.length} {tpl.days.length === 1 ? "treino" : "treinos"} ·{" "}
+              {tpl.days.reduce((n, d) => n + d.exercises.length, 0)} exercícios
+            </p>
             <div className="mt-3 space-y-2">
               {tpl.days.map((day) => (
                 <details

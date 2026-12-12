@@ -19,8 +19,10 @@ describe('nascimento plausível (NASCIMENTO-NAO-SEI-SPEC)', () => {
   it('idade exibida é a real (sem piso de 12); o clamp fica só no cálculo da avaliação', () => {
     expect(ageInYears('2018-12-12', today)).toBe(7);
     expect(formatAgeSex('2018-12-12', 'M', today)).toBe('7 anos · Masculino');
-    expect(formatAgeSex('2026-12-11', undefined, today)).toBe('0 anos · Sexo não informado');
-    expect(formatAgeSex('2025-12-11', 'F', today)).toBe('1 ano · Feminino');
+    // Data implausível (hoje, 1 ano) não mostra idade
+    expect(formatAgeSex('2026-12-11', undefined, today)).toBe('Nascimento não informado · Sexo não informado');
+    expect(formatAgeSex('2025-12-11', 'F', today)).toBe('Nascimento não informado · Feminino');
+    expect(formatAgeSex('2020-12-11', 'F', today)).toBe('6 anos · Feminino');
     expect(formatAgeSex(undefined, undefined, today)).toBe('Nascimento não informado · Sexo não informado');
     expect(calculateAge('2018-12-12', today)).toBe(12);
     expect(calculateAge('1993-05-01', today)).toBe(33);

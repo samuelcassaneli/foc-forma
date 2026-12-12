@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -19,6 +19,7 @@ import {
   UserMinus,
   Users,
   X,
+  ChevronDown,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../components/ToastProvider";
@@ -94,6 +95,38 @@ function writeStudentDefaults(trainerId: string, value: StudentDefaults) {
   } catch {
     // só conveniência
   }
+}
+
+/** Campo obrigatório: asterisco só visual (aria-hidden); o input leva required/aria-required. */
+function RequiredField({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-ink">
+        {label}
+        <span aria-hidden="true" className="ml-0.5 text-danger">
+          *
+        </span>
+      </label>
+      {children}
+    </div>
+  );
+}
+
+/** "Presencial 3x/semana" uma vez só: a frequência só entra se o nome do plano não a cita. */
+export function formatPlanFrequency(planName: string, frequencyPerWeek: number): string {
+  const plan = planName.trim();
+  const freq = `${frequencyPerWeek}x por semana`;
+  if (!plan) return freq;
+  if (/\d+\s*x\s*(\/|por)?\s*(sem|semana)/i.test(plan) || /\d+\s*(vezes|x)/i.test(plan)) return plan;
+  return `${plan} · ${freq}`;
 }
 
 export function StudentsPage() {
@@ -490,31 +523,48 @@ export function StudentsPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Nome completo" htmlFor="st-name">
+              <RequiredField label="Nome completo" htmlFor="st-name">
                 <TextInput
                   id="st-name"
                   required
+                  aria-required="true"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Ex.: Bruno Almeida"
                 />
-              </Field>
-              <Field label="WhatsApp / Telefone" htmlFor="st-phone">
+              </RequiredField>
+              <RequiredField label="WhatsApp / Telefone" htmlFor="st-phone">
                 <PhoneInput
                   id="st-phone"
                   required
+                  aria-required="true"
                   value={phone}
                   onChange={setPhone}
                   placeholder="Ex.: (11) 99999-0000"
                 />
-              </Field>
+              </RequiredField>
             </div>
+            <p className="-mt-2 text-xs text-ink-secondary">
+              <span aria-hidden="true" className="text-danger">
+                *
+              </span>{" "}
+              obrigatório
+            </p>
 
-            <details className="rounded-control border border-border bg-surface-subtle px-4 py-3">
-              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-ink">
-                Detalhes (opcional)
+            <details className="group rounded-control border border-border-strong bg-surface-subtle transition-colors hover:border-ink-faint">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                <span>
+                  Detalhes (opcional)
+                  <span className="ml-2 text-xs font-normal text-ink-secondary">
+                    toque para abrir
+                  </span>
+                </span>
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 group-open:rotate-180"
+                  aria-hidden="true"
+                />
               </summary>
-              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 px-4 pb-4 pt-1 sm:grid-cols-2 lg:grid-cols-3">
                 <Field
                   label="E-mail do convite (opcional)"
                   htmlFor="st-email"
@@ -1067,7 +1117,7 @@ export function StudentsPage() {
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
                         <span>{formatAgeSex(student.birthDate, student.sex)}</span>
                         <span>
-                          {student.planName} ({student.frequencyPerWeek}x/sem)
+                          {formatPlanFrequency(student.planName, student.frequencyPerWeek)}
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Phone className="h-3 w-3" aria-hidden="true" />

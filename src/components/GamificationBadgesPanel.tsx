@@ -88,7 +88,7 @@ export function GamificationBadgesPanel({
               className={`rounded-card border p-3.5 transition-colors ${
                 badge.unlocked
                   ? 'border-brand-line bg-brand-soft'
-                  : 'border-line bg-surface-subtle opacity-80'
+                  : 'border-line bg-surface-subtle'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -96,10 +96,16 @@ export function GamificationBadgesPanel({
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-control ${
                     badge.unlocked
                       ? 'bg-ink text-brand'
-                      : 'bg-surface-sunken text-ink-muted'
+                      : 'bg-surface-sunken text-ink-secondary'
                   }`}
                 >
-                  <Icon className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                  <Icon
+                    data-testid={`badge-icon-${badge.id}`}
+                    data-unlocked={badge.unlocked}
+                    className="h-4 w-4"
+                    strokeWidth={ICON_STROKE}
+                    aria-hidden="true"
+                  />
                 </div>
                 <StatusBadge tone={badge.unlocked ? 'success' : 'neutral'}>
                   {badge.unlocked ? 'Conquistada' : `${pct}%`}

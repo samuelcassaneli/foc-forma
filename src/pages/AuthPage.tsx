@@ -16,6 +16,7 @@ import { appPath, safeReturnPath } from '../lib/appBase';
 import type { UserProfile } from '../types/domain';
 import { BrandMark, Button, Card, Field, TextInput } from '../components/ui';
 import { linkButtonClass } from '../components/public/linkStyles';
+import { PasswordInput } from '../components/shell/PasswordInput';
 
 /**
  * Tela de Login do FOC Forma (/app/entrar).
@@ -102,7 +103,7 @@ export function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas lg:grid lg:grid-cols-12">
+    <div className="flex min-h-dvh flex-col bg-canvas lg:grid lg:grid-cols-12 lg:grid-rows-[minmax(100dvh,auto)]">
       {/* Painel institucional claro */}
       <section className="order-2 border-t border-line bg-surface-subtle px-6 py-10 text-ink lg:order-none lg:border-t-0 lg:border-r lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
         <div>
@@ -196,9 +197,8 @@ export function AuthPage() {
 
             {!forgotMode && (
               <Field label="Senha" htmlFor="auth-password">
-                <TextInput
+                <PasswordInput
                   id="auth-password"
-                  type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

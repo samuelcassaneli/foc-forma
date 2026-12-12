@@ -43,7 +43,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
 
     expect(screen.getByLabelText(/E-mail/i)).toHaveValue('');
-    expect(screen.getByLabelText(/Senha/i)).toHaveValue('');
+    expect(screen.getByLabelText(/^Senha$/i)).toHaveValue('');
     expect(screen.getByRole('link', { name: /Encontre seu personal trainer/i })).toHaveAttribute(
       'href',
       '/app/personais'
@@ -70,7 +70,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     fireEvent.change(await screen.findByLabelText(/E-mail/i), {
       target: { value: 'personal@real.com' },
     });
-    fireEvent.change(screen.getByLabelText(/Senha/i), {
+    fireEvent.change(screen.getByLabelText(/^Senha$/i), {
       target: { value: 'senha123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Acessar plataforma/i }));
@@ -481,7 +481,7 @@ describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', (
     fireEvent.change(await screen.findByLabelText(/E-mail/i), {
       target: { value: 'aluno@real.com' },
     });
-    fireEvent.change(screen.getByLabelText(/Senha/i), {
+    fireEvent.change(screen.getByLabelText(/^Senha$/i), {
       target: { value: 'senha123' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Acessar plataforma/i }));

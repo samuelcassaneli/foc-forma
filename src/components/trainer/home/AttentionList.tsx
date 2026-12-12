@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { CheckCircle2, MessageCircle } from 'lucide-react';
-import { Avatar, Card, CardHeader, EmptyState, ICON_STROKE, StatusBadge } from '../../ui';
+import { Avatar, Card, CardHeader, ICON_STROKE, StatusBadge } from '../../ui';
+import { InlineEmpty } from './InlineEmpty';
 import type { AttentionItem } from './attention';
 
 const TONE = {
@@ -18,7 +19,9 @@ export function AttentionList({ items }: { items: AttentionItem[] }) {
     <Card as="section" aria-label="Precisa de atenção" className="p-5">
       <CardHeader icon={CheckCircle2} title="Precisa de atenção" />
       {items.length === 0 ? (
-        <EmptyState compact icon={CheckCircle2} title="Tudo em dia por aqui." />
+        <div className="mt-3">
+          <InlineEmpty icon={CheckCircle2}>Tudo em dia por aqui.</InlineEmpty>
+        </div>
       ) : (
         <ul className="mt-3 divide-y divide-line">
           {items.map((it) => (

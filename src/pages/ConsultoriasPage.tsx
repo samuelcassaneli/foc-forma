@@ -253,15 +253,15 @@ export function ConsultoriasPage() {
 
       {!loading && shown.length === 0 && (
         <Card className="px-5">
-<EmptyState icon={CalendarClock} title={<>Nada por aqui</>} description={<>
+<EmptyState icon={CalendarClock} title={<>Nada por aqui</>} description={<span className="block max-w-xs text-balance">
             {tab === 'pendentes'
               ? isTrainer
-                ? 'Quando um aluno pedir consultoria, o pedido aparece aqui.'
-                : 'Seus pedidos aguardando confirmação aparecem aqui.'
+                ? 'Os pedidos de consultoria dos alunos aparecem aqui.'
+                : 'Seus pedidos aguardando resposta aparecem aqui.'
               : tab === 'proximas'
-                ? 'Nenhuma consultoria confirmada.'
-                : 'Consultorias realizadas, recusadas e canceladas aparecem aqui.'}
-          </>} />
+                ? 'Nenhuma consultoria confirmada por enquanto.'
+                : 'As consultorias realizadas ou canceladas ficam no histórico.'}
+          </span>} />
 </Card>
       )}
 

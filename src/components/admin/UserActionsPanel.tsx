@@ -249,7 +249,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
                 <p className="font-semibold text-danger">
                   Isto apaga definitivamente{' '}
                   {row.studentsCount
-                    ? `os ${row.studentsCount} aluno(s) deste personal`
+                    ? `${row.studentsCount === 1 ? 'o aluno' : `os ${row.studentsCount} alunos`} deste personal`
                     : 'todos os alunos deste personal'}{' '}
                   e o histórico deles (fichas, check-ins, avaliações e pagamentos). A assinatura no
                   Mercado Pago é cancelada antes.

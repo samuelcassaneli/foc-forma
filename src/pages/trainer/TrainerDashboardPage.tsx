@@ -52,6 +52,7 @@ import {
   StatusBadge,
 } from '../../components/ui';
 import { HomeSummaryCard } from '../../components/trainer/home/HomeSummaryCard';
+import { InlineEmpty } from '../../components/trainer/home/InlineEmpty';
 import { AttentionList } from '../../components/trainer/home/AttentionList';
 import { buildAttentionItems, buildWeekCounts } from '../../components/trainer/home/attention';
 import { addDaysToIsoDate, currentMonthIsoLocal, todayIsoLocal } from '../../lib/dates';
@@ -306,12 +307,12 @@ export function TrainerDashboardPage() {
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-brand-ink">
           {pendingRequests.length > 0 && (
             <Link to="/app/personal/alunos?aba=solicitacoes" className="hover:underline">
-              {pendingRequests.length} solicitação(ões) de aluno aguardando
+              {pendingRequests.length} {pendingRequests.length === 1 ? 'solicitação de aluno aguardando' : 'solicitações de alunos aguardando'}
             </Link>
           )}
           {pendingConsultorias.length > 0 && (
             <Link to="/app/personal/consultorias" className="hover:underline">
-              {pendingConsultorias.length} consultoria(s) para responder
+              {pendingConsultorias.length} {pendingConsultorias.length === 1 ? 'consultoria' : 'consultorias'} para responder
             </Link>
           )}
         </p>
@@ -331,7 +332,9 @@ export function TrainerDashboardPage() {
           }
         />
         {todayConsultorias.length === 0 ? (
-          <EmptyState compact icon={CalendarClock} title="Nenhuma consultoria hoje." />
+          <div className="mt-3">
+            <InlineEmpty icon={CalendarClock}>Nenhuma consultoria hoje.</InlineEmpty>
+          </div>
         ) : (
           <ul className="mt-3 divide-y divide-line">
             {todayConsultorias.map((c) => (
@@ -615,7 +618,7 @@ export function TrainerDashboardPage() {
                 {monthWorkoutDays}
               </p>
               <p className="mt-0.5 text-[11px] text-ink-secondary tabular-nums">
-                {plans.filter((p) => p.active).length} ficha(s) ativa(s)
+                {(() => { const n = plans.filter((p) => p.active).length; return `${n} ${n === 1 ? 'ficha ativa' : 'fichas ativas'}`; })()}
               </p>
             </div>
 
@@ -634,7 +637,7 @@ export function TrainerDashboardPage() {
                 })}
               </p>
               <p className="mt-0.5 text-[11px] text-ink-secondary tabular-nums">
-                {overdueCount > 0 ? `${overdueCount} inadimplente(s)` : 'Sem inadimplência'}
+                {overdueCount > 0 ? `${overdueCount} ${overdueCount === 1 ? 'inadimplente' : 'inadimplentes'}` : 'Sem inadimplência'}
               </p>
             </Link>
 
