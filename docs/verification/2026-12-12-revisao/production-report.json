@@ -1,0 +1,750 @@
+[
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Bom dia, Conta"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/alunos",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Alunos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/alunos/st-test",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Aluno de verificação"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/treinos?aluno=st-test",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Montador de Treinos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/exercicios",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Biblioteca de Exercícios"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/avaliacoes",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Avaliação Física Completa"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/evolucao",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Evolução dos Alunos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/pagamentos",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Gestão de Pagamentos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/comunidade",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Comunidade e Desafios"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/em-casa",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Treino em Casa e Lives"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/consultorias",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Consultorias"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/assinatura",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Minha Assinatura"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/perfil-publico",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Perfil Público e Diretório"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/senha",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Alterar senha"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Bom dia, Conta"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/alunos",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Alunos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/alunos/st-test",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Aluno de verificação"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/treinos?aluno=st-test",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Montador de Treinos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/exercicios",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Biblioteca de Exercícios"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/avaliacoes",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Avaliação Física Completa"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/evolucao",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Evolução dos Alunos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/pagamentos",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Gestão de Pagamentos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/comunidade",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Comunidade e Desafios"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/em-casa",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Treino em Casa e Lives"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/consultorias",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Consultorias"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/assinatura",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Minha Assinatura"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/perfil-publico",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Perfil Público e Diretório"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/senha",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Alterar senha"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "path": "/app/aluno",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Meu Treino de Hoje"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "path": "/app/aluno/avaliacoes",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Minhas Avaliações Físicas"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "path": "/app/aluno/evolucao",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Minha Evolução"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "path": "/app/aluno/pagamentos",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Meus Pagamentos"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "path": "/app/aluno/comunidade",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Comunidade e Desafios"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "path": "/app/aluno/em-casa",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Treino em Casa e Lives"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "path": "/app/aluno/consultorias",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Minhas consultorias"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "path": "/app/aluno/privacidade",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Privacidade e LGPD"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "path": "/app/aluno/senha",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Alterar senha"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "path": "/app/aluno",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Meu Treino de Hoje"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "path": "/app/aluno/avaliacoes",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Minhas Avaliações Físicas"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "path": "/app/aluno/evolucao",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Minha Evolução"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "path": "/app/aluno/pagamentos",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Meus Pagamentos"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "path": "/app/aluno/comunidade",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Comunidade e Desafios"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "path": "/app/aluno/em-casa",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Treino em Casa e Lives"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "path": "/app/aluno/consultorias",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Minhas consultorias"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "path": "/app/aluno/privacidade",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Privacidade e LGPD"
+    ]
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "path": "/app/aluno/senha",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Alterar senha"
+    ]
+  },
+  {
+    "role": "admin",
+    "width": 375,
+    "path": "/app/admin",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Painel do Dono · FOC Forma"
+    ]
+  },
+  {
+    "role": "admin",
+    "width": 375,
+    "path": "/app/admin/senha",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Alterar senha"
+    ]
+  },
+  {
+    "role": "admin",
+    "width": 1440,
+    "path": "/app/admin",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Painel do Dono · FOC Forma"
+    ]
+  },
+  {
+    "role": "admin",
+    "width": 1440,
+    "path": "/app/admin/senha",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Alterar senha"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 375,
+    "path": "/",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Prescreva treinos, avalie com PDF e gerencie alunos ilimitados em um só app."
+    ]
+  },
+  {
+    "role": "public",
+    "width": 375,
+    "path": "/assinar",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Assinar o FOC Forma"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 375,
+    "path": "/app/entrar",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Prescrição de treino e avaliação física em um só fluxo."
+    ]
+  },
+  {
+    "role": "public",
+    "width": 375,
+    "path": "/app/cadastro",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Conta de aluno grátis"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 375,
+    "path": "/app/redefinir-senha",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Redefinir senha"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 375,
+    "path": "/app/personais",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Encontre seu personal trainer"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 375,
+    "path": "/app/p/qa-valido",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Personal QA fictício"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 375,
+    "path": "/app/p/qa-inexistente",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Perfil profissional não encontrado"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 375,
+    "path": "/app/convite/qa-invalido",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Convite não encontrado ou expirado"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 1440,
+    "path": "/",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Prescreva treinos, avalie com PDF e gerencie alunos ilimitados em um só app."
+    ]
+  },
+  {
+    "role": "public",
+    "width": 1440,
+    "path": "/assinar",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Assinar o FOC Forma"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 1440,
+    "path": "/app/entrar",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Prescrição de treino e avaliação física em um só fluxo."
+    ]
+  },
+  {
+    "role": "public",
+    "width": 1440,
+    "path": "/app/cadastro",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Conta de aluno grátis"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 1440,
+    "path": "/app/redefinir-senha",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Redefinir senha"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 1440,
+    "path": "/app/personais",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Encontre seu personal trainer"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 1440,
+    "path": "/app/p/qa-valido",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Personal QA fictício"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 1440,
+    "path": "/app/p/qa-inexistente",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Perfil profissional não encontrado"
+    ]
+  },
+  {
+    "role": "public",
+    "width": 1440,
+    "path": "/app/convite/qa-invalido",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Convite não encontrado ou expirado"
+    ]
+  }
+]

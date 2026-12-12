@@ -1,13 +1,13 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
-## 12/dez/2026 — Revisão completa Samuel + fullscreen — IMPLEMENTADA, publicação em andamento
+## 12/dez/2026 — Revisão completa Samuel + fullscreen — PUBLICADA (`d4e167c`)
 
 - Miniaturas no catálogo/busca do montador e biblioteca abrem visualizador de tela inteira, com play/pause, velocidade, orientações responsivas, Fechar/Esc e fullscreen nativo opcional. Busca, filtros, favoritos, rascunho, foco e rolagem preservados.
 - Revisão personal/aluno/admin/público: erros recuperáveis em comunidade/aulas/diretório/perfil; falha de aplausos revertida; confirmação ao remover aula; lives com link/data necessários e horário local consistente; admin responsivo e zero neutro; concordância no resumo do aluno.
 - **280/280 testes, 46 arquivos**, mais **43/43 focados** após o ajuste final de texto e **7/7 em Manaus**. Typecheck/build PWA e detector visual aprovados nas verificações da rodada.
 - Chromium local: **68 combinações de rota/viewport 375/1440**, incluindo abas admin/ficha, vídeo real, teclado, fullscreen, preservação da busca/scroll e conclusão de treino; catálogo **2/2**, menu **8/8**, Pix personal/aluno **375/844/1440**. Sem erros JS/overflow/botões sem nome nos cenários verificados.
 - Sem migração, login real, criação de conta ou dados do Marcos acessados/alterados. APIs inteiramente simuladas; mobile em Chromium, sem aparelho físico/Safari. Revisão independente sem bloqueador. Evidências e limites: `docs/verification/2026-12-12-revisao/README.md`.
-- Próximo passo desta mesma rodada: confirmar deploy e repetir a validação no domínio publicado.
+- **Produção confirmada:** bundle `index-3uDD14mC.js`, build `2026-12-12T05:07:45.026Z`. **68/68** combinações desktop/mobile (personal 28, aluno+admin 22, público 18), catálogo 2/2, menu 8/8, Pix personal/aluno 375/844/1440. Vídeo/foco/fullscreen/retorno e treino concluído aprovados. Zero erros JS/overflow/botões sem nome nos cenários registrados. Relatório e seis capturas publicados no diretório de evidências acima.
 
 ---
 

@@ -33,7 +33,7 @@ A miniatura abre um visualizador que ocupa a viewport inteira imediatamente, em 
 
 ## Evidências e limites
 
-Validação local concluída. A publicação será registrada após confirmação do deploy. A inspeção usa Chromium em viewports desktop/mobile e toque sintetizado, não aparelho físico nem Safari. Não equivale a E2E autenticado no backend real, entrega de push/e-mail ou pagamento real. Não foi repetida toda combinação possível de dados, permissões e falhas externas. O build mantém o aviso preexistente de bundle grande.
+Validação local e produção concluídas; ver resultados abaixo. A inspeção usa Chromium em viewports desktop/mobile e toque sintetizado, não aparelho físico nem Safari. Não equivale a E2E autenticado no backend real, entrega de push/e-mail ou pagamento real. Não foi repetida toda combinação possível de dados, permissões e falhas externas. O build mantém o aviso preexistente de bundle grande.
 
 O revisor independente encontrou a divergência de fuso na primeira implementação; corrigida e revisão complementar sem bloqueador concreto. O detector Impeccable retornou `[]` nos arquivos alterados. O contexto antigo de PRODUCT.md não foi reescrito: as decisões recentes de CLAUDE.md e o código do redesign prevalecem.
 
@@ -51,3 +51,12 @@ O revisor independente encontrou a divergência de fuso na primeira implementaç
 - `scripts/e2e-more-menu.py`: **8/8**, 320×568, 375×667, 667×375 e 1440×900, normal e Ver como.
 - `scripts/e2e-payments-pix.py`: **personal e aluno**, 375/844/1440, configuração/QR/cópia.
 - **43/43 testes focados** repetidos após a concordância final do resumo do aluno.
+
+## Produção — publicada e validada após `d4e167c`
+
+- Domínio: https://focforma.focsmart.com.br. Bundle **`index-3uDD14mC.js`**, build **`2026-12-12T05:07:45.026Z`**; HTTP 200 e marcadores das mudanças conferidos no JavaScript publicado ([release.json](release.json)).
+- **68/68 combinações** de rota/viewport, em lotes concluídos com exit 0: personal 28, aluno+admin 22, público 18. [Relatório de produção](production-report.json). Uma sessão longa anterior recebeu SIGTERM do ambiente; os lotes finais substituem o resultado parcial.
+- Catálogo **375/1440 aprovado** (mídia, filtro, favorito, adicionar, arrastar/setas, salvar); menu **8/8**; Pix **personal/aluno em 375/844/1440**. Todos no domínio publicado, com APIs simuladas.
+- Player com vídeo real, teclado/foco visível, play/pause, orientações, fullscreen nativo, Fechar/Esc, busca e scroll preservados. Aluno iniciou, marcou série e concluiu treino nos dois tamanhos. Abas de admin/ficha e páginas públicas válidas/inválidas percorridas. **Zero erros JS, overflow horizontal ou botões sem nome nos cenários registrados.**
+- Capturas inspecionadas: [vídeo mobile](producao-video-mobile.webp), [vídeo desktop](producao-video-desktop.webp), [treino concluído](producao-aluno-mobile.webp), [admin mobile](producao-admin-mobile.webp), [landing desktop](producao-landing-desktop.webp), [perfil público](producao-perfil-mobile.webp).
+- Nenhuma chamada autenticada ou escrita no backend real. Os limites de aparelho físico, Safari e serviços externos descritos acima permanecem.
