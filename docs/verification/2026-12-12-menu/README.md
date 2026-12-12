@@ -14,4 +14,4 @@ Validação local:
 
 Todas as requisições Supabase são interceptadas com perfis fictícios; não há autenticação real nem leitura/escrita nos dados do Marcos. Viewports Chromium e toque sintetizado não substituem aparelho físico ou Safari/iOS.
 
-Produção: aguardando publicação e repetição do script no domínio público.
+Produção confirmada após push de `b921421`: check Cloudflare Pages concluído com sucesso; bundle público `/assets/index-B56J0rEE.js`, igual ao build local, HTTP 200. Os oito cenários do script foram repetidos em `https://focforma.focsmart.com.br` e aprovados, sem erros JS nem overflow. Apenas os assets são reais; autenticação e dados foram simulados, sem acessar o Marcos. Capturas versionadas nesta pasta atualizadas a partir da execução no domínio publicado.

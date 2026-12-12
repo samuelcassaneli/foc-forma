@@ -1,11 +1,11 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
-## 12/dez/2026 — Item 3 (Samuel): menu Mais do personal
+## 12/dez/2026 — Item 3 (Samuel): menu Mais do personal — PUBLICADO (`b921421`)
 
 - Banner de teste no fluxo, menu com altura delimitada e rolagem interna clara; todos os itens alcançáveis, rótulos sem corte, grupos preservados, alvos >=44px e layout de uma coluna em 320px.
 - Saída única: “Voltar ao admin” no modo Ver como (sem deslogar); “Sair da conta” normal. Removida saída duplicada do cabeçalho. Esc fecha o menu.
 - 263/263 testes; regressão adicional de menu/retorno/Esc e 35/35 focados. Typecheck/build PWA aprovados; detector visual sem alertas.
-- E2E Chromium local e produção: detalhes e situação de publicação em `docs/verification/2026-12-12-menu/README.md`.
+- E2E Chromium local e produção: 8/8 cenários em cada ambiente (320×568, 375×667, 667×375 e 1440×900; normal/Ver como). Toque sintetizado, todos os links >=44px e sem obstrução, navegação, logout e retorno ao admin aprovados; zero erros JS/overflow. Bundle público `index-B56J0rEE.js`, igual ao local; deploy Cloudflare confirmado. Evidências em `docs/verification/2026-12-12-menu/README.md`.
 - Backend simulado, sem login real, sem acesso/alteração de dados do Marcos. Sem migração. Limite: viewports e toque sintetizado, sem aparelho físico/Safari.
 
 ---
