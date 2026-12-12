@@ -13,3 +13,5 @@ As capturas mostram **dados fictícios de teste local**. Algumas capturas de pá
 O teste com criação/exclusão de duas contas fictícias no backend real foi rejeitado pela revisão automática de aprovação. Não foi executado; autorização explícita solicitada ao usuário. Não confundir o teste local com E2E autenticado em produção. A verificação SQL real foi feita com rollback e a verificação pública dos vídeos não usou contas.
 
 Nenhuma conta/dado do Marcos foi acessado ou alterado. Nenhuma conta de QA criada. Arquivos de spec que já estavam não rastreados foram mantidos intactos.
+
+Deploy final confirmado por leitura em produção: commit `71b6dff`, bundle `index-E3EoHx5R.js` (mesmo hash do build local), tela de login e marcadores dos três itens presentes. Schema 029 com RLS ativo, authenticated SELECT=true / UPDATE=false; resíduo das fixtures SQL = 0.
