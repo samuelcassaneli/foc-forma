@@ -1,12 +1,13 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
-## 12/dez/2026 — Reteste Rex — correções prontas, validação de publicação em andamento
+## 12/dez/2026 — Reteste Rex — PUBLICADO (`7d316c4`)
 
 - “Ver animação” unificado ao visualizador fullscreen do catálogo; eliminado o player inline que gerava expansão dentro da tela do montador. Miniatura e botão cobrem a viewport; vídeo inteiro, controles alcançáveis, Fechar/Esc e retorno preservado.
 - Auto-ficha legada sem `user_id` identificada por ID conhecido/e-mail da conta; excluída de indicadores, gráficos e alertas do Início, inclusive solicitações/consultorias próprias. Sem alteração de registros.
 - Singular “1 exercício” corrigido no contador e modelos. Evolução mantém título/seletor durante a carga inicial.
 - Pagamentos: resolvedor atual passou no reteste de rota direta e navegação desde Treinos; nenhuma alteração necessária no menu.
 - Chromium local 375/1440: 8 combinações de rota/viewport + auto-ficha vinculada/legada e navegação. Capturas fullscreen revisadas. APIs fictícias; sem login real ou dados do Marcos. Mobile emulado, sem aparelho físico/Safari.
+- **Produção confirmada:** bundle `index-BShoh9jU.js`, build `2026-12-12T12:10:32.075Z`. Reteste 375/1440 passou: 8/8 rotas/viewport + auto-ficha vinculada/legada e Treinos → Pagamentos. Vídeo inteiro, controles e Fechar dentro da viewport, lateral coberta, foco/busca/scroll preservados; zero erros JS/overflow nas rotas. Capturas revisadas. APIs simuladas, sem acesso a dados reais.
 - **283/283 testes**, 46 arquivos, typecheck/build PWA aprovados. Evidências e resultados finais: `docs/verification/2026-12-12-reteste-rex/README.md`.
 
 ---

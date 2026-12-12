@@ -1,0 +1,10 @@
+{
+  "scripts": [
+    "https://focforma.focsmart.com.br/assets/index-BShoh9jU.js",
+    "https://focforma.focsmart.com.br/registerSW.js",
+    "https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092"
+  ],
+  "version": {
+    "build": "2026-12-12T12:10:32.075Z"
+  }
+}
