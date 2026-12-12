@@ -17,7 +17,7 @@ import {
   subscribePush,
   unsubscribePush,
 } from '../lib/push';
-import { Button, StatusBadge } from './ui';
+import { Card, Button, StatusBadge } from './ui';
 
 type CategoryKey = Exclude<keyof NotificationPreferences, 'pushEnabled'>;
 
@@ -87,17 +87,17 @@ export function NotificationSettingsCard() {
 
   if (!supported || !configured) {
     return (
-      <section className="rounded-xl border border-[#dce1de] bg-white p-5">
-        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#16181C]">
-          <BellOff className="h-5 w-5 text-[#646c75]" aria-hidden="true" />
+      <Card as="section" className="p-5">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+          <BellOff className="h-5 w-5 text-ink-muted" aria-hidden="true" />
           Notificações indisponíveis
         </h2>
-        <p className="mt-1 text-sm text-[#4a5058]">
+        <p className="mt-1 text-sm text-ink-secondary">
           {configured
             ? 'Este navegador não suporta notificações push. No iPhone, instale o app na Tela de Início (iOS 16.4 ou superior).'
             : 'As notificações ainda não foram habilitadas neste ambiente.'}
         </p>
-      </section>
+      </Card>
     );
   }
 
@@ -153,14 +153,14 @@ export function NotificationSettingsCard() {
   };
 
   return (
-    <section className="space-y-4 rounded-xl border border-[#dce1de] bg-white p-5">
+    <Card as="section" className="space-y-4 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#16181C]">
-            <Bell className="h-5 w-5 text-[#0E7482]" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+            <Bell className="h-5 w-5 text-brand-ink" aria-hidden="true" />
             Notificações
           </h2>
-          <p className="mt-1 text-sm text-[#4a5058]">Receba avisos mesmo com o app fechado.</p>
+          <p className="mt-1 text-sm text-ink-secondary">Receba avisos mesmo com o app fechado.</p>
         </div>
         <StatusBadge tone={active ? 'success' : 'neutral'}>
           {active ? 'Ativas' : 'Desativadas'}
@@ -168,13 +168,13 @@ export function NotificationSettingsCard() {
       </div>
 
       {needsInstall && (
-        <p className="rounded-lg border border-[#e6d9a8] bg-[#fbf7e6] p-3 text-sm text-[#4a5058]">
+        <p className="rounded-control border border-warning-line bg-warning-soft p-3 text-sm text-ink-secondary">
           No iPhone, as notificações só funcionam com o app instalado na Tela de Início (iOS 16.4 ou
           superior). Toque em Compartilhar e depois em Adicionar à Tela de Início.
         </p>
       )}
       {permission === 'denied' && (
-        <p className="text-sm text-[#8a2c2c]">
+        <p className="text-sm text-danger">
           As notificações estão bloqueadas neste navegador. Libere nas configurações do site para
           ativar.
         </p>
@@ -183,11 +183,11 @@ export function NotificationSettingsCard() {
       {active ? (
         <>
           {categories.length === 0 && (
-            <p className="text-sm text-[#4a5058]">
+            <p className="text-sm text-ink-secondary">
               Este dispositivo recebe os avisos da sua conta, mesmo com o app fechado.
             </p>
           )}
-          <ul className="divide-y divide-[#eef1f0]">
+          <ul className="divide-y divide-line">
             {categories.map((c) => {
               const field = c.key;
               return (
@@ -196,15 +196,15 @@ export function NotificationSettingsCard() {
                     htmlFor={`notif-${String(c.key)}`}
                     className="min-w-0 flex-1 cursor-pointer"
                   >
-                    <span className="block text-sm font-semibold text-[#16181C]">{c.label}</span>
-                    <span className="block text-xs text-[#4a5058]">{c.help}</span>
+                    <span className="block text-sm font-semibold text-ink">{c.label}</span>
+                    <span className="block text-xs text-ink-secondary">{c.help}</span>
                   </label>
                   <input
                     id={`notif-${String(c.key)}`}
                     type="checkbox"
                     checked={prefs[field]}
                     onChange={() => void handleToggle(field)}
-                    className="h-6 w-6 shrink-0 accent-[#0E7482]"
+                    className="h-6 w-6 shrink-0 accent-brand-ink"
                   />
                 </li>
               );
@@ -231,6 +231,6 @@ export function NotificationSettingsCard() {
           Ativar notificações
         </Button>
       )}
-    </section>
+    </Card>
   );
 }

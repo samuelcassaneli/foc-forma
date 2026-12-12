@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { dataService } from '../services/dataService';
 import { BILLING_CONFIG, formatBrlFromCents } from '../lib/billingConfig';
 import { appPath } from '../lib/appBase';
-import { BrandMark, Button, Field, TextInput } from '../components/ui';
+import { BrandMark, Button, Card, Field, TextInput } from '../components/ui';
 import { CpfConsentFields } from '../components/CpfConsentFields';
 import { CREF_FORMAT_ERROR, isValidCrefFormat } from '../domain/cref';
 import { CPF_CONSENT_MESSAGE, CPF_INVALID_MESSAGE, isValidCpf } from '../domain/cpf';
@@ -93,8 +93,8 @@ export function SubscribePage() {
   };
 
   return (
-    <div className="min-h-dvh bg-[#f7f8f7] lg:grid lg:grid-cols-12">
-      <section className="bg-[#16181C] px-6 py-10 text-[#f7f8f7] lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
+    <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-12">
+      <section className="border-b border-line bg-surface-subtle px-6 py-10 text-ink lg:border-b-0 lg:border-r lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
         <div>
           <div className="flex items-center justify-between gap-4">
             <Link to="/" aria-label="Voltar para a página inicial">
@@ -102,26 +102,26 @@ export function SubscribePage() {
             </Link>
             <Link
               to="/"
-              className="inline-flex items-center gap-1 text-xs text-[#c9cfd8] hover:text-white"
+              className="inline-flex items-center gap-1 text-xs text-ink-secondary hover:text-ink"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Voltar
             </Link>
           </div>
 
-          <div className="mt-10 rounded-xl border border-[#2c313b] bg-[#20242b] p-5 space-y-3">
-            <p className="text-xs font-semibold text-[#35C8D8]">{BILLING_CONFIG.planName}</p>
-            <p className="font-display text-3xl font-bold text-[#f7f8f7] tabular-nums">
+          <Card className="mt-10 space-y-3 p-5">
+            <p className="text-xs font-semibold text-brand-ink">{BILLING_CONFIG.planName}</p>
+            <p className="font-display text-3xl font-bold text-ink tabular-nums">
               {priceLabel}
-              <span className="text-sm font-normal text-[#9ea6b2]">/mês</span>
+              <span className="text-sm font-normal text-ink-muted">/mês</span>
             </p>
-            <p className="text-xs text-[#c9cfd8]">
+            <p className="text-xs text-ink-secondary">
               {BILLING_CONFIG.trialDays} dias grátis, depois {priceLabel}/mês. Alunos ilimitados,
               treinos com animações, avaliações em PDF, gestão de mensalidades e acesso offline.
             </p>
-          </div>
+          </Card>
 
-          <ul className="mt-8 space-y-3 text-sm text-[#d6dce5]">
+          <ul className="mt-8 space-y-3 text-sm text-ink-secondary">
             {[
               'Sem taxa por aluno cadastrado',
               'Convite exclusivo com link e QR Code para WhatsApp',
@@ -130,7 +130,7 @@ export function SubscribePage() {
             ].map((item) => (
               <li key={item} className="flex items-start gap-2.5">
                 <CheckCircle2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink"
                   aria-hidden="true"
                 />
                 <span>{item}</span>
@@ -139,7 +139,7 @@ export function SubscribePage() {
           </ul>
         </div>
 
-        <p className="mt-10 border-t border-[#282d36] pt-5 text-xs text-[#9ea6b2]">
+        <p className="mt-10 border-t border-border pt-5 text-xs text-ink-muted">
           Pagamento seguro pelo Mercado Pago. O FOC Forma nunca vê o número do seu cartão.
         </p>
       </section>
@@ -147,8 +147,8 @@ export function SubscribePage() {
       <section className="flex items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7 lg:px-14">
         <div className="w-full max-w-md space-y-6">
           <div>
-            <h1 className="font-display text-2xl font-bold text-[#16181C]">Assinar o FOC Forma</h1>
-            <p className="mt-1 text-sm text-[#4a5058]">
+            <h1 className="font-display text-2xl font-bold text-ink">Assinar o FOC Forma</h1>
+            <p className="mt-1 text-sm text-ink-secondary">
               {user && user.role === 'personal'
                 ? `Você está logado como ${user.email}. Continue para o pagamento seguro do Mercado Pago.`
                 : 'Informe seus dados profissionais para criar sua conta de assinante e seguir para o pagamento seguro do Mercado Pago.'}
@@ -238,7 +238,7 @@ export function SubscribePage() {
             {infoMessage && (
               <div
                 role="status"
-                className="flex items-start gap-2.5 rounded-lg border border-[#bde4d0] bg-[#e7f5ee] px-3.5 py-3 text-sm text-[#157F4C]"
+                className="flex items-start gap-2.5 rounded-control border border-success-line bg-success-soft px-3.5 py-3 text-sm text-success"
               >
                 <MailCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{infoMessage}</span>
@@ -248,14 +248,14 @@ export function SubscribePage() {
             {error && (
               <div
                 role="alert"
-                className="rounded-lg border border-[#f4c6c5] bg-[#fdecec] px-3.5 py-2.5 text-sm text-[#B92B27]"
+                className="rounded-control border border-danger-line bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
               >
                 {error}
               </div>
             )}
 
-            <Button type="submit" variant="dark" disabled={submitting} className="w-full min-h-12">
-              <CreditCard className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+            <Button type="submit" variant="primary" size="lg" loading={submitting} className="w-full">
+              <CreditCard className="h-4 w-4" aria-hidden="true" />
               <span>
                 {submitting
                   ? 'Abrindo Mercado Pago...'
@@ -264,7 +264,7 @@ export function SubscribePage() {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
 
-            <div className="flex items-center justify-between pt-2 text-xs text-[#4a5058]">
+            <div className="flex items-center justify-between pt-2 text-xs text-ink-secondary">
               <span className="inline-flex items-center gap-1">
                 <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                 Pagamento via Mercado Pago
@@ -272,7 +272,7 @@ export function SubscribePage() {
               <button
                 type="button"
                 onClick={() => navigate(appPath('/entrar'))}
-                className="font-semibold text-[#0E7482] hover:underline"
+                className="font-semibold text-brand-ink hover:underline"
               >
                 Já tenho conta · Entrar
               </button>

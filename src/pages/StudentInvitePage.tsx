@@ -12,7 +12,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { dataService } from '../services/dataService';
 import type { StudentInviteInfo } from '../types/domain';
-import { BrandMark, Button, Field, StatusBadge, TextInput } from '../components/ui';
+import { linkButtonClass } from '../components/public/linkStyles';
+import { BrandMark, Button, Card, Field, StatusBadge, TextInput } from '../components/ui';
 import { CpfConsentFields } from '../components/CpfConsentFields';
 import { appPath } from '../lib/appBase';
 import { CPF_CONSENT_MESSAGE, CPF_INVALID_MESSAGE, isValidCpf } from '../domain/cpf';
@@ -180,7 +181,7 @@ export function StudentInvitePage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] text-sm text-[#4a5058]">
+      <div className="flex min-h-dvh items-center justify-center bg-canvas text-sm text-ink-secondary">
         Validando seu convite no FOC Forma...
       </div>
     );
@@ -188,21 +189,21 @@ export function StudentInvitePage() {
 
   if (loadError || !invite) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-[#f7f8f7] px-4 text-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 text-center">
         <BrandMark />
-        <h1 className="mt-6 font-display text-2xl font-bold text-[#16181C]">
+        <h1 className="mt-6 font-display text-2xl font-bold text-ink">
           Convite não encontrado ou expirado
         </h1>
-        <p className="mt-2 max-w-md text-sm text-[#4a5058]">
+        <p className="mt-2 max-w-md text-sm text-ink-secondary">
           {loadError ||
             'Peça ao seu personal trainer um novo link de convite ou procure um profissional no diretório FOC Forma.'}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link to={appPath('/personais')}>
-            <Button variant="primary">Encontre seu personal</Button>
+          <Link to={appPath('/personais')} className={linkButtonClass('primary')}>
+            Encontre seu personal
           </Link>
-          <Link to={appPath('/entrar')}>
-            <Button variant="secondary">Ir para login</Button>
+          <Link to={appPath('/entrar')} className={linkButtonClass('secondary')}>
+            Ir para login
           </Link>
         </div>
       </div>
@@ -211,18 +212,18 @@ export function StudentInvitePage() {
 
   if (confirmAccept && user) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] px-4 py-10">
-        <section className="w-full max-w-md space-y-4 rounded-xl border border-[#dce1de] bg-white p-6">
+      <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-10">
+        <Card as="section" className="w-full max-w-md space-y-4 rounded-sheet p-6 sm:p-8">
           <BrandMark />
-          <h1 className="font-display text-xl font-bold text-[#16181C]">
+          <h1 className="font-display text-xl font-bold text-ink">
             Treinar com {invite.trainerName}?
           </h1>
-          <p className="text-sm text-[#4a5058]">
+          <p className="text-sm text-ink-secondary">
             {invite.trainerName} convidou <strong>{invite.studentName}</strong>. Ao aceitar, sua conta
             ({user.email}) passa a ser aluna dele(a) e ele(a) monta seus treinos.
           </p>
           {error && (
-            <p role="alert" className="text-sm font-medium text-[#B92B27]">
+            <p role="alert" className="text-sm font-medium text-danger">
               {error}
             </p>
           )}
@@ -234,35 +235,35 @@ export function StudentInvitePage() {
               Agora não
             </Button>
           </div>
-        </section>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div className="min-h-dvh bg-[#f7f8f7] lg:grid lg:grid-cols-12">
-      {/* Coluna escura mostrando quem convidou */}
-      <section className="bg-[#16181C] px-6 py-10 text-[#f7f8f7] lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
+    <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-12">
+      {/* Coluna clara mostrando quem convidou */}
+      <section className="border-b border-line bg-surface-subtle px-6 py-10 text-ink lg:border-b-0 lg:border-r lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
         <div>
           <BrandMark />
-          <div className="mt-8 rounded-xl border border-[#2c313b] bg-[#20242b] p-5 space-y-3">
+          <Card className="mt-8 space-y-3 p-5">
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge tone="brand">
                 <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 Convite oficial
               </StatusBadge>
               {invite.trainerCref && (
-                <span className="text-xs font-medium text-[#35C8D8]">
+                <span className="text-xs font-medium text-brand-ink">
                   CREF {invite.trainerCref}
                 </span>
               )}
             </div>
-            <h1 className="font-display text-2xl font-bold text-[#f7f8f7]">
+            <h1 className="font-display text-2xl font-bold text-ink">
               {invite.trainerName} convidou você para treinar no FOC Forma
             </h1>
             {invite.trainerCity && (
-              <p className="flex items-center gap-1.5 text-xs text-[#c9cfd8]">
-                <MapPin className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+              <p className="flex items-center gap-1.5 text-xs text-ink-secondary">
+                <MapPin className="h-3.5 w-3.5 text-brand-ink" aria-hidden="true" />
                 {invite.trainerCity}
               </p>
             )}
@@ -271,32 +272,32 @@ export function StudentInvitePage() {
                 {invite.trainerSpecialties.map((spec) => (
                   <span
                     key={spec}
-                    className="rounded-md bg-[#16181C] px-2.5 py-1 text-[11px] font-medium text-[#d6dce5]"
+                    className="rounded-control bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-secondary"
                   >
                     {spec}
                   </span>
                 ))}
               </div>
             )}
-          </div>
+          </Card>
 
-          <ul className="mt-8 space-y-3 text-sm text-[#d6dce5]">
+          <ul className="mt-8 space-y-3 text-sm text-ink-secondary">
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
               <span>
                 Plano inicial: <strong>{invite.planName}</strong> · Objetivo:{' '}
                 <strong>{invite.goal}</strong>
               </span>
             </li>
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
               <span>
                 Após criar sua senha, você completa um onboarding rápido (disponibilidade,
                 experiência e PAR-Q) para o personal prescrever seu 1º treino.
               </span>
             </li>
             <li className="flex items-start gap-2.5">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
               <span>
                 Seus dados de saúde e fotos são protegidos com isolamento RLS e consentimento LGPD.
               </span>
@@ -304,7 +305,7 @@ export function StudentInvitePage() {
           </ul>
         </div>
 
-        <p className="mt-10 border-t border-[#282d36] pt-5 text-xs text-[#9ea6b2]">
+        <p className="mt-10 border-t border-border pt-5 text-xs text-ink-muted">
           FOC Forma · Plataforma FOC Smart
         </p>
       </section>
@@ -313,10 +314,10 @@ export function StudentInvitePage() {
       <section className="flex items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7 lg:px-14">
         <div className="w-full max-w-md space-y-6">
           <div>
-            <h2 className="font-display text-2xl font-bold text-[#16181C]">
+            <h2 className="font-display text-2xl font-bold text-ink">
               Olá, {invite.studentName}
             </h2>
-            <p className="mt-1 text-sm text-[#4a5058]">
+            <p className="mt-1 text-sm text-ink-secondary">
               {authAction === 'create'
                 ? 'Defina sua senha para confirmar seu e-mail e iniciar o onboarding.'
                 : 'Entre com sua senha existente para vincular seu acesso a este personal.'}
@@ -324,7 +325,7 @@ export function StudentInvitePage() {
           </div>
 
           {emailConfirmationSent ? (
-            <div className="rounded-xl border border-[#bde4d0] bg-[#e7f5ee] p-5 space-y-3 text-sm text-[#157F4C]">
+            <div className="rounded-card border border-success-line bg-success-soft p-5 space-y-3 text-sm text-success">
               <div className="flex items-center gap-2 font-semibold">
                 <MailCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
                 Confirme seu e-mail para liberar o onboarding
@@ -336,7 +337,7 @@ export function StudentInvitePage() {
               </p>
               <Button
                 type="button"
-                variant="dark"
+                variant="primary"
                 onClick={() => {
                   setEmailConfirmationSent(false);
                   setAuthAction('login');
@@ -350,7 +351,7 @@ export function StudentInvitePage() {
               <div
                 role="tablist"
                 aria-label="Modo de aceitação do convite"
-                className="grid grid-cols-2 rounded-lg border border-[#dce1de] bg-[#eef1f0] p-1"
+                className="grid grid-cols-2 rounded-control border border-border bg-surface-subtle p-1"
               >
                 <button
                   type="button"
@@ -360,8 +361,8 @@ export function StudentInvitePage() {
                     setAuthAction('create');
                     setError(null);
                   }}
-                  className={`min-h-10 rounded-md px-3 text-xs font-medium ${
-                    authAction === 'create' ? 'bg-white text-[#16181C] shadow-xs' : 'text-[#4a5058]'
+                  className={`min-h-11 rounded-control px-3 text-xs font-medium ${
+                    authAction === 'create' ? 'bg-surface text-ink shadow-card' : 'text-ink-secondary'
                   }`}
                 >
                   Criar minha senha
@@ -374,8 +375,8 @@ export function StudentInvitePage() {
                     setAuthAction('login');
                     setError(null);
                   }}
-                  className={`min-h-10 rounded-md px-3 text-xs font-medium ${
-                    authAction === 'login' ? 'bg-white text-[#16181C] shadow-xs' : 'text-[#4a5058]'
+                  className={`min-h-11 rounded-control px-3 text-xs font-medium ${
+                    authAction === 'login' ? 'bg-surface text-ink shadow-card' : 'text-ink-secondary'
                   }`}
                 >
                   Já tenho conta
@@ -393,7 +394,7 @@ export function StudentInvitePage() {
                     type="email"
                     value={invite.studentEmail}
                     readOnly
-                    className="bg-[#eef1f0] text-[#4a5058]"
+                    className="bg-surface-subtle text-ink-secondary"
                   />
                 </Field>
               ) : (
@@ -458,13 +459,13 @@ export function StudentInvitePage() {
               {error && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-[#f4c6c5] bg-[#fdecec] px-3.5 py-2.5 text-sm text-[#B92B27]"
+                  className="rounded-control border border-danger-line bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
                 >
                   {error}
                 </div>
               )}
 
-              <Button type="submit" variant="dark" disabled={submitting} className="w-full">
+              <Button type="submit" variant="primary" size="lg" loading={submitting} className="w-full">
                 <Lock className="h-4 w-4" aria-hidden="true" />
                 <span>
                   {submitting

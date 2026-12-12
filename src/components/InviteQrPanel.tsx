@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Copy, Mail, MessageCircle, QrCode, X } from 'lucide-react';
-import { Button } from './ui';
+import { Button, ICON_STROKE, IconButton } from './ui';
 import { useToast } from './ToastProvider';
 import { appAbsoluteUrl } from '../lib/appBase';
 
@@ -86,15 +86,15 @@ export function InviteQrPanel({
   return (
     <section
       aria-label="Compartilhar convite exclusivo do aluno"
-      className="rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-5 space-y-4"
+      className="foc-enter space-y-4 rounded-card border border-brand-line bg-brand-soft p-5 shadow-card"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-bold text-[#16181C] flex items-center gap-2">
-            <QrCode className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+          <h2 className="font-display text-base font-bold text-ink flex items-center gap-2">
+            <QrCode className="h-4 w-4 text-brand-ink" strokeWidth={ICON_STROKE} aria-hidden="true" />
             Convite exclusivo de {studentName}
           </h2>
-          <p className="mt-0.5 text-xs text-[#4a5058]">
+          <p className="mt-0.5 text-xs text-ink-secondary">
             {studentEmail ? (
               <>
                 Link pessoal e intransferível vinculado ao e-mail <strong>{studentEmail}</strong> e
@@ -108,18 +108,11 @@ export function InviteQrPanel({
             )}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fechar painel de convite"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4a5058] hover:bg-white"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <IconButton icon={X} label="Fechar painel de convite" onClick={onClose} className="hover:bg-surface" />
       </div>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-[180px_1fr] items-center">
-        <div className="flex flex-col items-center justify-center rounded-xl border border-[#dce1de] bg-white p-3">
+        <div className="flex flex-col items-center justify-center rounded-card border border-border bg-surface p-3">
           {qrDataUrl ? (
             <img
               src={qrDataUrl}
@@ -127,19 +120,19 @@ export function InviteQrPanel({
               className="h-40 w-40"
             />
           ) : (
-            <div className="flex h-40 w-40 items-center justify-center text-xs text-[#4a5058]">
+            <div className="flex h-40 w-40 items-center justify-center text-xs text-ink-secondary">
               Gerando QR...
             </div>
           )}
-          <span className="mt-1.5 text-[11px] font-medium text-[#4a5058]">
+          <span className="mt-1.5 text-[11px] font-medium text-ink-secondary">
             Escaneie com a câmera
           </span>
         </div>
 
         <div className="space-y-3 min-w-0">
-          <div className="rounded-lg border border-[#dce1de] bg-white px-3 py-2">
-            <p className="text-[11px] font-semibold text-[#0E7482]">Link único do convite</p>
-            <p className="mt-0.5 truncate font-mono text-xs text-[#16181C]">{inviteUrl}</p>
+          <div className="rounded-control border border-border bg-surface px-3 py-2">
+            <p className="text-[11px] font-semibold text-brand-ink">Link único do convite</p>
+            <p className="mt-0.5 truncate font-mono text-xs text-ink">{inviteUrl}</p>
           </div>
 
           <div className="flex flex-wrap gap-2">
@@ -147,27 +140,25 @@ export function InviteQrPanel({
               href={whatsappUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#16181C] px-3.5 text-xs font-semibold text-white hover:bg-[#262a31]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-sm font-semibold text-canvas transition-colors hover:bg-ink-secondary focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]"
             >
-              <MessageCircle className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+              <MessageCircle className="h-4 w-4 text-brand" strokeWidth={ICON_STROKE} aria-hidden="true" />
               Enviar no WhatsApp
             </a>
             <Button
               type="button"
               variant="secondary"
               onClick={() => handleCopy(inviteUrl, 'Link do convite')}
-              className="min-h-10 px-3 text-xs"
             >
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              <Copy className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
               Copiar link
             </Button>
             <Button
               type="button"
               variant="secondary"
               onClick={() => handleCopy(inviteMessage, 'Mensagem de convite')}
-              className="min-h-10 px-3 text-xs"
             >
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              <Copy className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
               Copiar texto
             </Button>
             {onResendEmail && (
@@ -176,9 +167,8 @@ export function InviteQrPanel({
                 variant="primary"
                 disabled={resending}
                 onClick={handleResend}
-                className="min-h-10 px-3 text-xs"
               >
-                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                <Mail className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                 {resending ? 'Enviando...' : 'Reenviar e-mail'}
               </Button>
             )}

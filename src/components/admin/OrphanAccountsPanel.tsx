@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { UserX } from 'lucide-react';
 import { dataService } from '../../services/dataService';
 import type { UserProfile } from '../../types/domain';
-import { Button, StatusBadge, formatDatePtBr } from '../ui';
+import { Button, Card, StatusBadge, formatDatePtBr } from '../ui';
 import { useToast } from '../ToastProvider';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -51,23 +51,23 @@ export function OrphanAccountsPanel({ actor }: { actor: UserProfile }) {
   };
 
   return (
-    <section className="space-y-3 rounded-xl border border-[#f2d6a6] bg-white p-5">
+    <Card as="section" className="space-y-3 border-warning-line p-5">
       <div>
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#16181C]">
-          <UserX className="h-4 w-4 text-[#9A5B00]" aria-hidden="true" />
+        <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
+          <UserX className="h-4 w-4 text-warning" aria-hidden="true" />
           Contas sem perfil ({orphans.length})
         </h2>
-        <p className="mt-1 text-xs text-[#4a5058]">
+        <p className="mt-1 text-xs text-ink-secondary">
           Existem no login, mas o cadastro não foi concluído no app. Excluir apaga a conta de
           verdade e libera o e-mail para um novo cadastro.
         </p>
       </div>
-      <ul className="divide-y divide-[#eef1f0]">
+      <ul className="divide-y divide-line">
         {orphans.map((o) => (
           <li key={o.userId} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-[#16181C]">{o.email}</p>
-              <p className="text-xs text-[#4a5058]">
+              <p className="truncate text-sm font-medium text-ink">{o.email}</p>
+              <p className="text-xs text-ink-secondary">
                 Criada em {formatDatePtBr(o.createdAt)}
                 {o.signupRole ? ` · cadastro de ${o.signupRole}` : ''}
               </p>
@@ -104,6 +104,6 @@ export function OrphanAccountsPanel({ actor }: { actor: UserProfile }) {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }

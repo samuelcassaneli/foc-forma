@@ -7,7 +7,7 @@ import type {
   UserProfile,
   UserRole,
 } from '../../types/domain';
-import { Button } from '../ui';
+import { Button, SelectInput, TextInput } from '../ui';
 import { useToast } from '../ToastProvider';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -44,9 +44,6 @@ interface Props {
   onChanged: (opts?: { removed?: boolean }) => Promise<void> | void;
 }
 
-const fieldCls =
-  'min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none';
-
 function toDateInput(iso?: string): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -56,8 +53,8 @@ function toDateInput(iso?: string): string {
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="space-y-2 rounded-lg border border-[#dce1de] bg-white p-3">
-      <p className="text-xs font-semibold text-[#16181C]">{title}</p>
+    <div className="space-y-2 rounded-card border border-line bg-surface p-3.5 shadow-card">
+      <p className="text-xs font-semibold text-ink">{title}</p>
       {children}
     </div>
   );
@@ -249,7 +246,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
                 Esta ação não pode ser desfeita.
               </p>
               {row.role === 'personal' && (
-                <p className="font-semibold text-[#B92B27]">
+                <p className="font-semibold text-danger">
                   Isto apaga definitivamente{' '}
                   {row.studentsCount
                     ? `os ${row.studentsCount} aluno(s) deste personal`
@@ -269,14 +266,14 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
 
   return (
     <section aria-label="Ações administrativas" className="space-y-3">
-      <h3 className="text-sm font-semibold text-[#16181C]">Ações administrativas</h3>
+      <h3 className="text-sm font-semibold text-ink">Ações administrativas</h3>
       {isSelf && (
-        <p className="text-xs text-[#4a5058]">
+        <p className="text-xs text-ink-secondary">
           Esta é a sua conta: edição de papel e exclusão ficam desabilitadas por segurança.
         </p>
       )}
       {isOtherAdmin && (
-        <p className="text-xs text-[#4a5058]">
+        <p className="text-xs text-ink-secondary">
           Outro administrador: papel e exclusão só podem ser alterados direto no banco, por
           segurança.
         </p>
@@ -284,9 +281,8 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {row.profileId && (
           <Block title="Papel do usuário">
-            <select
+            <SelectInput
               aria-label="Papel do usuário"
-              className={fieldCls}
               value={role}
               disabled={isSelf || isOtherAdmin}
               onChange={(e) => setRole(e.target.value as UserRole)}
@@ -294,7 +290,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
               <option value="personal">Personal</option>
               <option value="aluno">Aluno</option>
               <option value="admin">Admin</option>
-            </select>
+            </SelectInput>
             <Button
               type="button"
               variant="secondary"
@@ -308,15 +304,14 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
 
         {isStudentRow && (
           <Block title="Status do aluno">
-            <select
+            <SelectInput
               aria-label="Status do aluno"
-              className={fieldCls}
               value={studentStatus}
               onChange={(e) => setStudentStatus(e.target.value as 'ativo' | 'pausado')}
             >
               <option value="ativo">Ativo</option>
               <option value="pausado">Pausado</option>
-            </select>
+            </SelectInput>
             <Button
               type="button"
               variant="secondary"
@@ -333,9 +328,8 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
 
         {isPersonalRow && (
           <Block title="Assinatura do personal">
-            <select
+            <SelectInput
               aria-label="Status da assinatura"
-              className={fieldCls}
               value={subStatus}
               onChange={(e) => setSubStatus(e.target.value as SubStatus)}
             >
@@ -344,20 +338,19 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
                   {o.label}
                 </option>
               ))}
-            </select>
+            </SelectInput>
             {NEEDS_DATE.includes(subStatus) && (
-              <label className="block space-y-1 text-xs text-[#4a5058]">
+              <label className="block space-y-1 text-xs text-ink-secondary">
                 Fim do período
-                <input
+                <TextInput
                   type="date"
-                  className={fieldCls}
                   value={subDate}
                   onChange={(e) => setSubDate(e.target.value)}
                 />
               </label>
             )}
             {formError && (
-              <p role="alert" className="text-xs text-[#B92B27]">
+              <p role="alert" className="text-xs text-danger">
                 {formError}
               </p>
             )}
@@ -370,7 +363,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
                 variant="secondary"
                 disabled={!subscription}
                 onClick={() => open({ kind: 'deleteSub' })}
-                className="text-[#B92B27]"
+                className="text-danger"
               >
                 Excluir assinatura
               </Button>
@@ -380,7 +373,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
 
         {canDelete && (
           <Block title="Zona de risco">
-            <p className="text-xs text-[#4a5058]">
+            <p className="text-xs text-ink-secondary">
               {row.profileId
                 ? 'Remove a conta e os dados do usuário.'
                 : 'Remove o convite pendente deste aluno.'}

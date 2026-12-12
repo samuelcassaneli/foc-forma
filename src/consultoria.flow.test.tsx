@@ -447,16 +447,16 @@ describe('Consultoria agendada — fluxo completo', () => {
     expect(screen.queryByText(/1995/)).not.toBeInTheDocument();
   });
 
-  it('Consultorias está na barra inferior do celular (personal e aluno)', async () => {
+  it('Consultorias: no Mais do personal e na barra inferior do aluno', async () => {
     renderAs(PERSONAL, '/app/personal/consultorias');
     let bar = await screen.findByRole('navigation', { name: /Navegação inferior/i });
-    expect(within(bar).getByRole('link', { name: /Consultoria/i })).toHaveAttribute(
-      'href',
-      '/app/personal/consultorias'
-    );
-    // Simplificação: 4 atalhos + botão Mais
-    expect(within(bar).getAllByRole('link')).toHaveLength(4);
-    expect(within(bar).getByRole('button', { name: /Mais/i })).toBeInTheDocument();
+    // Barra do personal: Início, Alunos, Treinos + Mais; Consultoria fica no Mais (seção Agenda)
+    expect(within(bar).getAllByRole('link')).toHaveLength(3);
+    fireEvent.click(within(bar).getByRole('button', { name: /Mais/i }));
+    const menu = await screen.findByRole('navigation', { name: /Menu completo/i });
+    expect(
+      within(within(menu).getByRole('region', { name: 'Agenda' })).getByRole('link', { name: /Consultorias/i })
+    ).toHaveAttribute('href', '/app/personal/consultorias');
 
     renderAs(ALUNO, '/app/aluno/consultorias');
     bar = await screen.findByRole('navigation', { name: /Navegação inferior/i });

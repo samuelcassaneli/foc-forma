@@ -1,21 +1,26 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  DownloadCloud,
-  ListOrdered,
-  Plus,
-  Search,
-  Upload,
-  X,
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { DownloadCloud, Dumbbell, Plus, Search, Upload, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ToastProvider';
 import { BASE_EXERCISES_CATALOG } from '../../data/exercisesCatalog';
 import { dataService } from '../../services/dataService';
 import type { Exercise, MuscleGroup } from '../../types/domain';
-import { ExerciseMediaPlayer } from '../../components/ExerciseMediaPlayer';
-import { Button, Field, StatusBadge, TextInput } from '../../components/ui';
+import { ExercisePlayerSheet } from '../../components/exercises/ExercisePlayerSheet';
+import { ExerciseThumb } from '../../components/exercises/ExerciseThumb';
+import {
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  ErrorState,
+  Field,
+  ICON_STROKE,
+  SelectInput,
+  Skeleton,
+  StatusBadge,
+  TextArea,
+  TextInput,
+} from '../../components/ui';
 
 const MUSCLE_GROUPS: MuscleGroup[] = [
   'Peito',
@@ -30,14 +35,18 @@ const MUSCLE_GROUPS: MuscleGroup[] = [
   'Mobilidade',
 ];
 
+
 export function ExercisesLibraryPage() {
   const { user } = useAuth();
   const toast = useToast();
   const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [syncingCatalog, setSyncingCatalog] = useState(false);
-  const [selectedId, setSelectedId] = useState<string>('');
+  const [openId, setOpenId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [groupFilter, setGroupFilter] = useState<'Todos' | MuscleGroup>('Todos');
+  const [groupFilter, setGroupFilter] = useState<string>('Todos');
+  const [equipFilter, setEquipFilter] = useState<string>('Todos');
   const [showUpload, setShowUpload] = useState(false);
 
   // Campos de upload próprio
@@ -52,32 +61,54 @@ export function ExercisesLibraryPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (!user) return;
-    const list = await dataService.listExercises(user);
-    setExercises(list);
-    if (!selectedId && list.length > 0) {
-      setSelectedId(list[0].id);
+    setLoadError(null);
+    try {
+      setExercises(await dataService.listExercises(user));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Tente novamente.');
+    } finally {
+      setLoading(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     load();
-  }, [user]);
+  }, [load]);
+
+  const groups = useMemo(
+    () => Array.from(new Set(exercises.map((e) => e.muscleGroup))).sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [exercises]
+  );
+  const equipments = useMemo(
+    () =>
+      Array.from(new Set(exercises.map((e) => e.equipment).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b, 'pt-BR')
+      ),
+    [exercises]
+  );
 
   const filtered = exercises.filter((ex) => {
-    const matchesGroup = groupFilter === 'Todos' || ex.muscleGroup === groupFilter;
+    if (groupFilter !== 'Todos' && ex.muscleGroup !== groupFilter) return false;
+    if (equipFilter !== 'Todos' && ex.equipment !== equipFilter) return false;
     const q = search.trim().toLowerCase();
-    const matchesQuery =
+    return (
       !q ||
       ex.namePt.toLowerCase().includes(q) ||
       ex.equipment.toLowerCase().includes(q) ||
-      ex.muscleGroup.toLowerCase().includes(q);
-    return matchesGroup && matchesQuery;
+      ex.muscleGroup.toLowerCase().includes(q)
+    );
   });
+  const hasFilters = search.trim() !== '' || groupFilter !== 'Todos' || equipFilter !== 'Todos';
+  const clearFilters = () => {
+    setSearch('');
+    setGroupFilter('Todos');
+    setEquipFilter('Todos');
+  };
 
-  const selected =
-    filtered.find((e) => e.id === selectedId) ?? filtered[0] ?? exercises[0] ?? null;
+  const opened = exercises.find((e) => e.id === openId) ?? null;
+  const closeSheet = useCallback(() => setOpenId(null), []);
 
   const handleUploadSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -111,7 +142,6 @@ export function ExercisesLibraryPage() {
       });
 
       await load();
-      setSelectedId(created.id);
       setNamePt('');
       setEquipment('');
       setStepsRaw('');
@@ -157,12 +187,12 @@ export function ExercisesLibraryPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
-            Biblioteca de Exercícios ({exercises.length})
+          <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
+            Biblioteca de Exercícios
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
-            Catálogo em português com animações HD, guia de cadência, erros comuns e upload de
-            vídeo/GIF próprio do personal.
+          <p className="mt-1 text-sm text-ink-secondary">
+            Vídeos de execução em português, com passo a passo e erros comuns. Suba o seu próprio vídeo
+            quando quiser.
           </p>
         </div>
 
@@ -171,13 +201,11 @@ export function ExercisesLibraryPage() {
             <Button
               type="button"
               variant="secondary"
-              disabled={syncingCatalog}
+              loading={syncingCatalog}
               onClick={handleSyncCatalog}
             >
-              <DownloadCloud className="h-4 w-4" aria-hidden="true" />
-              {syncingCatalog
-                ? 'Importando...'
-                : `Importar catálogo (${BASE_EXERCISES_CATALOG.length})`}
+              {!syncingCatalog && <DownloadCloud className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />}
+              {syncingCatalog ? 'Importando...' : `Importar catálogo (${BASE_EXERCISES_CATALOG.length})`}
             </Button>
           )}
           <Button
@@ -187,12 +215,12 @@ export function ExercisesLibraryPage() {
           >
             {showUpload ? (
               <>
-                <X className="h-4 w-4" aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                 Fechar
               </>
             ) : (
               <>
-                <Plus className="h-4 w-4" aria-hidden="true" />
+                <Plus className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                 Subir vídeo / exercício próprio
               </>
             )}
@@ -203,7 +231,7 @@ export function ExercisesLibraryPage() {
       {feedback && (
         <div
           role="status"
-          className="rounded-lg border border-[#bde4d0] bg-[#e7f5ee] px-4 py-3 text-sm text-[#157F4C]"
+          className="rounded-control border border-success-line bg-success-soft px-4 py-3 text-sm text-success"
         >
           {feedback}
         </div>
@@ -212,13 +240,13 @@ export function ExercisesLibraryPage() {
       {showUpload && (
         <form
           onSubmit={handleUploadSubmit}
-          className="rounded-xl border border-[#c3cbc6] bg-white p-6 space-y-4"
+          className="rounded-card border border-line bg-surface p-5 shadow-card space-y-4 sm:p-6"
         >
           <div>
-            <h2 className="font-display text-lg font-bold text-[#16181C]">
+            <h2 className="font-display text-lg font-bold text-ink">
               Cadastrar exercício com GIF ou vídeo próprio
             </h2>
-            <p className="text-xs text-[#4a5058]">
+            <p className="text-xs text-ink-secondary">
               Subir mídia própria elimina dependência de catálogos externos e garante a técnica exata
               do seu método.
             </p>
@@ -235,18 +263,17 @@ export function ExercisesLibraryPage() {
               />
             </Field>
             <Field label="Grupo muscular" htmlFor="ex-group">
-              <select
+              <SelectInput
                 id="ex-group"
                 value={muscleGroup}
                 onChange={(e) => setMuscleGroup(e.target.value as MuscleGroup)}
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
               >
                 {MUSCLE_GROUPS.map((g) => (
                   <option key={g} value={g}>
                     {g}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="Equipamento" htmlFor="ex-equip">
               <TextInput
@@ -258,11 +285,10 @@ export function ExercisesLibraryPage() {
               />
             </Field>
             <Field label="Padrão de cadência offline" htmlFor="ex-pattern">
-              <select
+              <SelectInput
                 id="ex-pattern"
                 value={pattern}
                 onChange={(e) => setPattern(e.target.value as Exercise['animationPattern'])}
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
               >
                 <option value="press">Empurrar (Peito/Ombro)</option>
                 <option value="pull">Puxar (Costas)</option>
@@ -272,7 +298,7 @@ export function ExercisesLibraryPage() {
                 <option value="extension">Extensão (Tríceps)</option>
                 <option value="core">Core / Mobilidade</option>
                 <option value="calf">Panturrilha</option>
-              </select>
+              </SelectInput>
             </Field>
           </div>
 
@@ -283,9 +309,9 @@ export function ExercisesLibraryPage() {
           >
             <label
               htmlFor="ex-file"
-              className="flex min-h-12 items-center gap-3 rounded-lg border border-dashed border-[#c3cbc6] bg-[#f7f8f7] px-4 py-3 text-sm text-[#4a5058] hover:border-[#0E7482]"
+              className="flex min-h-12 items-center gap-3 rounded-control border border-dashed border-border-strong bg-surface-subtle px-4 py-3 text-sm text-ink-secondary hover:border-brand-ink"
             >
-              <Upload className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+              <Upload className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               <span>
                 {mediaFile
                   ? `Arquivo selecionado: ${mediaFile.name}`
@@ -303,29 +329,27 @@ export function ExercisesLibraryPage() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Passo a passo (um passo por linha)" htmlFor="ex-steps">
-              <textarea
+              <TextArea
                 id="ex-steps"
                 rows={4}
                 value={stepsRaw}
                 onChange={(e) => setStepsRaw(e.target.value)}
                 placeholder={'Posicione os pés firmes...\nDesça controladamente...\nRetorne expirando...'}
-                className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2.5 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
               />
             </Field>
             <Field label="Erros comuns a evitar (um por linha)" htmlFor="ex-mistakes">
-              <textarea
+              <TextArea
                 id="ex-mistakes"
                 rows={4}
                 value={mistakesRaw}
                 onChange={(e) => setMistakesRaw(e.target.value)}
                 placeholder={'Deixar o joelho fechar para dentro...\nPerder curvatura lombar...'}
-                className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2.5 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
               />
             </Field>
           </div>
 
           {error && (
-            <p role="alert" className="text-sm font-medium text-[#B92B27]">
+            <p role="alert" className="text-sm font-medium text-danger">
               {error}
             </p>
           )}
@@ -334,145 +358,105 @@ export function ExercisesLibraryPage() {
             <Button type="button" variant="secondary" onClick={() => setShowUpload(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" disabled={saving}>
+            <Button type="submit" variant="primary" loading={saving}>
               {saving ? 'Salvando...' : 'Adicionar exercício'}
             </Button>
           </div>
         </form>
       )}
 
-      {/* Filtros */}
       <div className="space-y-3">
         <div className="relative max-w-md">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#646c75]"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+            strokeWidth={ICON_STROKE}
             aria-hidden="true"
           />
           <TextInput
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar exercício ou equipamento..."
+            placeholder="Buscar exercício..."
             aria-label="Buscar exercício"
             className="pl-10"
           />
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {(['Todos', ...MUSCLE_GROUPS] as const).map((group) => (
-            <button
-              key={group}
-              type="button"
-              onClick={() => setGroupFilter(group)}
-              className={`min-h-9 rounded-lg border px-3 text-xs font-medium transition-colors ${
-                groupFilter === group
-                  ? 'border-[#16181C] bg-[#16181C] text-white'
-                  : 'border-[#dce1de] bg-white text-[#4a5058] hover:border-[#0E7482] hover:text-[#16181C]'
-              }`}
-            >
-              {group}
-            </button>
+        <div role="group" aria-label="Filtrar por grupo muscular" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          {['Todos', ...groups].map((g) => (
+            <Chip key={g} active={groupFilter === g} onClick={() => setGroupFilter(g)}>
+              {g}
+            </Chip>
           ))}
         </div>
-      </div>
-
-      {/* Layout Mestre-Detalhe */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <div className="divide-y divide-[#eef1f0] rounded-xl border border-[#dce1de] bg-white max-h-[640px] overflow-y-auto">
-            {filtered.map((ex) => {
-              const isSelected = selected?.id === ex.id;
-              return (
-                <button
-                  key={ex.id}
-                  type="button"
-                  onClick={() => setSelectedId(ex.id)}
-                  className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors ${
-                    isSelected ? 'bg-[#e6f7f9]/70' : 'hover:bg-[#f7f8f7]'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p
-                      className={`truncate text-sm font-semibold ${
-                        isSelected ? 'text-[#0E7482]' : 'text-[#16181C]'
-                      }`}
-                    >
-                      {ex.namePt}
-                    </p>
-                    <p className="truncate text-xs text-[#4a5058]">
-                      {ex.muscleGroup} · {ex.equipment}
-                    </p>
-                  </div>
-                  {ex.isCustomUpload && <StatusBadge tone="brand">Próprio</StatusBadge>}
-                </button>
-              );
-            })}
-            {filtered.length === 0 && (
-              <p className="p-6 text-center text-sm text-[#4a5058]">
-                Nenhum exercício encontrado para o filtro atual.
-              </p>
-            )}
+        {equipments.length > 0 && (
+          <div role="group" aria-label="Filtrar por equipamento" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+            {['Todos', ...equipments].map((eq) => (
+              <Chip key={eq} active={equipFilter === eq} onClick={() => setEquipFilter(eq)}>
+                {eq}
+              </Chip>
+            ))}
           </div>
-        </div>
-
-        <div className="lg:col-span-7">
-          {selected ? (
-            <article className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-xl font-bold text-[#16181C]">
-                    {selected.namePt}
-                  </h2>
-                  <p className="text-xs text-[#4a5058] mt-0.5">
-                    {selected.muscleGroup}
-                    {selected.secondaryMuscles.length > 0
-                      ? ` · Secundários: ${selected.secondaryMuscles.join(', ')}`
-                      : ''}{' '}
-                    · {selected.equipment}
-                  </p>
-                </div>
-                <StatusBadge tone={selected.isCustomUpload ? 'brand' : 'neutral'}>
-                  {selected.isCustomUpload ? 'Upload do Personal' : 'Catálogo pt-BR'}
-                </StatusBadge>
-              </div>
-
-              <ExerciseMediaPlayer exercise={selected} />
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-[#16181C]">
-                    <ListOrdered className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
-                    Passo a passo
-                  </h3>
-                  <ol className="space-y-2 text-xs leading-relaxed text-[#4a5058] list-decimal pl-4">
-                    {selected.stepsPt.map((step, i) => (
-                      <li key={i}>{step}</li>
-                    ))}
-                  </ol>
-                </div>
-
-                <div className="space-y-2">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-[#16181C]">
-                    <AlertTriangle className="h-4 w-4 text-[#9A5B00]" aria-hidden="true" />
-                    Erros comuns a evitar
-                  </h3>
-                  <ul className="space-y-2 text-xs leading-relaxed text-[#4a5058] list-disc pl-4">
-                    {selected.commonMistakesPt.map((err, i) => (
-                      <li key={i}>{err}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              {selected.attribution && (
-                <p className="border-t border-[#eef1f0] pt-3 text-[11px] text-[#646c75] flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
-                  Fonte / Atribuição: {selected.attribution}
-                </p>
-              )}
-            </article>
-          ) : null}
-        </div>
+        )}
       </div>
+
+      {loading ? (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4" role="status" aria-label="Carregando exercícios">
+          {Array.from({ length: 8 }, (_, i) => (
+            <Skeleton key={i} className="aspect-[4/3] sm:h-56" />
+          ))}
+        </div>
+      ) : loadError ? (
+        <ErrorState title="Não foi possível carregar a biblioteca." description={loadError} onRetry={load} />
+      ) : (
+        <>
+          <p className="text-sm text-ink-secondary" aria-live="polite">
+            {filtered.length} {filtered.length === 1 ? 'exercício' : 'exercícios'}
+          </p>
+          {filtered.length === 0 ? (
+            <Card className="p-4">
+              <EmptyState
+                icon={Dumbbell}
+                title="Nenhum exercício encontrado"
+                description={hasFilters ? 'Tente outra busca ou remova os filtros.' : 'Importe o catálogo ou suba seu próprio exercício.'}
+                action={
+                  hasFilters ? (
+                    <Button type="button" variant="secondary" onClick={clearFilters}>
+                      Limpar filtros
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </Card>
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+              {filtered.map((ex) => (
+                <li key={ex.id}>
+                  <Card interactive className="h-full overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setOpenId(ex.id)}
+                      aria-label={`Abrir ${ex.namePt}`}
+                      className="flex h-full w-full flex-col text-left focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]"
+                    >
+                      <ExerciseThumb exercise={ex} />
+                      <span className="flex flex-1 flex-col gap-1.5 p-3">
+                        <span className="line-clamp-2 text-sm font-semibold text-ink">{ex.namePt}</span>
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <StatusBadge>{ex.muscleGroup}</StatusBadge>
+                          {ex.isCustomUpload && <StatusBadge tone="brand">Próprio</StatusBadge>}
+                        </span>
+                        <span className="truncate text-xs text-ink-secondary">{ex.equipment}</span>
+                      </span>
+                    </button>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {opened && <ExercisePlayerSheet exercise={opened} onClose={closeSheet} />}
     </div>
   );
 }

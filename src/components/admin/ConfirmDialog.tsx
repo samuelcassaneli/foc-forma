@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Button } from '../ui';
+import { Button, TextInput } from '../ui';
 
 interface ConfirmDialogProps {
   title: string;
@@ -65,7 +65,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#16181C]/60 p-4 sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-4 sm:items-center"
       onKeyDown={onKeyDown}
     >
       <div
@@ -74,48 +74,41 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
-        className="w-full max-w-md space-y-4 rounded-xl border border-[#dce1de] bg-white p-5 shadow-xl"
+        className="w-full max-w-md space-y-4 rounded-sheet border border-line bg-surface p-6 shadow-raised"
       >
-        <h2 id={titleId} className="font-display text-lg font-bold text-[#16181C]">
+        <h2 id={titleId} className="font-display text-lg font-bold text-ink">
           {title}
         </h2>
-        <div id={descId} className="space-y-2 text-sm text-[#4a5058]">
+        <div id={descId} className="space-y-2 text-sm text-ink-secondary">
           {description}
         </div>
 
         {requireText && (
-          <label className="block space-y-1.5 text-xs font-medium text-[#16181C]">
+          <label className="block space-y-1.5 text-xs font-medium text-ink">
             Digite <strong className="break-all">{requireText}</strong> para confirmar
-            <input
+            <TextInput
               type="text"
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               autoComplete="off"
               spellCheck={false}
-              className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
             />
           </label>
         )}
 
         {error && (
-          <p role="alert" className="rounded-lg bg-[#fdecec] px-3 py-2 text-xs text-[#B92B27]">
+          <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-xs text-danger">
             {error}
           </p>
         )}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            ref={cancelRef}
-            type="button"
-            disabled={busy}
-            onClick={onCancel}
-            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[#c3cbc6] bg-white px-4 py-2.5 text-sm font-medium text-[#16181C] hover:bg-[#eef1f0] disabled:opacity-50"
-          >
+          <Button ref={cancelRef} type="button" variant="secondary" disabled={busy} onClick={onCancel}>
             Cancelar
-          </button>
+          </Button>
           <Button
             type="button"
-            variant={tone === 'danger' ? 'danger' : 'dark'}
+            variant={tone === 'danger' ? 'danger' : 'primary'}
             disabled={busy || !matches}
             onClick={onConfirm}
           >

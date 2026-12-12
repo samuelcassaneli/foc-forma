@@ -13,7 +13,7 @@ import {
 import { dataService, rememberTrainerOnboardingDone } from '../services/dataService';
 import { isPwaStandalone } from '../hooks/usePwaInstall';
 import type { ServiceMode, UserProfile } from '../types/domain';
-import { Button, Field, TextInput } from './ui';
+import { Button, Card, Chip, Field, SelectInput, TextArea, TextInput } from './ui';
 import { PwaInstallStep } from './PwaInstallStep';
 import { TrainerLocationField } from './TrainerLocationField';
 import { useToast } from './ToastProvider';
@@ -199,10 +199,10 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
             Bem-vindo(a) ao FOC Forma, {user.fullName}
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-ink-secondary">
             Configure seu perfil profissional, planos, Pix e visibilidade no diretório em menos de 2
             minutos.
           </p>
@@ -217,7 +217,7 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
       {/* Progresso das 4 etapas */}
       <ol
         aria-label="Etapas do onboarding do personal"
-        className="grid grid-cols-2 gap-2 rounded-xl border border-[#dce1de] bg-white p-2 sm:grid-cols-4"
+        className="grid grid-cols-2 gap-2 rounded-card border border-line bg-surface p-2 shadow-card sm:grid-cols-4"
       >
         {[
           { num: 1 as const, label: '1. Perfil' },
@@ -232,12 +232,12 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
               onClick={() => {
                 if (item.num <= 3 || step === 4) setStep(item.num);
               }}
-              className={`flex min-h-10 w-full items-center justify-center rounded-lg px-2 text-xs font-semibold transition-colors ${
+              className={`flex min-h-11 w-full items-center justify-center rounded-control px-2 text-xs font-semibold transition-colors ${
                 step === item.num
-                  ? 'bg-[#16181C] text-white'
+                  ? 'bg-brand-ink text-white'
                   : step > item.num
-                    ? 'bg-[#e6f7f9] text-[#0E7482]'
-                    : 'text-[#4a5058] hover:bg-[#f2f4f3] disabled:opacity-50'
+                    ? 'bg-brand-soft text-brand-ink'
+                    : 'text-ink-secondary hover:bg-surface-subtle disabled:opacity-50'
               }`}
             >
               {item.label}
@@ -246,18 +246,18 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
         ))}
       </ol>
 
-      <div className="rounded-xl border border-[#dce1de] bg-white p-6">
+      <Card className="p-6 sm:p-8">
         {step === 1 && (
           <div className="space-y-5">
-            <div className="flex items-center gap-2 text-[#0E7482]">
+            <div className="flex items-center gap-2 text-brand-ink">
               <UserCheck className="h-5 w-5" aria-hidden="true" />
-              <h2 className="font-display text-lg font-bold text-[#16181C]">
+              <h2 className="font-display text-lg font-bold text-ink">
                 Seu perfil profissional
               </h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#dce1de] bg-[#eef1f0] text-lg font-bold text-[#0E7482]">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-surface-subtle text-lg font-bold text-brand-ink">
                 {avatarPreview ? (
                   <img
                     src={avatarPreview}
@@ -271,9 +271,9 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
               <div className="space-y-1.5">
                 <label
                   htmlFor="tr-ob-avatar"
-                  className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-[#c3cbc6] bg-white px-3.5 text-xs font-semibold text-[#16181C] hover:bg-[#f2f4f3]"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface px-3.5 text-xs font-semibold text-ink hover:bg-surface-subtle"
                 >
-                  <Camera className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+                  <Camera className="h-4 w-4 text-brand-ink" aria-hidden="true" />
                   Enviar foto profissional (opcional)
                 </label>
                 <input
@@ -283,7 +283,7 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
                   className="sr-only"
                   onChange={(e) => handleAvatarChange(e.target.files?.[0] ?? null)}
                 />
-                <p className="text-[11px] text-[#4a5058]">
+                <p className="text-[11px] text-ink-secondary">
                   Aparece no seu perfil público e no convite enviado aos alunos.
                 </p>
               </div>
@@ -326,13 +326,12 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
             </div>
 
             <Field label="Bio / apresentação profissional" htmlFor="tr-ob-bio">
-              <textarea
+              <TextArea
                 id="tr-ob-bio"
                 rows={3}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 placeholder="Conte sua experiência, metodologia e como acompanha seus alunos..."
-                className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2.5 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
               />
             </Field>
 
@@ -347,13 +346,13 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
             )}
 
             {error && (
-              <p role="alert" className="text-sm text-[#B92B27]">
+              <p role="alert" className="text-sm text-danger">
                 {error}
               </p>
             )}
 
             <div className="flex justify-end">
-              <Button type="button" variant="dark" onClick={goToStep2}>
+              <Button type="button" variant="primary" onClick={goToStep2}>
                 Continuar para especialidades e Pix
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -363,33 +362,24 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
 
         {step === 2 && (
           <div className="space-y-5">
-            <div className="flex items-center gap-2 text-[#0E7482]">
+            <div className="flex items-center gap-2 text-brand-ink">
               <CreditCard className="h-5 w-5" aria-hidden="true" />
-              <h2 className="font-display text-lg font-bold text-[#16181C]">
+              <h2 className="font-display text-lg font-bold text-ink">
                 Especialidades, planos e pagamento (Pix)
               </h2>
             </div>
 
             <div>
-              <p className="mb-2 text-sm font-medium text-[#16181C]">
+              <p className="mb-2 text-sm font-medium text-ink">
                 Selecione suas especialidades e modalidades
               </p>
               <div className="flex flex-wrap gap-2">
                 {SUGGESTED_SPECIALTIES.map((spec) => {
                   const active = selectedSpecs.includes(spec);
                   return (
-                    <button
-                      key={spec}
-                      type="button"
-                      onClick={() => toggleSpecialty(spec)}
-                      className={`min-h-10 rounded-lg border px-3 text-xs font-semibold transition-colors ${
-                        active
-                          ? 'border-[#0E7482] bg-[#e6f7f9] text-[#0E7482]'
-                          : 'border-[#dce1de] bg-white text-[#4a5058] hover:text-[#16181C]'
-                      }`}
-                    >
+                    <Chip key={spec} active={active} onClick={() => toggleSpecialty(spec)}>
                       {spec}
-                    </button>
+                    </Chip>
                   );
                 })}
               </div>
@@ -451,7 +441,7 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Voltar
               </Button>
-              <Button type="button" variant="dark" onClick={() => setStep(3)}>
+              <Button type="button" variant="primary" onClick={() => setStep(3)}>
                 Continuar para local e busca
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -461,25 +451,24 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
 
         {step === 3 && (
           <form onSubmit={handleSaveProfile} className="space-y-5">
-            <div className="flex items-center gap-2 text-[#0E7482]">
+            <div className="flex items-center gap-2 text-brand-ink">
               <MapPin className="h-5 w-5" aria-hidden="true" />
-              <h2 className="font-display text-lg font-bold text-[#16181C]">
+              <h2 className="font-display text-lg font-bold text-ink">
                 Local de atendimento e diretório público
               </h2>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Modalidade de atendimento" htmlFor="tr-ob-mode">
-                <select
+                <SelectInput
                   id="tr-ob-mode"
                   value={serviceMode}
                   onChange={(e) => setServiceMode(e.target.value as ServiceMode)}
-                  className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
                 >
                   <option value="hibrido">Presencial e Online</option>
                   <option value="presencial">Somente Presencial</option>
                   <option value="online">Somente Online</option>
-                </select>
+                </SelectInput>
               </Field>
               <Field label="Cidade / Região" htmlFor="tr-ob-city">
                 <TextInput
@@ -521,7 +510,7 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
             />
 
             <div className="space-y-2.5">
-              <label className="flex items-start gap-3 rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-3.5 text-xs font-medium text-[#16181C]">
+              <label className="flex min-h-11 items-start gap-3 rounded-control border border-border bg-canvas p-3.5 text-sm font-medium text-ink">
                 <input
                   type="checkbox"
                   checked={publicProfileEnabled}
@@ -529,23 +518,23 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
                     setPublicProfileEnabled(e.target.checked);
                     if (!e.target.checked) setDiscoverableInDirectory(false);
                   }}
-                  className="mt-0.5 h-4 w-4 accent-[#0E7482]"
+                  className="mt-0.5 h-4 w-4 accent-brand-ink"
                 />
                 <span>
                   Ativar minha página pública de captação (`/p/{publicSlug || 'meu-perfil'}`)
                 </span>
               </label>
 
-              <label className="flex items-start gap-3 rounded-lg border border-[#b7e6ec] bg-[#f2fafb] p-3.5 text-xs font-medium text-[#16181C]">
+              <label className="flex min-h-11 items-start gap-3 rounded-control border border-brand-line bg-brand-soft p-3.5 text-sm font-medium text-ink">
                 <input
                   type="checkbox"
                   disabled={!publicProfileEnabled}
                   checked={publicProfileEnabled && discoverableInDirectory}
                   onChange={(e) => setDiscoverableInDirectory(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#0E7482]"
+                  className="mt-0.5 h-4 w-4 accent-brand-ink"
                 />
                 <span className="flex items-start gap-1.5">
-                  <Compass className="mt-0.5 h-4 w-4 shrink-0 text-[#0E7482]" aria-hidden="true" />
+                  <Compass className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
                   <span>
                     <strong>Aparecer no diretório &quot;Encontre seu personal&quot;</strong> —
                     alunos sem personal podem encontrar seu perfil e clicar em &quot;Quero treinar
@@ -556,7 +545,7 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
             </div>
 
             {error && (
-              <p role="alert" className="text-sm font-medium text-[#B92B27]">
+              <p role="alert" className="text-sm font-medium text-danger">
                 {error}
               </p>
             )}
@@ -566,7 +555,7 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Voltar
               </Button>
-              <Button type="submit" variant="primary" disabled={saving}>
+              <Button type="submit" variant="primary" loading={saving}>
                 {isPwaStandalone() ? (
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 ) : (
@@ -589,7 +578,7 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
             onSkip={() => void onFinished()}
           />
         )}
-      </div>
+      </Card>
     </div>
   );
 }

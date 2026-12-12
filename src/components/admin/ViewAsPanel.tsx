@@ -4,10 +4,7 @@ import { Eye } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { dataService } from '../../services/dataService';
 import type { AdminSupportUserRow } from '../../domain/adminStats';
-import { Button, Field } from '../ui';
-
-const SELECT_CLASS =
-  'min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none';
+import { Button, Card, Field, SelectInput } from '../ui';
 
 /**
  * "Ver como" (somente admin): abre a experiência de um personal ou aluno específico, em modo
@@ -51,22 +48,21 @@ export function ViewAsPanel({ rows }: { rows: AdminSupportUserRow[] }) {
   };
 
   return (
-    <section className="space-y-4 rounded-xl border border-[#dce1de] bg-white p-5">
+    <Card as="section" className="space-y-4 p-5">
       <div>
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#16181C]">
-          <Eye className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+        <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+          <Eye className="h-4 w-4 text-brand-ink" aria-hidden="true" />
           Ver como
         </h2>
-        <p className="mt-1 text-xs text-[#4a5058]">
+        <p className="mt-1 text-xs text-ink-secondary">
           Teste as telas como um personal ou aluno, sem sair da sua conta. Modo somente leitura:
           nada é criado, editado ou excluído.
         </p>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[180px_1fr_auto]">
         <Field label="Papel" htmlFor="va-role">
-          <select
+          <SelectInput
             id="va-role"
-            className={SELECT_CLASS}
             value={role}
             onChange={(e) => {
               setRole(e.target.value as 'personal' | 'aluno');
@@ -75,12 +71,11 @@ export function ViewAsPanel({ rows }: { rows: AdminSupportUserRow[] }) {
           >
             <option value="personal">Personal</option>
             <option value="aluno">Aluno</option>
-          </select>
+          </SelectInput>
         </Field>
         <Field label={role === 'aluno' ? 'Aluno' : 'Personal'} htmlFor="va-target">
-          <select
+          <SelectInput
             id="va-target"
-            className={SELECT_CLASS}
             value={targetId}
             onChange={(e) => setTargetId(e.target.value)}
           >
@@ -90,30 +85,30 @@ export function ViewAsPanel({ rows }: { rows: AdminSupportUserRow[] }) {
                 {r.fullName} · {r.email}
               </option>
             ))}
-          </select>
+          </SelectInput>
         </Field>
         <div className="flex items-end">
           <Button
             type="button"
-            variant="dark"
-            disabled={loading}
+            variant="primary"
+            loading={loading}
             onClick={handleStart}
-            className="min-h-11 w-full"
+            className="w-full"
           >
             {loading ? 'Abrindo...' : 'Ver como'}
           </Button>
         </div>
       </div>
       {options.length === 0 && (
-        <p className="text-xs text-[#4a5058]">
+        <p className="text-xs text-ink-secondary">
           Nenhum {role === 'aluno' ? 'aluno' : 'personal'} com conta para visualizar.
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-[#B92B27]">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
-    </section>
+    </Card>
   );
 }

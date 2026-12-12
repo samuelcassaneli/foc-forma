@@ -14,7 +14,19 @@ import {
 } from 'lucide-react';
 import { dataService } from '../services/dataService';
 import type { PublicTrainerProfile, ServiceMode } from '../types/domain';
-import { BrandMark, Button, StatusBadge, TextInput } from '../components/ui';
+import {
+  Avatar,
+  BrandMark,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  SelectInput,
+  Skeleton,
+  StatusBadge,
+  TextInput,
+} from '../components/ui';
+import { linkButtonClass } from '../components/public/linkStyles';
 import { formatAreaLabel, formatDistancePtBr, sortByDistance } from '../domain/geo';
 import { useGeolocation } from '../lib/useGeolocation';
 
@@ -112,26 +124,26 @@ export function FindTrainerDirectoryPage() {
   }, [filtered, nearbyActive, geo.position, radiusKm]);
 
   return (
-    <div className="min-h-dvh bg-[#f7f8f7] text-[#16181C]">
-      <header className="bg-[#16181C] text-[#f7f8f7] border-b border-[#272b33]">
+    <div className="min-h-dvh bg-canvas text-ink">
+      <header className="border-b border-line bg-surface text-ink">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-8">
           <Link to="/" aria-label="Voltar para a página inicial">
             <BrandMark />
           </Link>
-          <Link to="/app/entrar" className="text-xs font-semibold text-[#35C8D8] hover:underline">
+          <Link to="/app/entrar" className="text-xs font-semibold text-brand-ink hover:underline">
             Já tenho convite · Entrar
           </Link>
         </div>
 
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-8 sm:py-12">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#2c313b] bg-[#20242b] px-3 py-1 text-xs font-medium text-[#35C8D8]">
+          <StatusBadge tone="brand">
             <Compass className="h-3.5 w-3.5" aria-hidden="true" />
             Diretório oficial FOC Forma
-          </div>
-          <h1 className="mt-4 font-display text-3xl font-bold text-[#f7f8f7] sm:text-4xl">
+          </StatusBadge>
+          <h1 className="mt-4 font-display text-3xl font-bold text-ink sm:text-4xl">
             Encontre seu personal trainer
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#c9cfd8]">
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-secondary">
             Escolha um profissional por especialidade, cidade ou atendimento online e envie uma
             solicitação de acompanhamento. Assim que o personal aprovar, você recebe o convite para
             acessar seus treinos.
@@ -141,14 +153,15 @@ export function FindTrainerDirectoryPage() {
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 space-y-6">
         {/* Filtros de busca */}
-        <section
+        <Card
+          as="section"
           aria-label="Filtros de busca de personal trainer"
-          className="rounded-xl border border-[#dce1de] bg-white p-4 sm:p-5 space-y-4"
+          className="space-y-4 p-4 sm:p-5"
         >
           <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
             <div className="relative md:col-span-5">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#646c75]"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
                 aria-hidden="true"
               />
               <TextInput
@@ -161,21 +174,20 @@ export function FindTrainerDirectoryPage() {
             </div>
 
             <div className="md:col-span-4">
-              <select
+              <SelectInput
                 aria-label="Filtrar por modalidade"
                 value={modeFilter}
                 onChange={(e) => setModeFilter(e.target.value as 'todos' | ServiceMode)}
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
               >
                 <option value="todos">Presencial e Online</option>
                 <option value="online">Atendimento Online</option>
                 <option value="presencial">Atendimento Presencial</option>
                 <option value="hibrido">Somente Híbrido</option>
-              </select>
+              </SelectInput>
             </div>
 
             <div className="md:col-span-3">
-              <select
+              <SelectInput
                 aria-label="Filtrar por faixa de preço"
                 value={priceFilter}
                 onChange={(e) =>
@@ -188,55 +200,37 @@ export function FindTrainerDirectoryPage() {
                       | 'sob_consulta'
                   )
                 }
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
               >
                 <option value="todos">Qualquer valor</option>
                 <option value="ate_200">Até R$ 200/mês</option>
                 <option value="200_400">R$ 200 a R$ 400/mês</option>
                 <option value="acima_400">Acima de R$ 400/mês</option>
                 <option value="sob_consulta">Sob consulta</option>
-              </select>
+              </SelectInput>
             </div>
           </div>
 
           {allSpecialties.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSpecialtyFilter('todas')}
-                className={`min-h-8 rounded-lg px-3 text-xs font-medium transition-colors ${
-                  specialtyFilter === 'todas'
-                    ? 'bg-[#16181C] text-white'
-                    : 'bg-[#eef1f0] text-[#4a5058] hover:text-[#16181C]'
-                }`}
-              >
+              <Chip active={specialtyFilter === 'todas'} onClick={() => setSpecialtyFilter('todas')}>
                 Todas as especialidades
-              </button>
+              </Chip>
               {allSpecialties.map((spec) => (
-                <button
-                  key={spec}
-                  type="button"
-                  onClick={() => setSpecialtyFilter(spec)}
-                  className={`min-h-8 rounded-lg px-3 text-xs font-medium transition-colors ${
-                    specialtyFilter === spec
-                      ? 'bg-[#0E7482] text-white'
-                      : 'bg-[#eef1f0] text-[#4a5058] hover:text-[#16181C]'
-                  }`}
-                >
+                <Chip key={spec} active={specialtyFilter === spec} onClick={() => setSpecialtyFilter(spec)}>
                   {spec}
-                </button>
+                </Chip>
               ))}
             </div>
           )}
 
           {/* Busca por perto (Geolocation API com permissão) */}
-          <div className="rounded-lg border border-[#b7e6ec] bg-[#f2fafb] p-3.5 sm:p-4 space-y-3">
+          <div className="rounded-control border border-brand-line bg-brand-soft p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-start gap-2">
-                <Navigation className="mt-0.5 h-4 w-4 shrink-0 text-[#0E7482]" aria-hidden="true" />
+                <Navigation className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#16181C]">Busca por perto</p>
-                  <p className="text-xs text-[#4a5058]">
+                  <p className="text-sm font-semibold text-ink">Busca por perto</p>
+                  <p className="text-xs text-ink-secondary">
                     {nearbyActive
                       ? 'Ordenando personais pela distância até você.'
                       : 'Use sua localização para ver os personais mais próximos primeiro.'}
@@ -251,11 +245,11 @@ export function FindTrainerDirectoryPage() {
               ) : (
                 <Button
                   type="button"
-                  variant="dark"
+                  variant="primary"
                   onClick={() => void geo.request()}
                   disabled={geo.status === 'requesting'}
                 >
-                  <LocateFixed className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+                  <LocateFixed className="h-4 w-4" aria-hidden="true" />
                   {geo.status === 'requesting' ? 'Obtendo localização...' : 'Usar minha localização'}
                 </Button>
               )}
@@ -267,7 +261,7 @@ export function FindTrainerDirectoryPage() {
                 aria-label="Raio de busca"
                 className="flex flex-wrap items-center gap-1.5"
               >
-                <span className="mr-1 text-xs font-medium text-[#4a5058]">Raio:</span>
+                <span className="mr-1 text-xs font-medium text-ink-secondary">Raio:</span>
                 {RADIUS_OPTIONS.map((opt) => {
                   const active = radiusKm === opt.value;
                   return (
@@ -277,10 +271,10 @@ export function FindTrainerDirectoryPage() {
                       role="radio"
                       aria-checked={active}
                       onClick={() => setRadiusKm(opt.value)}
-                      className={`min-h-11 rounded-lg px-3 text-xs font-semibold transition-colors ${
+                      className={`min-h-11 rounded-control px-3 text-xs font-semibold transition-colors ${
                         active
-                          ? 'bg-[#0E7482] text-white'
-                          : 'bg-white text-[#4a5058] border border-[#dce1de] hover:text-[#16181C]'
+                          ? 'bg-brand-ink text-white'
+                          : 'bg-surface text-ink-secondary border border-border hover:text-ink'
                       }`}
                     >
                       {opt.label}
@@ -295,41 +289,41 @@ export function FindTrainerDirectoryPage() {
                 role={geo.status === 'requesting' ? 'status' : 'alert'}
                 aria-live="polite"
                 className={`text-xs font-medium ${
-                  geo.status === 'requesting' ? 'text-[#0E7482]' : 'text-[#B92B27]'
+                  geo.status === 'requesting' ? 'text-brand-ink' : 'text-danger'
                 }`}
               >
                 {geo.message}
               </p>
             )}
 
-            <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[#4a5058]">
-              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0E7482]" aria-hidden="true" />
+            <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-secondary">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-ink" aria-hidden="true" />
               Sua localização fica só neste aparelho durante a busca: não é salva nem enviada ao
               servidor. Dos personais, mostramos apenas bairro/cidade e distância aproximada.
             </p>
           </div>
-        </section>
+        </Card>
 
         {/* Lista de personais */}
         {loading ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-56 animate-pulse rounded-xl bg-[#e7ecea]" />
+              <Skeleton key={i} className="h-56 rounded-card" />
             ))}
           </div>
         ) : results.length === 0 ? (
-          <div className="rounded-xl border border-[#dce1de] bg-white p-10 text-center space-y-3">
-            <Globe className="mx-auto h-8 w-8 text-[#0E7482]" aria-hidden="true" />
-            <h2 className="font-display text-lg font-bold text-[#16181C]">
-              Nenhum personal encontrado com esses filtros
-            </h2>
-            <p className="mx-auto max-w-md text-sm text-[#4a5058]">
-              {trainers.length === 0
+          <Card className="p-6 sm:p-10">
+            <EmptyState
+              icon={Globe}
+              title="Nenhum personal encontrado com esses filtros"
+              description={
+              trainers.length === 0
                 ? 'Os personais que ativarem a visibilidade na busca aparecerão aqui. Se você já tem um personal, peça o link ou QR Code de convite diretamente a ele.'
                 : nearbyActive && radiusKm !== null
                   ? `Nenhum personal com localização informada em até ${radiusKm} km. Aumente o raio ou escolha "Qualquer distância".`
-                  : 'Tente limpar a busca ou escolher outra especialidade/modalidade.'}
-            </p>
+                  : 'Tente limpar a busca ou escolher outra especialidade/modalidade.'
+              }
+              action={
             <div className="flex flex-wrap justify-center gap-2 pt-2">
               {trainers.length > 0 && (
                 <Button
@@ -346,27 +340,32 @@ export function FindTrainerDirectoryPage() {
                   Limpar filtros
                 </Button>
               )}
-              <Link to="/app/entrar">
-                <Button variant="dark">Voltar ao login</Button>
+              <Link to="/app/entrar" className={linkButtonClass('primary')}>
+                Voltar ao login
               </Link>
             </div>
-          </div>
+              }
+            />
+          </Card>
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {results.map((trainer) => (
-              <article
+              <Card
+                as="article"
+                interactive
                 key={trainer.id}
-                className="flex flex-col justify-between rounded-xl border border-[#dce1de] bg-white p-5 transition-colors hover:border-[#0E7482]"
+                className="flex flex-col justify-between p-5"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h2 className="font-display text-lg font-bold text-[#16181C] truncate">
+                    <Avatar name={trainer.fullName} />
+                    <div className="min-w-0 flex-1">
+                      <h2 className="font-display text-lg font-bold text-ink truncate">
                         {trainer.fullName}
                       </h2>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#4a5058]">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
                         {trainer.cref && (
-                          <span className="font-medium text-[#0E7482]">CREF {trainer.cref}</span>
+                          <span className="font-medium text-brand-ink">CREF {trainer.cref}</span>
                         )}
                         <StatusBadge tone="neutral">
                           {formatServiceMode(trainer.serviceMode)}
@@ -375,26 +374,26 @@ export function FindTrainerDirectoryPage() {
                     </div>
 
                     <div className="shrink-0 text-right">
-                      <p className="font-display text-sm font-bold text-[#16181C] tabular-nums">
+                      <p className="font-display text-sm font-bold text-ink tabular-nums">
                         {formatPriceMonthly(trainer.monthlyPriceCents)}
                       </p>
                       {trainer.ratingCount > 0 ? (
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[#9A5B00] tabular-nums">
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-warning tabular-nums">
                           <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                           {trainer.ratingAvg.toFixed(1)} ({trainer.ratingCount})
                         </p>
                       ) : (
-                        <p className="mt-0.5 text-[11px] text-[#646c75]">Novo no diretório</p>
+                        <p className="mt-0.5 text-[11px] text-ink-muted">Novo no diretório</p>
                       )}
                     </div>
                   </div>
 
                   {(trainer.distanceKm !== null ||
                     formatAreaLabel(trainer.neighborhood, trainer.city)) && (
-                    <p className="flex items-center gap-1.5 text-xs text-[#4a5058]">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#0E7482]" aria-hidden="true" />
+                    <p className="flex items-center gap-1.5 text-xs text-ink-secondary">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-ink" aria-hidden="true" />
                       {trainer.distanceKm !== null && (
-                        <span className="shrink-0 font-semibold text-[#0E7482] tabular-nums">
+                        <span className="shrink-0 font-semibold text-brand-ink tabular-nums">
                           {formatDistancePtBr(trainer.distanceKm)}
                         </span>
                       )}
@@ -408,11 +407,11 @@ export function FindTrainerDirectoryPage() {
                     </p>
                   )}
                   {nearbyActive && trainer.distanceKm === null && (
-                    <p className="text-[11px] text-[#646c75]">Distância não informada pelo personal</p>
+                    <p className="text-[11px] text-ink-muted">Distância não informada pelo personal</p>
                   )}
 
                   {trainer.bio && (
-                    <p className="line-clamp-3 text-xs leading-relaxed text-[#4a5058]">
+                    <p className="line-clamp-3 text-xs leading-relaxed text-ink-secondary">
                       {trainer.bio}
                     </p>
                   )}
@@ -420,27 +419,24 @@ export function FindTrainerDirectoryPage() {
                   {trainer.specialties.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {trainer.specialties.slice(0, 4).map((spec) => (
-                        <span
-                          key={spec}
-                          className="rounded-md bg-[#eef1f0] px-2 py-0.5 text-[11px] font-medium text-[#16181C]"
-                        >
+                        <StatusBadge key={spec} tone="neutral">
                           {spec}
-                        </span>
+                        </StatusBadge>
                       ))}
                     </div>
                   )}
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-[#eef1f0]">
+                <div className="mt-5 pt-4 border-t border-line">
                   <Link
                     to={`/app/p/${trainer.publicSlug}`}
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#16181C] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#262a31]"
+                    className={linkButtonClass('primary', 'md', 'w-full')}
                   >
                     Ver perfil e solicitar treino
-                    <ArrowRight className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </div>
-              </article>
+              </Card>
             ))}
           </div>
         )}

@@ -9,7 +9,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { usePwaInstall } from '../hooks/usePwaInstall';
-import { Button, StatusBadge } from './ui';
+import { Button, Card, StatusBadge } from './ui';
 import { useToast } from './ToastProvider';
 
 interface PwaInstallStepProps {
@@ -57,11 +57,11 @@ export function PwaInstallStep({ audience, onDone, onSkip }: PwaInstallStepProps
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#16181C] flex items-center gap-2">
-            <Smartphone className="h-5 w-5 text-[#0E7482]" aria-hidden="true" />
+          <h2 className="font-display text-lg font-bold text-ink flex items-center gap-2">
+            <Smartphone className="h-5 w-5 text-brand-ink" aria-hidden="true" />
             Instale o FOC Forma no seu dispositivo
           </h2>
-          <p className="mt-1 text-sm text-[#4a5058]">{benefitsText}</p>
+          <p className="mt-1 text-sm text-ink-secondary">{benefitsText}</p>
         </div>
         <StatusBadge tone="brand">
           <WifiOff className="h-3 w-3" aria-hidden="true" />
@@ -78,27 +78,27 @@ export function PwaInstallStep({ audience, onDone, onSkip }: PwaInstallStepProps
         ].map((item) => (
           <div
             key={item.title}
-            className="rounded-lg border border-[#dce1de] bg-[#f7f8f7] px-3.5 py-2.5"
+            className="rounded-control border border-border bg-canvas px-3.5 py-2.5"
           >
-            <p className="text-xs font-bold text-[#16181C]">{item.title}</p>
-            <p className="mt-0.5 text-[11px] text-[#4a5058]">{item.desc}</p>
+            <p className="text-xs font-bold text-ink">{item.title}</p>
+            <p className="mt-0.5 text-[11px] text-ink-secondary">{item.desc}</p>
           </div>
         ))}
       </div>
 
       {/* Botão nativo via beforeinstallprompt quando disponível */}
       {canPromptNative && (
-        <div className="rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="rounded-card border border-brand-line bg-brand-soft p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-[#16181C]">Instalação rápida disponível</p>
-            <p className="text-xs text-[#4a5058]">
+            <p className="text-sm font-bold text-ink">Instalação rápida disponível</p>
+            <p className="text-xs text-ink-secondary">
               Seu navegador permite instalar o FOC Forma em um toque.
             </p>
           </div>
           <Button
             type="button"
             variant="primary"
-            disabled={installing}
+            loading={installing}
             onClick={handleNativeInstall}
           >
             <Download className="h-4 w-4" aria-hidden="true" />
@@ -108,7 +108,7 @@ export function PwaInstallStep({ audience, onDone, onSkip }: PwaInstallStepProps
       )}
 
       {/* Aviso importante sobre o Brave no Android */}
-      <div className="flex items-start gap-2.5 rounded-lg border border-[#f2d6a6] bg-[#fef4e4] p-3.5 text-xs text-[#9A5B00]">
+      <div className="flex items-start gap-2.5 rounded-control border border-warning-line bg-warning-soft p-3.5 text-xs text-warning">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>
           <strong>Usando Brave no Android?</strong> No Brave, o app costuma virar apenas um atalho
@@ -119,23 +119,23 @@ export function PwaInstallStep({ audience, onDone, onSkip }: PwaInstallStepProps
 
       {/* Instruções manuais por plataforma */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <div
-          className={`rounded-xl border p-4 space-y-1.5 ${
+        <Card
+          className={`space-y-1.5 p-4 ${
             platform === 'android_chrome' || platform === 'android_brave'
-              ? 'border-[#0E7482] bg-[#f2fafb]'
-              : 'border-[#dce1de] bg-white'
+              ? 'border-brand-ink bg-brand-soft'
+              : ''
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-xs font-bold text-[#16181C]">
-              <Smartphone className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+            <p className="flex items-center gap-1.5 text-xs font-bold text-ink">
+              <Smartphone className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               Android (Chrome)
             </p>
             {(platform === 'android_chrome' || platform === 'android_brave') && (
               <StatusBadge tone="brand">Seu aparelho</StatusBadge>
             )}
           </div>
-          <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-[#4a5058]">
+          <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-ink-secondary">
             <li>
               Abra no <strong>Google Chrome</strong>.
             </li>
@@ -146,21 +146,17 @@ export function PwaInstallStep({ audience, onDone, onSkip }: PwaInstallStepProps
               Toque em <strong>Instalar app</strong> e confirme.
             </li>
           </ol>
-        </div>
+        </Card>
 
-        <div
-          className={`rounded-xl border p-4 space-y-1.5 ${
-            platform === 'ios' ? 'border-[#0E7482] bg-[#f2fafb]' : 'border-[#dce1de] bg-white'
-          }`}
-        >
+        <Card className={`space-y-1.5 p-4 ${platform === 'ios' ? 'border-brand-ink bg-brand-soft' : ''}`}>
           <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-xs font-bold text-[#16181C]">
-              <Share className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+            <p className="flex items-center gap-1.5 text-xs font-bold text-ink">
+              <Share className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               iPhone / iPad (Safari)
             </p>
             {platform === 'ios' && <StatusBadge tone="brand">Seu aparelho</StatusBadge>}
           </div>
-          <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-[#4a5058]">
+          <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-ink-secondary">
             <li>
               Abra no navegador <strong>Safari</strong>.
             </li>
@@ -171,21 +167,17 @@ export function PwaInstallStep({ audience, onDone, onSkip }: PwaInstallStepProps
               Escolha <strong>Adicionar à Tela de Início</strong> e confirme.
             </li>
           </ol>
-        </div>
+        </Card>
 
-        <div
-          className={`rounded-xl border p-4 space-y-1.5 ${
-            platform === 'desktop' ? 'border-[#0E7482] bg-[#f2fafb]' : 'border-[#dce1de] bg-white'
-          }`}
-        >
+        <Card className={`space-y-1.5 p-4 ${platform === 'desktop' ? 'border-brand-ink bg-brand-soft' : ''}`}>
           <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-xs font-bold text-[#16181C]">
-              <Monitor className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+            <p className="flex items-center gap-1.5 text-xs font-bold text-ink">
+              <Monitor className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               Computador (Desktop)
             </p>
             {platform === 'desktop' && <StatusBadge tone="brand">Seu aparelho</StatusBadge>}
           </div>
-          <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-[#4a5058]">
+          <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-ink-secondary">
             <li>
               Clique no <strong>ícone de instalar</strong> na barra de endereço (Chrome ou Edge).
             </li>
@@ -193,16 +185,16 @@ export function PwaInstallStep({ audience, onDone, onSkip }: PwaInstallStepProps
               Ou abra o menu do navegador e clique em <strong>Instalar FOC Forma</strong>.
             </li>
           </ol>
-        </div>
+        </Card>
       </div>
 
       {/* Ações finais: Já instalei / Pular */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#eef1f0] pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <Button type="button" variant="ghost" onClick={onSkip ?? onDone}>
           Pular por agora
         </Button>
-        <Button type="button" variant="dark" onClick={onDone}>
-          <CheckCircle2 className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+        <Button type="button" variant="primary" onClick={onDone}>
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           Já instalei · Continuar
         </Button>
       </div>

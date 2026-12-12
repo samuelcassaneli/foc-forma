@@ -16,13 +16,17 @@ import {
 import { dataService } from '../services/dataService';
 import type { PublicTrainerProfile, ServiceMode, TrainerReview } from '../types/domain';
 import {
+  Avatar,
   BrandMark,
   Button,
+  Card,
   Field,
   formatDatePtBr,
   StatusBadge,
+  TextArea,
   TextInput,
 } from '../components/ui';
+import { linkButtonClass } from '../components/public/linkStyles';
 import { useToast } from '../components/ToastProvider';
 import { formatAreaLabel } from '../domain/geo';
 import { PhoneInput } from '../components/PhoneInput';
@@ -119,7 +123,7 @@ export function PublicTrainerProfilePage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] text-sm text-[#4a5058]">
+      <div className="flex min-h-dvh items-center justify-center bg-canvas text-sm text-ink-secondary">
         Carregando perfil profissional...
       </div>
     );
@@ -127,20 +131,20 @@ export function PublicTrainerProfilePage() {
 
   if (!profile) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-[#f7f8f7] px-4 text-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 text-center">
         <BrandMark />
-        <h1 className="mt-6 font-display text-2xl font-bold text-[#16181C]">
+        <h1 className="mt-6 font-display text-2xl font-bold text-ink">
           Perfil profissional não encontrado
         </h1>
-        <p className="mt-2 max-w-md text-sm text-[#4a5058]">
+        <p className="mt-2 max-w-md text-sm text-ink-secondary">
           Este link pode estar incorreto ou o personal ainda não ativou a página pública.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link to="/app/personais">
-            <Button variant="primary">Encontre seu personal</Button>
+          <Link to="/app/personais" className={linkButtonClass('primary')}>
+            Encontre seu personal
           </Link>
-          <Link to="/app/entrar">
-            <Button variant="dark">Acessar FOC Forma</Button>
+          <Link to="/app/entrar" className={linkButtonClass('secondary')}>
+            Acessar FOC Forma
           </Link>
         </div>
       </div>
@@ -155,19 +159,19 @@ export function PublicTrainerProfilePage() {
     : null;
 
   return (
-    <div className="min-h-dvh bg-[#f7f8f7] text-[#16181C]">
-      <header className="bg-[#16181C] text-[#f7f8f7] border-b border-[#272b33]">
+    <div className="min-h-dvh bg-canvas text-ink">
+      <header className="border-b border-line bg-surface text-ink">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4 sm:px-8">
           <BrandMark />
           <div className="flex items-center gap-4">
             <Link
               to="/app/personais"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#c9cfd8] hover:text-white"
+              className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary hover:text-ink"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Diretório
             </Link>
-            <Link to="/app/entrar" className="text-xs font-semibold text-[#35C8D8] hover:underline">
+            <Link to="/app/entrar" className="text-xs font-semibold text-brand-ink hover:underline">
               Já sou aluno · Entrar
             </Link>
           </div>
@@ -176,12 +180,10 @@ export function PublicTrainerProfilePage() {
         <div className="mx-auto max-w-4xl px-4 py-10 sm:px-8 sm:py-14">
           <div className="flex flex-wrap items-center gap-2">
             {profile.cref && <StatusBadge tone="brand">CREF {profile.cref}</StatusBadge>}
-            <span className="rounded-md border border-[#2c313b] bg-[#20242b] px-2.5 py-0.5 text-xs font-medium text-[#d6dce5]">
-              {formatServiceMode(profile.serviceMode)}
-            </span>
+            <StatusBadge tone="neutral">{formatServiceMode(profile.serviceMode)}</StatusBadge>
             {formatAreaLabel(profile.neighborhood, profile.city) && (
-              <span className="inline-flex items-center gap-1 text-xs text-[#c9cfd8]">
-                <MapPin className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 text-xs text-ink-secondary">
+                <MapPin className="h-3.5 w-3.5 text-brand-ink" aria-hidden="true" />
                 {formatAreaLabel(profile.neighborhood, profile.city)}
               </span>
             )}
@@ -189,55 +191,46 @@ export function PublicTrainerProfilePage() {
 
           <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
             <div className="flex items-center gap-4 min-w-0">
-              {profile.avatarUrl && (
-                <img
-                  src={profile.avatarUrl}
-                  alt={profile.fullName}
-                  className="h-16 w-16 shrink-0 rounded-full border-2 border-[#35C8D8] object-cover"
-                />
-              )}
+              {profile.avatarUrl && <Avatar name={profile.fullName} src={profile.avatarUrl} size="lg" />}
               <div className="min-w-0">
-                <h1 className="font-display text-3xl font-bold text-[#f7f8f7] sm:text-4xl">
+                <h1 className="font-display text-3xl font-bold text-ink sm:text-4xl">
                   {profile.fullName}
                 </h1>
                 {profile.serviceLocation && (
-                  <p className="mt-1 text-xs text-[#9ea6b2]">{profile.serviceLocation}</p>
+                  <p className="mt-1 text-xs text-ink-muted">{profile.serviceLocation}</p>
                 )}
               </div>
             </div>
-            <div className="rounded-xl border border-[#2c313b] bg-[#20242b] px-4 py-2.5 text-right">
-              <p className="text-[11px] text-[#9ea6b2]">Acompanhamento</p>
-              <p className="font-display text-lg font-bold text-[#35C8D8] tabular-nums">
+            <Card className="px-4 py-2.5 text-right">
+              <p className="text-[11px] text-ink-muted">Acompanhamento</p>
+              <p className="font-display text-lg font-bold text-brand-ink tabular-nums">
                 {formatPriceMonthly(profile.monthlyPriceCents)}
               </p>
               {profile.plansSummary && (
-                <p className="mt-0.5 max-w-[220px] text-[11px] text-[#c9cfd8]">
+                <p className="mt-0.5 max-w-[220px] text-[11px] text-ink-secondary">
                   {profile.plansSummary}
                 </p>
               )}
               {profile.ratingCount > 0 && (
-                <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[#f7f8f7] tabular-nums">
-                  <Star className="h-3.5 w-3.5 fill-[#35C8D8] text-[#35C8D8]" aria-hidden="true" />
+                <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-ink tabular-nums">
+                  <Star className="h-3.5 w-3.5 fill-brand text-brand-ink" aria-hidden="true" />
                   {profile.ratingAvg.toFixed(1)} ({profile.ratingCount}{' '}
                   {profile.ratingCount === 1 ? 'avaliação' : 'avaliações'})
                 </p>
               )}
-            </div>
+            </Card>
           </div>
 
           {profile.bio && (
-            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#c9cfd8]">{profile.bio}</p>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink-secondary">{profile.bio}</p>
           )}
 
           {profile.specialties.length > 0 && (
             <div className="mt-6 flex flex-wrap gap-2">
               {profile.specialties.map((spec) => (
-                <span
-                  key={spec}
-                  className="rounded-lg border border-[#2c313b] bg-[#20242b] px-3 py-1.5 text-xs font-medium text-[#f7f8f7]"
-                >
+                <StatusBadge key={spec} tone="neutral">
                   {spec}
-                </span>
+                </StatusBadge>
               ))}
             </div>
           )}
@@ -250,7 +243,7 @@ export function PublicTrainerProfilePage() {
                 setShowRequestForm(true);
                 setRequestSent(false);
               }}
-              className="min-h-12 px-6 text-sm"
+              size="lg"
             >
               <UserPlus className="h-4 w-4" aria-hidden="true" />
               Quero treinar com ele
@@ -265,7 +258,7 @@ export function PublicTrainerProfilePage() {
                   setShowConsultoria(true);
                   setConsultoriaSent(false);
                 }}
-                className="min-h-12 px-6 text-sm"
+                size="lg"
               >
                 <CalendarClock className="h-4 w-4" aria-hidden="true" />
                 Agendar consultoria
@@ -277,9 +270,9 @@ export function PublicTrainerProfilePage() {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#323844] bg-[#20242b] px-5 text-sm font-medium text-[#f7f8f7] hover:bg-[#282e38]"
+                className={linkButtonClass('secondary', 'lg', 'text-sm')}
               >
-                <MessageCircle className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+                <MessageCircle className="h-4 w-4 text-brand-ink" aria-hidden="true" />
                 Falar no WhatsApp
               </a>
             )}
@@ -288,7 +281,7 @@ export function PublicTrainerProfilePage() {
                 href={`https://instagram.com/${profile.instagram}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#323844] bg-[#20242b] px-5 text-sm font-medium text-[#f7f8f7] hover:bg-[#282e38]"
+                className={linkButtonClass('secondary', 'lg', 'text-sm')}
               >
                 @{profile.instagram}
               </a>
@@ -301,7 +294,7 @@ export function PublicTrainerProfilePage() {
         {consultoriaSent && (
           <section
             role="status"
-            className="rounded-xl border border-[#bde4d0] bg-[#e7f5ee] p-5 text-[#157F4C] space-y-1.5"
+            className="space-y-1.5 rounded-card border border-success-line bg-success-soft p-5 text-success"
           >
             <h2 className="font-display text-base font-bold flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
@@ -330,29 +323,35 @@ export function PublicTrainerProfilePage() {
               }}
             />
           ) : (
-            <section className="rounded-xl border border-[#b7e6ec] bg-white p-6 space-y-3">
-              <h2 className="font-display text-lg font-bold text-[#16181C]">
+            <Card as="section" className="space-y-3 border-brand-line p-6">
+              <h2 className="font-display text-lg font-bold text-ink">
                 Entre para agendar uma consultoria
               </h2>
-              <p className="text-sm text-[#4a5058]">
+              <p className="text-sm text-ink-secondary">
                 A consultoria é agendada pela sua conta de aluno (grátis). Depois de entrar, você
                 volta para este perfil.
               </p>
               <div className="flex flex-wrap gap-2">
-                <Link to={`/app/entrar?voltar=${encodeURIComponent(`/app/p/${slug}`)}`}>
-                  <Button variant="dark">Entrar</Button>
+                <Link
+                  to={`/app/entrar?voltar=${encodeURIComponent(`/app/p/${slug}`)}`}
+                  className={linkButtonClass('primary')}
+                >
+                  Entrar
                 </Link>
-                <Link to={`/app/cadastro?voltar=${encodeURIComponent(`/app/p/${slug}`)}`}>
-                  <Button variant="secondary">Criar conta grátis</Button>
+                <Link
+                  to={`/app/cadastro?voltar=${encodeURIComponent(`/app/p/${slug}`)}`}
+                  className={linkButtonClass('secondary')}
+                >
+                  Criar conta grátis
                 </Link>
               </div>
-            </section>
+            </Card>
           ))}
 
         {requestSent && (
           <section
             role="status"
-            className="rounded-xl border border-[#bde4d0] bg-[#e7f5ee] p-5 text-[#157F4C] space-y-1.5"
+            className="space-y-1.5 rounded-card border border-success-line bg-success-soft p-5 text-success"
           >
             <h2 className="font-display text-base font-bold flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
@@ -366,15 +365,16 @@ export function PublicTrainerProfilePage() {
         )}
 
         {showRequestForm && (
-          <form
+          <Card
+            as="form"
             onSubmit={handleSubmitRequest}
-            className="rounded-xl border border-[#b7e6ec] bg-white p-6 space-y-5 shadow-xs"
+            className="space-y-5 border-brand-line p-6"
           >
             <div>
-              <h2 className="font-display text-xl font-bold text-[#16181C]">
+              <h2 className="font-display text-xl font-bold text-ink">
                 Solicitar acompanhamento com {profile.fullName}
               </h2>
-              <p className="mt-1 text-xs text-[#4a5058]">
+              <p className="mt-1 text-xs text-ink-secondary">
                 Preencha seus dados para o personal avaliar sua disponibilidade e enviar seu convite
                 oficial no FOC Forma.
               </p>
@@ -430,13 +430,12 @@ export function PublicTrainerProfilePage() {
             </Field>
 
             <Field label="Mensagem adicional (opcional)" htmlFor="req-msg">
-              <textarea
+              <TextArea
                 id="req-msg"
                 rows={3}
                 value={reqMessage}
                 onChange={(e) => setReqMessage(e.target.value)}
                 placeholder="Conte brevemente sobre sua rotina ou experiência com treinos..."
-                className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2.5 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
               />
             </Field>
 
@@ -448,61 +447,61 @@ export function PublicTrainerProfilePage() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" variant="primary" disabled={submitting}>
+              <Button type="submit" variant="primary" loading={submitting}>
                 <Send className="h-4 w-4" aria-hidden="true" />
                 {submitting ? 'Enviando...' : 'Enviar solicitação'}
               </Button>
             </div>
-          </form>
+          </Card>
         )}
 
         {/* Como funciona */}
         <section className="space-y-4">
-          <h2 className="font-display text-2xl font-bold text-[#16181C]">
+          <h2 className="font-display text-2xl font-bold text-ink">
             Como funciona o acompanhamento no FOC Forma
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-2">
-              <Dumbbell className="h-5 w-5 text-[#0E7482]" aria-hidden="true" />
-              <h3 className="font-display text-base font-bold text-[#16181C]">
+            <Card className="space-y-2 p-5">
+              <Dumbbell className="h-5 w-5 text-brand-ink" aria-hidden="true" />
+              <h3 className="font-display text-base font-bold text-ink">
                 Treinos guiados no celular
               </h3>
-              <p className="text-xs leading-relaxed text-[#4a5058]">
+              <p className="text-xs leading-relaxed text-ink-secondary">
                 Animações de execução, cadência, controle de cargas, timer de descanso e acesso
                 offline na academia.
               </p>
-            </div>
-            <div className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-2">
-              <ClipboardCheck className="h-5 w-5 text-[#0E7482]" aria-hidden="true" />
-              <h3 className="font-display text-base font-bold text-[#16181C]">
+            </Card>
+            <Card className="space-y-2 p-5">
+              <ClipboardCheck className="h-5 w-5 text-brand-ink" aria-hidden="true" />
+              <h3 className="font-display text-base font-bold text-ink">
                 Avaliação física com PDF
               </h3>
-              <p className="text-xs leading-relaxed text-[#4a5058]">
+              <p className="text-xs leading-relaxed text-ink-secondary">
                 Anamnese, circunferências e composição corporal com relatório comparativo e
                 privacidade LGPD.
               </p>
-            </div>
-            <div className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-2">
-              <TrendingUp className="h-5 w-5 text-[#0E7482]" aria-hidden="true" />
-              <h3 className="font-display text-base font-bold text-[#16181C]">
+            </Card>
+            <Card className="space-y-2 p-5">
+              <TrendingUp className="h-5 w-5 text-brand-ink" aria-hidden="true" />
+              <h3 className="font-display text-base font-bold text-ink">
                 Evolução real medida
               </h3>
-              <p className="text-xs leading-relaxed text-[#4a5058]">
+              <p className="text-xs leading-relaxed text-ink-secondary">
                 Gráficos de progressão de cargas, medidas corporais, sequência de treinos e
                 conquistas.
               </p>
-            </div>
+            </Card>
           </div>
         </section>
 
         {/* Avaliações de alunos */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-xl font-bold text-[#16181C]">
+            <h2 className="font-display text-xl font-bold text-ink">
               Avaliações de alunos
             </h2>
             {profile.ratingCount > 0 && (
-              <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#9A5B00] tabular-nums">
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-warning tabular-nums">
                 <Star className="h-4 w-4 fill-current" aria-hidden="true" />
                 {profile.ratingAvg.toFixed(1)} de 5 ({profile.ratingCount})
               </span>
@@ -510,28 +509,25 @@ export function PublicTrainerProfilePage() {
           </div>
 
           {reviews.length === 0 ? (
-            <div className="rounded-xl border border-[#dce1de] bg-white p-6 text-sm text-[#4a5058]">
+            <Card className="p-6 text-sm text-ink-secondary">
               Ainda não há avaliações públicas registradas para este personal.
-            </div>
+            </Card>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {reviews.map((rev) => (
-                <article
-                  key={rev.id}
-                  className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-2"
-                >
+                <Card as="article" key={rev.id} className="space-y-2 p-5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-[#16181C]">{rev.studentName}</p>
-                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-[#9A5B00] tabular-nums">
+                    <p className="text-sm font-semibold text-ink">{rev.studentName}</p>
+                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-warning tabular-nums">
                       <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                       {rev.rating}.0
                     </span>
                   </div>
                   {rev.comment && (
-                    <p className="text-xs leading-relaxed text-[#4a5058]">{rev.comment}</p>
+                    <p className="text-xs leading-relaxed text-ink-secondary">{rev.comment}</p>
                   )}
-                  <p className="text-[11px] text-[#646c75]">{formatDatePtBr(rev.createdAt)}</p>
-                </article>
+                  <p className="text-[11px] text-ink-muted">{formatDatePtBr(rev.createdAt)}</p>
+                </Card>
               ))}
             </div>
           )}

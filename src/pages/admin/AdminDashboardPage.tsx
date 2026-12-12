@@ -39,7 +39,21 @@ import { activityTone, formatDateTimePtBr } from '../../components/admin/adminFo
 import { dataService } from '../../services/dataService';
 import { NotificationSettingsCard } from '../../components/NotificationSettingsCard';
 import type { ActivityEventType, AdminOverviewPayload } from '../../types/domain';
-import { Button, formatDatePtBr, StatusBadge, TextInput } from '../../components/ui';
+import {
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  IconButton,
+  ErrorState,
+  formatDatePtBr,
+  SelectInput,
+  Skeleton,
+  StatTile,
+  StatusBadge,
+  Tabs,
+  TextInput,
+} from '../../components/ui';
 
 type AdminTab = 'financeiro' | 'usuarios' | 'logs';
 
@@ -223,11 +237,11 @@ export function AdminDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 w-64 animate-pulse rounded bg-[#dce1de]" />
+      <div className="space-y-4" aria-busy="true">
+        <Skeleton className="h-8 w-64 rounded-control" />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
           {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="h-24 animate-pulse rounded-xl bg-[#eef1f0]" />
+            <Skeleton key={n} className="h-24 rounded-card" />
           ))}
         </div>
       </div>
@@ -236,13 +250,11 @@ export function AdminDashboardPage() {
 
   if (error || !snapshot || !payload) {
     return (
-      <div className="rounded-xl border border-[#f4c6c5] bg-[#fdecec] p-6 text-sm text-[#B92B27] space-y-3">
-        <p className="font-semibold">Não foi possível carregar o painel do administrador</p>
-        <p>{error || 'Verifique se a migração 006_admin_panel_and_logs.sql foi aplicada.'}</p>
-        <Button type="button" variant="dark" onClick={() => void loadOverview(true)}>
-          Tentar novamente
-        </Button>
-      </div>
+      <ErrorState
+        title="Não foi possível carregar o painel do administrador"
+        description={error || 'Verifique se a migração 006_admin_panel_and_logs.sql foi aplicada.'}
+        onRetry={() => void loadOverview(true)}
+      />
     );
   }
 
@@ -252,7 +264,7 @@ export function AdminDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+            <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
               Painel do Dono · FOC Forma
             </h1>
             <StatusBadge tone="brand">
@@ -260,7 +272,7 @@ export function AdminDashboardPage() {
               Acesso Admin (RLS)
             </StatusBadge>
           </div>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-ink-secondary">
             Indicadores globais da plataforma, acompanhamento financeiro, gestão de usuários e logs
             para suporte.
           </p>
@@ -287,7 +299,7 @@ export function AdminDashboardPage() {
       {payload.missingTables.length > 0 && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-xl border border-[#f2d6a6] bg-[#fef4e4] px-4 py-3 text-xs text-[#9A5B00]"
+          className="flex items-start gap-2.5 rounded-card border border-warning-line bg-warning-soft px-4 py-3 text-xs text-warning"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
@@ -303,191 +315,174 @@ export function AdminDashboardPage() {
         aria-label="Indicadores globais da plataforma"
         className="grid grid-cols-2 gap-3 lg:grid-cols-6"
       >
-        <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-          <p className="text-xs font-medium text-[#4a5058]">Total personais</p>
-          <p className="mt-1.5 font-display text-2xl font-bold text-[#16181C] tabular-nums">
-            {snapshot.totalPersonals}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#4a5058] tabular-nums">
-            {snapshot.activePersonals} ativo(s)
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-          <p className="text-xs font-medium text-[#4a5058]">Total alunos</p>
-          <p className="mt-1.5 font-display text-2xl font-bold text-[#16181C] tabular-nums">
-            {snapshot.totalStudents}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#4a5058] tabular-nums">
-            {snapshot.activeStudents} ativos · {snapshot.pendingInvites} convites
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-          <p className="text-xs font-medium text-[#4a5058]">Média alunos/personal</p>
-          <p className="mt-1.5 font-display text-2xl font-bold text-[#0E7482] tabular-nums">
-            {snapshot.avgStudentsPerPersonal.toFixed(1)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#4a5058]">Base ativa vinculada</p>
-        </div>
-
-        <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-          <p className="text-xs font-medium text-[#4a5058]">MRR / Receita mês</p>
-          <p className="mt-1.5 font-display text-xl font-bold text-[#157F4C] tabular-nums">
-            {formatBrl(
-              snapshot.saasMrrCents > 0 ? snapshot.saasMrrCents : snapshot.monthReceivedCents
-            )}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#4a5058]">
-            {snapshot.saasMrrCents > 0 ? 'Assinaturas B2B' : 'Volume de alunos'}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-          <p className="text-xs font-medium text-[#4a5058]">Inadimplência</p>
-          <p className="mt-1.5 font-display text-2xl font-bold text-[#B92B27] tabular-nums">
-            {snapshot.delinquencyRatePercent}%
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#4a5058] tabular-nums">
-            {snapshot.overduePaymentsCount} em atraso
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-          <p className="text-xs font-medium text-[#4a5058]">Novos no mês</p>
-          <p className="mt-1.5 font-display text-2xl font-bold text-[#16181C] tabular-nums">
-            {snapshot.newUsersThisMonth}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#4a5058] tabular-nums">
-            {snapshot.newPersonalsThisMonth} pers. · {snapshot.newStudentsThisMonth} alunos
-          </p>
-        </div>
+        <StatTile
+          label="Total personais"
+          value={snapshot.totalPersonals}
+          hint={`${snapshot.activePersonals} ativo(s)`}
+          icon={Users}
+        />
+        <StatTile
+          label="Total alunos"
+          value={snapshot.totalStudents}
+          hint={`${snapshot.activeStudents} ativos · ${snapshot.pendingInvites} convites`}
+          icon={Users}
+        />
+        <StatTile
+          label="Média alunos/personal"
+          value={snapshot.avgStudentsPerPersonal.toFixed(1)}
+          hint="Base ativa vinculada"
+          tone="brand"
+        />
+        <StatTile
+          label="MRR / Receita mês"
+          value={formatBrl(
+            snapshot.saasMrrCents > 0 ? snapshot.saasMrrCents : snapshot.monthReceivedCents
+          )}
+          hint={snapshot.saasMrrCents > 0 ? 'Assinaturas B2B' : 'Volume de alunos'}
+          tone="success"
+        />
+        <StatTile
+          label="Inadimplência"
+          value={`${snapshot.delinquencyRatePercent}%`}
+          hint={`${snapshot.overduePaymentsCount} em atraso`}
+          tone="warning"
+        />
+        <StatTile
+          label="Novos no mês"
+          value={snapshot.newUsersThisMonth}
+          hint={`${snapshot.newPersonalsThisMonth} pers. · ${snapshot.newStudentsThisMonth} alunos`}
+        />
       </section>
 
       <ViewAsPanel rows={snapshot.supportUsers} />
 
       {/* Navegação das 3 seções do Admin */}
-      <div
-        role="tablist"
-        aria-label="Seções do painel administrativo"
-        className="flex flex-wrap gap-2 border-b border-[#dce1de] pb-2"
-      >
-        {(
-          [
-            ['financeiro', 'Financeiro e Crescimento', BarChart3],
-            ['usuarios', `Usuários e Suporte (${snapshot.supportUsers.length})`, Users],
-            ['logs', `Logs de Atividade (${payload.logs.length})`, Activity],
-          ] as const
-        ).map(([tabId, label, Icon]) => (
-          <button
-            key={tabId}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tabId}
-            onClick={() => setActiveTab(tabId)}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-4 text-xs sm:text-sm font-medium transition-colors ${
-              activeTab === tabId
-                ? 'bg-[#16181C] text-white'
-                : 'border border-[#dce1de] bg-white text-[#4a5058] hover:text-[#16181C]'
-            }`}
-          >
-            <Icon className="h-4 w-4" aria-hidden="true" />
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Seções do painel administrativo"
+        value={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          {
+            key: 'financeiro' as const,
+            label: (
+              <span className="inline-flex items-center gap-2">
+                <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                Financeiro e Crescimento
+              </span>
+            ),
+          },
+          {
+            key: 'usuarios' as const,
+            label: (
+              <span className="inline-flex items-center gap-2">
+                <Users className="h-4 w-4" aria-hidden="true" />
+                {`Usuários e Suporte (${snapshot.supportUsers.length})`}
+              </span>
+            ),
+          },
+          {
+            key: 'logs' as const,
+            label: (
+              <span className="inline-flex items-center gap-2">
+                <Activity className="h-4 w-4" aria-hidden="true" />
+                {`Logs de Atividade (${payload.logs.length})`}
+              </span>
+            ),
+          },
+        ]}
+      />
 
       {/* ABA 1: FINANCEIRO DO DONO + CRESCIMENTO */}
       {activeTab === 'financeiro' && (
         <div className="space-y-6">
           {/* Sub-cards financeiros */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-1">
-              <p className="text-xs font-medium text-[#4a5058]">Receita total acumulada</p>
-              <p className="font-display text-2xl font-bold text-[#16181C] tabular-nums">
+            <Card className="space-y-1 p-5">
+              <p className="text-xs font-medium text-ink-secondary">Receita total acumulada</p>
+              <p className="font-display text-2xl font-bold text-ink tabular-nums">
                 {formatBrl(snapshot.totalReceivedCents + snapshot.saasReceivedCents)}
               </p>
-              <p className="text-[11px] text-[#4a5058]">
+              <p className="text-[11px] text-ink-secondary">
                 Mensalidades pagas pelos alunos + assinaturas aprovadas dos personais
               </p>
-            </div>
+            </Card>
 
-            <div className="rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-5 space-y-1">
-              <p className="text-xs font-semibold text-[#0E7482]">
+            <Card className="space-y-1 border-brand-line bg-brand-soft p-5">
+              <p className="text-xs font-semibold text-brand-ink">
                 MRR Assinaturas B2B (Personais)
               </p>
-              <p className="font-display text-2xl font-bold text-[#16181C] tabular-nums">
+              <p className="font-display text-2xl font-bold text-ink tabular-nums">
                 {formatBrl(snapshot.saasMrrCents)}
               </p>
-              <p className="text-[11px] text-[#4a5058] tabular-nums">
+              <p className="text-[11px] text-ink-secondary tabular-nums">
                 {snapshot.payingPersonals} pagante(s) · {snapshot.activePersonals} personal(is)
                 ativo(s)
               </p>
-            </div>
+            </Card>
 
-            <div className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-1">
-              <p className="text-xs font-medium text-[#4a5058]">Volume dos personais no mês</p>
-              <p className="font-display text-2xl font-bold text-[#157F4C] tabular-nums">
+            <Card className="space-y-1 p-5">
+              <p className="text-xs font-medium text-ink-secondary">Volume dos personais no mês</p>
+              <p className="font-display text-2xl font-bold text-success tabular-nums">
                 {formatBrl(snapshot.monthReceivedCents)}
               </p>
-              <p className="text-[11px] text-[#4a5058]">
+              <p className="text-[11px] text-ink-secondary">
                 Mensalidades quitadas em `student_payments`
               </p>
-            </div>
+            </Card>
 
-            <div className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-1">
-              <p className="text-xs font-medium text-[#4a5058]">Inadimplência em aberto</p>
-              <p className="font-display text-2xl font-bold text-[#B92B27] tabular-nums">
+            <Card className="space-y-1 p-5">
+              <p className="text-xs font-medium text-ink-secondary">Inadimplência em aberto</p>
+              <p className="font-display text-2xl font-bold text-danger tabular-nums">
                 {formatBrl(snapshot.overduePaymentsCents)}
               </p>
-              <p className="text-[11px] text-[#4a5058] tabular-nums">
+              <p className="text-[11px] text-ink-secondary tabular-nums">
                 {snapshot.overduePaymentsCount} cobrança(s) vencida(s) · {snapshot.saasOverdueCount}{' '}
                 assinatura(s) B2B
               </p>
-            </div>
+            </Card>
           </div>
 
           {/* Assinaturas dos personais (Mercado Pago) */}
-          <section className="rounded-xl border border-[#2c313b] bg-[#16181C] p-5 text-[#f7f8f7] space-y-4">
+          <Card as="section" className="space-y-4 p-5">
             <div className="flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+              <CreditCard className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               <h2 className="font-display text-base font-bold">Receita B2B de Assinaturas de Personais</h2>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {subscriptionCounters.map((c) => (
-                <div key={c.label} className="rounded-lg border border-[#2c313b] bg-[#20242b] px-4 py-2.5">
-                  <p className="text-[11px] text-[#9ea6b2]">{c.label}</p>
-                  <p className="font-display text-lg font-bold text-[#35C8D8] tabular-nums">{c.count}</p>
+                <div key={c.label} className="rounded-control border border-border bg-surface px-4 py-2.5">
+                  <p className="text-[11px] text-ink-muted">{c.label}</p>
+                  <p className="font-display text-lg font-bold text-brand-ink tabular-nums">{c.count}</p>
                 </div>
               ))}
             </div>
-          </section>
+          </Card>
 
           {/* Cobranças das assinaturas */}
-          <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-3">
-            <h2 className="font-display text-base font-bold text-[#16181C]">
+          <Card as="section" className="space-y-3 p-5">
+            <h2 className="font-display text-base font-bold text-ink">
               Cobranças das assinaturas (Mercado Pago)
             </h2>
             {recentInvoices.length === 0 ? (
-              <p className="text-sm text-[#5d6672]">Nenhuma cobrança registrada ainda.</p>
+              <p className="text-sm text-ink-muted">Nenhuma cobrança registrada ainda.</p>
             ) : (
-              <ul className="divide-y divide-[#eef0ee]">
+              <ul className="divide-y divide-line">
                 {recentInvoices.map((inv) => {
                   const st = invoiceStatusMap[inv.status] ?? invoiceStatusMap.pendente;
                   return (
                     <li key={inv.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
                       <div className="min-w-0 flex-1 basis-48">
-                        <p className="truncate text-sm font-semibold text-[#16181C]">
+                        <p className="truncate text-sm font-semibold text-ink">
                           {trainerLabel(inv.trainerId)}
                         </p>
-                        <p className="text-xs text-[#5d6672] break-words">
+                        <p className="text-xs text-ink-muted break-words">
                           {formatDatePtBr(inv.paidAt || inv.createdAt)}
                           {inv.cardLast4 ? ` · cartão final ${inv.cardLast4}` : ''}
                           {inv.failureReason ? ` · ${inv.failureReason}` : ''}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-display text-sm font-bold tabular-nums text-[#16181C]">
+                        <span className="font-display text-sm font-bold tabular-nums text-ink">
                           {formatBrl(inv.amountCents)}
                         </span>
                         <StatusBadge tone={st.tone}>{st.label}</StatusBadge>
@@ -497,21 +492,21 @@ export function AdminDashboardPage() {
                 })}
               </ul>
             )}
-          </section>
+          </Card>
 
           {/* Gráficos lado a lado: Receita por mês + Novos usuários por mês */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">
+            <Card as="section" className="space-y-4 p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#16181C]">
+                  <h2 className="font-display text-base font-bold text-ink">
                     Receita por mês (últimos 6 meses)
                   </h2>
-                  <p className="text-xs text-[#4a5058]">
+                  <p className="text-xs text-ink-secondary">
                     Mensalidades recebidas (R$) + Assinaturas B2B (quando ativas)
                   </p>
                 </div>
-                <TrendingUp className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+                <TrendingUp className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               </div>
 
               <div className="h-64 w-full">
@@ -543,19 +538,19 @@ export function AdminDashboardPage() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </section>
+            </Card>
 
-            <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">
+            <Card as="section" className="space-y-4 p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#16181C]">
+                  <h2 className="font-display text-base font-bold text-ink">
                     Novos usuários por mês (últimos 6 meses)
                   </h2>
-                  <p className="text-xs text-[#4a5058]">
+                  <p className="text-xs text-ink-secondary">
                     Crescimento mensal de personais e alunos na plataforma
                   </p>
                 </div>
-                <UserCheck className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+                <UserCheck className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               </div>
 
               <div className="h-64 w-full">
@@ -580,7 +575,7 @@ export function AdminDashboardPage() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </section>
+            </Card>
           </div>
         </div>
       )}
@@ -593,37 +588,37 @@ export function AdminDashboardPage() {
 
           {/* Resumo rápido de usuários */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-[#dce1de] bg-white p-3.5">
-              <p className="text-xs text-[#4a5058]">Total de registros</p>
-              <p className="mt-1 font-display text-xl font-bold text-[#16181C] tabular-nums">
+            <Card className="p-3.5">
+              <p className="text-xs text-ink-secondary">Total de registros</p>
+              <p className="mt-1 font-display text-xl font-bold text-ink tabular-nums">
                 {snapshot.totalUsers}
               </p>
-            </div>
-            <div className="rounded-xl border border-[#dce1de] bg-white p-3.5">
-              <p className="text-xs text-[#4a5058]">Personais</p>
-              <p className="mt-1 font-display text-xl font-bold text-[#16181C] tabular-nums">
+            </Card>
+            <Card className="p-3.5">
+              <p className="text-xs text-ink-secondary">Personais</p>
+              <p className="mt-1 font-display text-xl font-bold text-ink tabular-nums">
                 {snapshot.totalPersonals}
               </p>
-            </div>
-            <div className="rounded-xl border border-[#dce1de] bg-white p-3.5">
-              <p className="text-xs text-[#4a5058]">Alunos ativos</p>
-              <p className="mt-1 font-display text-xl font-bold text-[#157F4C] tabular-nums">
+            </Card>
+            <Card className="p-3.5">
+              <p className="text-xs text-ink-secondary">Alunos ativos</p>
+              <p className="mt-1 font-display text-xl font-bold text-success tabular-nums">
                 {snapshot.activeStudents}
               </p>
-            </div>
-            <div className="rounded-xl border border-[#dce1de] bg-white p-3.5">
-              <p className="text-xs text-[#4a5058]">Convites pendentes</p>
-              <p className="mt-1 font-display text-xl font-bold text-[#9A5B00] tabular-nums">
+            </Card>
+            <Card className="p-3.5">
+              <p className="text-xs text-ink-secondary">Convites pendentes</p>
+              <p className="mt-1 font-display text-xl font-bold text-warning tabular-nums">
                 {snapshot.pendingInvites}
               </p>
-            </div>
+            </Card>
           </div>
 
           {/* Filtros de busca */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[220px] max-w-md">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#646c75]"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
                 aria-hidden="true"
               />
               <TextInput
@@ -645,31 +640,22 @@ export function AdminDashboardPage() {
                   ['admin', 'Admins'],
                 ] as const
               ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setRoleFilter(id)}
-                  className={`min-h-11 rounded-lg px-3 text-xs font-medium transition-colors ${
-                    roleFilter === id
-                      ? 'bg-[#16181C] text-white'
-                      : 'border border-[#dce1de] bg-white text-[#4a5058] hover:text-[#16181C]'
-                  }`}
-                >
+                <Chip key={id} active={roleFilter === id} onClick={() => setRoleFilter(id)}>
                   {label}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="billing-filter" className="text-xs font-medium text-[#4a5058]">
+            <label htmlFor="billing-filter" className="text-xs font-medium text-ink-secondary">
               Situação de pagamento
             </label>
-            <select
+            <SelectInput
               id="billing-filter"
               value={billingFilter}
               onChange={(e) => setBillingFilter(e.target.value as 'todos' | AdminBillingKey)}
-              className="min-h-11 rounded-lg border border-[#c3cbc6] bg-white px-3 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
+              className="!w-auto"
             >
               <option value="todos">Todas</option>
               {ADMIN_BILLING_FILTERS.map((f) => (
@@ -677,20 +663,21 @@ export function AdminDashboardPage() {
                   {f.label}
                 </option>
               ))}
-            </select>
+            </SelectInput>
           </div>
 
           {/* Painel de detalhe para suporte (quando um usuário é selecionado) */}
           {selectedUser && (
-            <section
+            <Card
+              as="section"
               ref={detailRef}
               aria-label="Detalhes do usuário para suporte"
-              className="rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-5 space-y-4"
+              className="space-y-4 border-brand-line bg-brand-soft p-5"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display text-lg font-bold text-[#16181C]">
+                    <h2 className="font-display text-lg font-bold text-ink">
                       {selectedUser.fullName}
                     </h2>
                     <StatusBadge tone="brand">{selectedUser.role.toUpperCase()}</StatusBadge>
@@ -706,83 +693,80 @@ export function AdminDashboardPage() {
                       {selectedUser.statusLabel}
                     </StatusBadge>
                   </div>
-                  <p className="mt-0.5 text-xs text-[#4a5058]">
+                  <p className="mt-0.5 text-xs text-ink-secondary">
                     {selectedUser.email}
                     {selectedUser.phone ? ` · ${selectedUser.phone}` : ''}
                     {selectedUser.cref ? ` · CREF ${selectedUser.cref}` : ''}
                     {selectedUser.city ? ` · ${selectedUser.city}` : ''}
                   </p>
                 </div>
-                <button
-                  type="button"
+                <IconButton
+                  label="Fechar detalhes do usuário"
+                  icon={X}
                   onClick={() => setSelectedUser(null)}
-                  aria-label="Fechar detalhes do usuário"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[#4a5058] hover:bg-white"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
+                />
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
-                <div className="rounded-lg border border-[#dce1de] bg-white p-3 space-y-1">
-                  <p className="font-semibold text-[#16181C]">Identificação e vínculo</p>
-                  <p className="text-[#4a5058] break-all">
+                <Card className="space-y-1 p-3">
+                  <p className="font-semibold text-ink">Identificação e vínculo</p>
+                  <p className="text-ink-secondary break-all">
                     ID: {selectedUser.profileId || selectedUser.studentId}
                   </p>
-                  <p className="text-[#4a5058]">
+                  <p className="text-ink-secondary">
                     Cadastro: {formatDatePtBr(selectedUser.createdAt)}
                   </p>
                   {selectedUser.linkedTrainerName && (
-                    <p className="text-[#4a5058]">
+                    <p className="text-ink-secondary">
                       Personal: <strong>{selectedUser.linkedTrainerName}</strong>
                     </p>
                   )}
                   {selectedUser.role === 'personal' && (
-                    <p className="text-[#4a5058]">
+                    <p className="text-ink-secondary">
                       Alunos vinculados: <strong>{selectedUser.studentsCount ?? 0}</strong>
                     </p>
                   )}
-                </div>
+                </Card>
 
-                <div className="rounded-lg border border-[#dce1de] bg-white p-3 space-y-1">
-                  <p className="font-semibold text-[#16181C]">Conformidade e onboarding</p>
-                  <p className="text-[#4a5058]">
+                <Card className="space-y-1 p-3">
+                  <p className="font-semibold text-ink">Conformidade e onboarding</p>
+                  <p className="text-ink-secondary">
                     Onboarding:{' '}
                     <strong>{selectedUser.onboardingCompleted ? 'Concluído' : 'Pendente'}</strong>
                   </p>
                   {selectedUser.role === 'aluno' && (
-                    <p className="text-[#4a5058]">
+                    <p className="text-ink-secondary">
                       LGPD Saúde:{' '}
                       <strong>
                         {selectedUser.lgpdHealthConsent ? 'Autorizado' : 'Pendente'}
                       </strong>
                     </p>
                   )}
-                  <p className="text-[#4a5058]">
+                  <p className="text-ink-secondary">
                     Cobranças relacionadas: <strong>{selectedUserPayments.length}</strong>
                   </p>
-                </div>
+                </Card>
 
-                <div className="rounded-lg border border-[#dce1de] bg-white p-3 space-y-1">
-                  <p className="font-semibold text-[#16181C]">Pagamento</p>
+                <Card className="space-y-1 p-3">
+                  <p className="font-semibold text-ink">Pagamento</p>
                   <p>
                     <StatusBadge tone={selectedUser.billing.tone}>
                       {selectedUser.billing.label}
                     </StatusBadge>
                   </p>
                   {selectedUser.billing.monthlyAmountCents !== undefined && (
-                    <p className="text-[#4a5058]">
+                    <p className="text-ink-secondary">
                       Valor mensal:{' '}
                       <strong>{formatBrlFromCents(selectedUser.billing.monthlyAmountCents)}</strong>
                     </p>
                   )}
                   {selectedUser.billing.nextDateLabel && (
-                    <p className="text-[#4a5058]">{selectedUser.billing.nextDateLabel}</p>
+                    <p className="text-ink-secondary">{selectedUser.billing.nextDateLabel}</p>
                   )}
                   {selectedSubscription?.cardLast4 && (
-                    <p className="text-[#4a5058]">Cartão final {selectedSubscription.cardLast4}</p>
+                    <p className="text-ink-secondary">Cartão final {selectedSubscription.cardLast4}</p>
                   )}
-                </div>
+                </Card>
               </div>
 
               {user && (
@@ -805,18 +789,18 @@ export function AdminDashboardPage() {
                   email={selectedUser.email}
                 />
               )}
-            </section>
+            </Card>
           )}
 
           {/* Lista pesquisável de usuários */}
           {filteredUsers.length === 0 ? (
-            <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center text-sm text-[#4a5058]">
-              Nenhum usuário encontrado com os filtros aplicados.
-            </div>
+            <Card className="p-6">
+              <EmptyState icon={Search} title="Nenhum usuário encontrado com os filtros aplicados." />
+            </Card>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-[#dce1de] bg-white">
+            <Card className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#dce1de] bg-[#f7f8f7] text-[#4a5058]">
+                <thead className="border-b border-line bg-surface-subtle text-ink-muted">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Nome / E-mail</th>
                     <th className="px-4 py-3 font-semibold">Papel</th>
@@ -827,17 +811,17 @@ export function AdminDashboardPage() {
                     <th className="px-4 py-3 font-semibold text-right">Suporte</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#eef1f0]">
+                <tbody className="divide-y divide-line">
                   {filteredUsers.map((row) => (
-                    <tr key={row.id} className="hover:bg-[#f7f8f7]">
+                    <tr key={row.id} className="hover:bg-surface-subtle">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-[#16181C]">{row.fullName}</p>
-                        <p className="text-[#4a5058]">{row.email}</p>
+                        <p className="font-semibold text-ink">{row.fullName}</p>
+                        <p className="text-ink-secondary">{row.email}</p>
                       </td>
-                      <td className="px-4 py-3 capitalize font-medium text-[#16181C]">
+                      <td className="px-4 py-3 capitalize font-medium text-ink">
                         {row.role}
                       </td>
-                      <td className="px-4 py-3 text-[#4a5058]">
+                      <td className="px-4 py-3 text-ink-secondary">
                         {row.role === 'personal'
                           ? `${row.studentsCount ?? 0} aluno(s)`
                           : row.linkedTrainerName || '—'}
@@ -860,15 +844,15 @@ export function AdminDashboardPage() {
                       <td className="px-4 py-3">
                         <StatusBadge tone={row.billing.tone}>{row.billing.label}</StatusBadge>
                         {row.billing.monthlyAmountCents !== undefined && (
-                          <p className="mt-1 text-[#4a5058] tabular-nums">
+                          <p className="mt-1 text-ink-secondary tabular-nums">
                             {formatBrlFromCents(row.billing.monthlyAmountCents)}/mês
                           </p>
                         )}
                         {row.billing.nextDateLabel && (
-                          <p className="text-[#646c75]">{row.billing.nextDateLabel}</p>
+                          <p className="text-ink-muted">{row.billing.nextDateLabel}</p>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-[#4a5058] tabular-nums">
+                      <td className="px-4 py-3 text-ink-secondary tabular-nums">
                         {row.createdAt ? formatDatePtBr(row.createdAt) : '—'}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -885,7 +869,7 @@ export function AdminDashboardPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </Card>
           )}
         </div>
       )}
@@ -896,7 +880,7 @@ export function AdminDashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[220px] max-w-md">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#646c75]"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
                 aria-hidden="true"
               />
               <TextInput
@@ -922,29 +906,25 @@ export function AdminDashboardPage() {
                   'sistema',
                 ] as const
               ).map((type) => (
-                <button
+                <Chip
                   key={type}
-                  type="button"
+                  active={logTypeFilter === type}
                   onClick={() => setLogTypeFilter(type)}
-                  className={`min-h-11 rounded-lg px-3 text-xs font-medium capitalize transition-colors ${
-                    logTypeFilter === type
-                      ? 'bg-[#16181C] text-white'
-                      : 'border border-[#dce1de] bg-white text-[#4a5058] hover:text-[#16181C]'
-                  }`}
+                  className="capitalize"
                 >
                   {type}
-                </button>
+                </Chip>
               ))}
             </div>
           </div>
 
           {filteredLogs.length === 0 ? (
-            <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center text-sm text-[#4a5058]">
-              Nenhum log registrado para os filtros selecionados.
-            </div>
+            <Card className="p-6">
+              <EmptyState icon={Activity} title="Nenhum log registrado para os filtros selecionados." />
+            </Card>
           ) : (
-            <div className="divide-y divide-[#eef1f0] rounded-xl border border-[#dce1de] bg-white">
-              <div className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_7rem_8rem] gap-3 bg-[#f7f8f7] px-4 py-2.5 text-xs font-semibold text-[#4a5058] md:grid">
+            <Card className="divide-y divide-line overflow-hidden">
+              <div className="hidden grid-cols-[minmax(0,1.3fr)_minmax(0,1.6fr)_7rem_8rem] gap-3 bg-surface-subtle px-4 py-2.5 text-xs font-semibold text-ink-muted md:grid">
                 <span>Usuário</span>
                 <span>Ação</span>
                 <span>Tipo</span>
@@ -961,22 +941,22 @@ export function AdminDashboardPage() {
                 const body = (
                   <>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#16181C]">
+                      <p className="truncate text-sm font-semibold text-ink">
                         {log.userName || (log.userEmail ? log.userEmail : 'Sistema')}
                       </p>
-                      <p className="truncate text-xs text-[#4a5058]">
+                      <p className="truncate text-xs text-ink-secondary">
                         {log.userName && log.userEmail ? log.userEmail : ''}
                         {log.userRole ? `${log.userEmail && log.userName ? ' · ' : ''}${log.userRole}` : ''}
                       </p>
                     </div>
                     <div className="min-w-0">
-                      <p className="break-words text-sm text-[#16181C]">{log.action}</p>
-                      {summary && <p className="break-words text-[11px] text-[#4a5058]">{summary}</p>}
+                      <p className="break-words text-sm text-ink">{log.action}</p>
+                      {summary && <p className="break-words text-[11px] text-ink-secondary">{summary}</p>}
                     </div>
                     <div>
                       <StatusBadge tone={activityTone(log.eventType)}>{log.eventType}</StatusBadge>
                     </div>
-                    <span className="text-xs text-[#646c75] tabular-nums">
+                    <span className="text-xs text-ink-muted tabular-nums">
                       {formatDateTimePtBr(log.createdAt)}
                     </span>
                   </>
@@ -989,7 +969,7 @@ export function AdminDashboardPage() {
                     type="button"
                     onClick={() => openUserTrace(log)}
                     aria-label={`Abrir rastreio de ${log.userName || log.userEmail}`}
-                    className={`${rowCls} min-h-11 hover:bg-[#f2fafb]`}
+                    className={`${rowCls} min-h-11 hover:bg-surface-subtle`}
                   >
                     {body}
                   </button>
@@ -999,7 +979,7 @@ export function AdminDashboardPage() {
                   </div>
                 );
               })}
-            </div>
+            </Card>
           )}
         </div>
       )}

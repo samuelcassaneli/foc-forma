@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, Dumbbell, Sparkles, UserPlus } from "lucide-react";
-import { Button, Card, CardHeader } from "../ui";
+import { Button, Card, CardHeader, ICON_STROKE } from "../ui";
 import { BASE_EXERCISES_CATALOG } from "../../data/exercisesCatalog";
 import { READY_WORKOUT_TEMPLATES } from "../../data/workoutTemplatesCatalog";
 
@@ -10,10 +10,10 @@ const nameOf = (catalogId: string) =>
 /** Pré-visualização dos modelos prontos para quem ainda não tem aluno. */
 export function ReadyTemplatesPreview() {
   return (
-    <Card as="section" className="foc-enter space-y-4 p-5">
+    <Card as="section" className="foc-enter space-y-4 p-5 sm:p-6">
       <div>
         <CardHeader icon={Sparkles} title="Modelos prontos de treino" />
-        <p className="mt-1 text-sm text-[#4a5058]">
+        <p className="mt-1 text-sm text-ink-secondary">
           Veja o que já vem pronto. Cadastre seu primeiro aluno para aplicar um
           modelo e ajustar as cargas.
         </p>
@@ -24,28 +24,28 @@ export function ReadyTemplatesPreview() {
             as="article"
             interactive
             key={tpl.key}
-            className="bg-[#f7f8f7] p-4"
+            className="bg-surface-subtle p-4 shadow-none"
           >
-            <span className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#e6f7f9] text-[#0E7482]">
-              <Dumbbell className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+            <span className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-control bg-brand-soft text-brand-ink">
+              <Dumbbell className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
             </span>
-            <h3 className="font-display text-sm font-bold text-[#16181C]">
+            <h3 className="font-display text-sm font-bold text-ink">
               {tpl.title}
             </h3>
-            <p className="mt-1 text-xs font-medium text-[#0E7482]">
+            <p className="mt-1 text-xs font-medium text-brand-ink">
               {tpl.objective}
             </p>
-            <p className="mt-1 text-xs text-[#4a5058]">{tpl.summary}</p>
+            <p className="mt-1 text-xs text-ink-secondary">{tpl.summary}</p>
             <div className="mt-3 space-y-2">
               {tpl.days.map((day) => (
                 <details
                   key={day.code}
-                  className="rounded-md border border-[#dce1de] bg-white px-3 py-2"
+                  className="rounded-control border border-border bg-surface px-3 py-2"
                 >
-                  <summary className="min-h-6 cursor-pointer text-xs font-semibold text-[#16181C]">
+                  <summary className="min-h-6 cursor-pointer text-xs font-semibold text-ink">
                     {day.name} ({day.exercises.length} exercícios)
                   </summary>
-                  <ul className="mt-2 space-y-1 text-xs text-[#4a5058]">
+                  <ul className="mt-2 space-y-1 text-xs text-ink-secondary">
                     {day.exercises.map((e, i) => (
                       <li key={`${e.catalogId}-${i}`}>
                         {nameOf(e.catalogId)} — {e.sets} x {e.reps}
@@ -60,10 +60,10 @@ export function ReadyTemplatesPreview() {
       </div>
       <div className="flex justify-center">
         <Link to="/app/personal/alunos?novo=1">
-          <Button type="button" variant="dark">
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
+          <Button type="button" variant="primary">
+            <UserPlus className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
             <span>Cadastrar aluno para usar</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowRight className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
           </Button>
         </Link>
       </div>

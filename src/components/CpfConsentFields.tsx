@@ -55,7 +55,7 @@ export function CpfConsentFields({
 
       <label
         htmlFor={`${idPrefix}-cpf-consent`}
-        className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#dce1de] bg-white p-3.5 text-xs leading-relaxed text-[#4a5058]"
+        className="flex cursor-pointer items-start gap-3 rounded-control border border-border bg-surface p-3.5 text-xs leading-relaxed transition-colors hover:bg-surface-subtle text-ink-secondary"
       >
         <input
           id={`${idPrefix}-cpf-consent`}
@@ -63,7 +63,7 @@ export function CpfConsentFields({
           required
           checked={consent}
           onChange={(e) => onConsentChange(e.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-[#0E7482]"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-brand-ink"
         />
         <span>
           Autorizo o FOC Forma a tratar meu CPF exclusivamente para verificação de identidade e

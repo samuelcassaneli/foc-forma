@@ -104,19 +104,23 @@ describe('cadastro de aluno em 2 campos', () => {
 });
 
 describe('menus enxutos', () => {
-  it('personal: Início, Alunos, Treinos, Consultoria + Mais; o resto só no Mais', async () => {
+  it('personal: Início, Alunos, Treinos + Mais; Consultoria e o resto só no Mais', async () => {
     renderAs(PERSONAL, '/app/personal/alunos');
     const bottom = await screen.findByRole('navigation', { name: /Navegação inferior/i });
     const labels = within(bottom)
       .getAllByRole('link')
       .map((a) => a.textContent);
-    expect(labels).toEqual(['Início', 'Alunos', 'Treinos', 'Consultoria']);
+    expect(labels).toEqual(['Início', 'Alunos', 'Treinos']);
     expect(within(bottom).getByRole('button', { name: /Mais/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Pagamentos$/i })).toBeNull();
     fireEvent.click(within(bottom).getByRole('button', { name: /Mais/i }));
     expect(await screen.findByRole('link', { name: /^Pagamentos$/i })).toHaveAttribute(
       'href',
       '/app/personal/pagamentos'
+    );
+    expect(screen.getByRole('link', { name: /^Consultorias$/i })).toHaveAttribute(
+      'href',
+      '/app/personal/consultorias'
     );
   });
 

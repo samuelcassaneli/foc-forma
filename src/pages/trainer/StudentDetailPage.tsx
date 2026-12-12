@@ -30,12 +30,18 @@ import type {
   WorkoutPlan,
 } from '../../types/domain';
 import {
+  Avatar,
   Button,
   Card,
+  CardHeader,
   EmptyState,
   Field,
   formatDatePtBr,
+  ICON_STROKE,
+  SelectInput,
+  Skeleton,
   StatusBadge,
+  Tabs,
   TextInput,
 } from '../../components/ui';
 
@@ -133,16 +139,29 @@ export function StudentDetailPage() {
   };
 
   if (loading && !student) {
-    return <p className="text-sm text-[#4a5058]">Carregando ficha...</p>;
+    return (
+      <div role="status" aria-live="polite" className="space-y-4">
+        <span className="sr-only">Carregando ficha...</span>
+        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-36" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-40" />
+      </div>
+    );
   }
   if (!student || !user) {
     return (
-      <div className="space-y-3">
-        <p className="text-sm text-[#4a5058]">Aluno não encontrado.</p>
-        <Link to="/app/personal/alunos" className="text-sm font-semibold text-[#0E7482] underline">
-          Voltar para Alunos
-        </Link>
-      </div>
+      <Card className="px-4 py-6">
+        <EmptyState
+          icon={ArrowLeft}
+          title="Aluno não encontrado."
+          action={
+            <Link to="/app/personal/alunos" className="text-sm font-semibold text-brand-ink underline">
+              Voltar para Alunos
+            </Link>
+          }
+        />
+      </Card>
     );
   }
 
@@ -183,28 +202,19 @@ export function StudentDetailPage() {
     <div className="foc-enter space-y-6">
       <Link
         to="/app/personal/alunos"
-        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[#0E7482]"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-brand-ink"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Alunos
       </Link>
 
-      <Card className="space-y-3 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <span
-            aria-hidden="true"
-            className="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#eef1f0] font-display text-xl font-bold text-[#4a5058]"
-          >
-            {student.fullName
-              .trim()
-              .split(/\s+/)
-              .filter(Boolean)
-              .slice(0, 2)
-              .map((w) => w[0]?.toUpperCase() ?? '')
-              .join('')}
-          </span>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <h1 className="font-display text-3xl font-bold text-[#16181C]">{student.fullName}</h1>
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-start gap-4">
+          <Avatar name={student.fullName} size="lg" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+              {student.fullName}
+            </h1>
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge tone={student.status === 'ativo' ? 'success' : 'neutral'}>
                 {student.status === 'ativo' ? 'Ativo' : 'Pausado'}
@@ -212,10 +222,10 @@ export function StudentDetailPage() {
               <StatusBadge tone={invite.tone}>{invite.text}</StatusBadge>
               {ownRecord && <StatusBadge tone="brand">Sua própria ficha</StatusBadge>}
             </div>
-            <p className="text-sm text-[#4a5058]">
+            <p className="text-sm text-ink-secondary">
               {formatAgeSex(student.birthDate, student.sex)}
             </p>
-            <p className="text-sm text-[#4a5058]">
+            <p className="text-sm text-ink-muted">
               {student.email || 'Sem e-mail'} · {student.phone || 'Sem WhatsApp'}
             </p>
           </div>
@@ -223,13 +233,13 @@ export function StudentDetailPage() {
             {waUrl && (
               <a href={waUrl} target="_blank" rel="noreferrer">
                 <Button type="button" variant="secondary">
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  <MessageCircle className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                   WhatsApp
                 </Button>
               </a>
             )}
             <Button type="button" variant="dark" onClick={() => setEditing((v) => !v)}>
-              <Pencil className="h-4 w-4" aria-hidden="true" />
+              <Pencil className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
               Editar dados
             </Button>
           </div>
@@ -252,9 +262,9 @@ export function StudentDetailPage() {
       {showInvite && !student.userId && student.email && (
         <section
           aria-label="Convite por e-mail"
-          className="space-y-3 rounded-xl border border-[#b7e6ec] bg-[#e6f7f9] p-5"
+          className="space-y-3 rounded-card border border-brand-line bg-brand-soft p-4 sm:p-5"
         >
-          <p className="text-sm font-semibold text-[#0E7482]">
+          <p className="text-sm font-semibold text-brand-ink">
             E-mail salvo. Agora você pode convidar {student.fullName}.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -289,24 +299,7 @@ export function StudentDetailPage() {
         />
       )}
 
-      <div role="tablist" aria-label="Seções da ficha" className="flex gap-1 overflow-x-auto border-b border-[#dce1de]">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => changeTab(t.key)}
-            className={`-mb-px min-h-11 whitespace-nowrap border-b-[3px] px-4 text-sm font-semibold transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7482] ${
-              tab === t.key
-                ? 'border-[#35C8D8] text-[#0E7482]'
-                : 'border-transparent text-[#4a5058] hover:text-[#16181C]'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs<TabKey> label="Seções da ficha" tabs={TABS} value={tab} onChange={changeTab} />
 
       <section
         key={tab}
@@ -322,13 +315,13 @@ export function StudentDetailPage() {
               </Card>
             ) : (
               <div className="space-y-3">
-                <p className="text-sm font-semibold text-[#16181C]">{activePlan.title}</p>
+                <CardHeader icon={Dumbbell} title={activePlan.title} />
                 {activePlan.days.map((day) => (
-                  <Card key={day.id} className="p-4">
-                    <p className="text-sm font-bold text-[#16181C]">
+                  <Card key={day.id} className="p-4 sm:p-5">
+                    <p className="text-sm font-bold text-ink">
                       {day.code} · {day.name}
                     </p>
-                    <ul className="mt-2 space-y-1 text-sm text-[#4a5058]">
+                    <ul className="mt-2 space-y-1.5 text-sm text-ink-secondary">
                       {day.exercises.map((ex) => (
                         <li key={ex.id}>
                           {exerciseName(ex.exerciseId)} — {ex.sets}x{ex.reps}
@@ -355,16 +348,16 @@ export function StudentDetailPage() {
                 <EmptyState compact icon={ClipboardCheck} title="Nenhuma avaliação registrada." />
               </Card>
             ) : (
-              <ul className="divide-y divide-[#eef1f0] rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)]">
+              <Card as="section" className="overflow-hidden"><ul className="divide-y divide-line">
                 {assessments.map((a) => (
                   <li key={a.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
-                    <span className="font-semibold text-[#16181C]">{formatDatePtBr(a.assessedAt)}</span>
-                    <span className="text-[#4a5058]">
+                    <span className="font-semibold text-ink">{formatDatePtBr(a.assessedAt)}</span>
+                    <span className="text-ink-secondary">
                       {a.weightKg} kg · {a.heightCm} cm
                     </span>
                   </li>
                 ))}
-              </ul>
+              </ul></Card>
             )}
             <Link to={`/app/personal/avaliacoes?aluno=${student.id}`}>
               <Button type="button" variant="primary">
@@ -376,25 +369,28 @@ export function StudentDetailPage() {
 
         {tab === 'evolucao' && (
           <>
-            <p className="text-sm text-[#16181C]">
-              <strong>{monthDays.size}</strong> {monthDays.size === 1 ? 'dia' : 'dias'} de treino neste mês
-            </p>
+            <Card className="flex items-center gap-3 p-4">
+              <span className="text-3xl font-extrabold tabular-nums text-brand-ink">{monthDays.size}</span>
+              <p className="text-sm text-ink-secondary">
+                {monthDays.size === 1 ? 'dia' : 'dias'} de treino neste mês
+              </p>
+            </Card>
             {sortedCheckins.length === 0 ? (
               <Card className="px-4 py-4">
                 <EmptyState compact icon={TrendingUp} title="Nenhum treino registrado ainda." />
               </Card>
             ) : (
-              <ul className="divide-y divide-[#eef1f0] rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)]">
+              <Card as="section" className="overflow-hidden"><ul className="divide-y divide-line">
                 {sortedCheckins.slice(0, 8).map((c) => (
                   <li key={c.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
-                    <span className="font-semibold text-[#16181C]">{formatDatePtBr(c.performedDate)}</span>
-                    <span className="text-[#4a5058]">
+                    <span className="font-semibold text-ink">{formatDatePtBr(c.performedDate)}</span>
+                    <span className="text-ink-secondary">
                       {exerciseName(c.exerciseId)}
                       {c.actualLoadKg > 0 ? ` · ${c.actualLoadKg} kg` : ''}
                     </span>
                   </li>
                 ))}
-              </ul>
+              </ul></Card>
             )}
             <Link to={`/app/personal/evolucao?aluno=${student.id}`}>
               <Button type="button" variant="secondary">
@@ -415,10 +411,10 @@ export function StudentDetailPage() {
                 <EmptyState compact icon={Wallet} title="Nenhuma cobrança lançada." />
               </Card>
             ) : (
-              <ul className="divide-y divide-[#eef1f0] rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)]">
+              <Card as="section" className="overflow-hidden"><ul className="divide-y divide-line">
                 {payments.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
-                    <span className="text-[#16181C]">
+                    <span className="text-ink">
                       {p.description || p.referenceMonth} · vence {formatDatePtBr(p.dueDate)}
                     </span>
                     <span className="flex items-center gap-2">
@@ -429,7 +425,7 @@ export function StudentDetailPage() {
                     </span>
                   </li>
                 ))}
-              </ul>
+              </ul></Card>
             )}
             <Link to="/app/personal/pagamentos">
               <Button type="button" variant="secondary">
@@ -454,10 +450,10 @@ export function StudentDetailPage() {
                 <EmptyState compact icon={CalendarClock} title="Nenhuma consultoria com este aluno." />
               </Card>
             ) : (
-              <ul className="divide-y divide-[#eef1f0] rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)]">
+              <Card as="section" className="overflow-hidden"><ul className="divide-y divide-line">
                 {studentConsultorias.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
-                    <span className="text-[#16181C]">
+                    <span className="text-ink">
                       {new Date(c.dataHora).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} ·{' '}
                       {c.modo === 'online' ? 'Online' : 'Presencial'}
                     </span>
@@ -466,7 +462,7 @@ export function StudentDetailPage() {
                     </StatusBadge>
                   </li>
                 ))}
-              </ul>
+              </ul></Card>
             )}
             <Link to="/app/personal/consultorias">
               <Button type="button" variant="secondary">
@@ -536,7 +532,7 @@ function EditStudentForm({
   };
 
   return (
-    <form onSubmit={submit} aria-label="Editar dados do aluno" className="space-y-4 rounded-xl border border-[#dce1de] bg-white p-5">
+    <form onSubmit={submit} aria-label="Editar dados do aluno" className="space-y-4 rounded-card border border-line bg-surface p-5 shadow-card">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Nome" htmlFor="ed-name">
           <TextInput id="ed-name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
@@ -579,26 +575,25 @@ function EditStudentForm({
           />
         </Field>
         <Field label="Status" htmlFor="ed-status">
-          <select
+          <SelectInput
             id="ed-status"
             value={status}
             onChange={(e) => setStatus(e.target.value as Student['status'])}
-            className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
           >
             <option value="ativo">Ativo</option>
             <option value="pausado">Pausado</option>
-          </select>
+          </SelectInput>
         </Field>
         <Field label="Observações" htmlFor="ed-notes">
           <TextInput id="ed-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
       </div>
-      <p className="text-xs text-[#4a5058]">
+      <p className="text-xs text-ink-muted">
         Nascimento e sexo: {student.birthDate || student.sex ? 'informado pelo aluno' : 'não informado'}. Só o
         próprio aluno preenche.
       </p>
       {error && (
-        <p role="alert" className="text-sm font-medium text-[#B92B27]">
+        <p role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}

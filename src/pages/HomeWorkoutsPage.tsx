@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { LinkButton } from '../components/shared/LinkButton';
 import { Calendar, Clock, ExternalLink, Home, Plus, Radio, Trash2, Video, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import { dataService } from '../services/dataService';
 import type { HomeSession } from '../types/domain';
-import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../components/ui';
+import { Card, Button, Field, formatDatePtBr, StatusBadge, TextInput, SelectInput, TextArea, Chip, EmptyState, IconButton } from '../components/ui';
 
 function getYoutubeEmbedUrl(rawUrl?: string): string | null {
   if (!rawUrl) return null;
@@ -117,10 +118,10 @@ export function HomeWorkoutsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             Treino em Casa e Lives
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-ink-secondary">
             Aulas gravadas, rotinas sem aparelho para dias corridos e links de treinos ao vivo com a
             turma.
           </p>
@@ -150,7 +151,7 @@ export function HomeWorkoutsPage() {
       {migrationWarning && (
         <div
           role="alert"
-          className="rounded-xl border border-[#f2d6a6] bg-[#fef4e4] p-4 text-sm text-[#9A5B00]"
+          className="rounded-card border border-warning-line bg-warning-soft p-4 text-sm text-warning"
         >
           <p className="font-semibold">Ação pendente no banco Supabase</p>
           <p className="mt-1 text-xs">{migrationWarning}</p>
@@ -158,11 +159,8 @@ export function HomeWorkoutsPage() {
       )}
 
       {isTrainer && showForm && !migrationWarning && (
-        <form
-          onSubmit={handleCreate}
-          className="rounded-xl border border-[#c3cbc6] bg-white p-5 space-y-4"
-        >
-          <h2 className="font-display text-lg font-bold text-[#16181C]">
+        <Card as="form" onSubmit={handleCreate} className="p-5 space-y-4 border-border-strong!">
+          <h2 className="font-display text-lg font-bold text-ink">
             Nova sessão em casa / live
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -176,15 +174,14 @@ export function HomeWorkoutsPage() {
               />
             </Field>
             <Field label="Formato" htmlFor="hs-type">
-              <select
+              <SelectInput
                 id="hs-type"
                 value={sessionType}
                 onChange={(e) => setSessionType(e.target.value as 'gravado' | 'live')}
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
               >
                 <option value="gravado">Aula gravada (YouTube / vídeo)</option>
                 <option value="live">Live ao vivo (Meet / Zoom / YouTube)</option>
-              </select>
+              </SelectInput>
             </Field>
             <Field label="Duração (min)" htmlFor="hs-dur">
               <TextInput
@@ -236,14 +233,13 @@ export function HomeWorkoutsPage() {
             )}
           </div>
           <Field label="Descrição / sequência de exercícios" htmlFor="hs-desc">
-            <textarea
+            <TextArea
               id="hs-desc"
               rows={3}
               required
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Descreva os blocos da aula, intervalos e adaptações..."
-              className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2.5 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
             />
           </Field>
           <div className="flex justify-end gap-2">
@@ -254,7 +250,7 @@ export function HomeWorkoutsPage() {
               {saving ? 'Publicando...' : 'Publicar'}
             </Button>
           </div>
-        </form>
+        </Card>
       )}
 
       {!migrationWarning && (
@@ -266,46 +262,30 @@ export function HomeWorkoutsPage() {
               ['live', 'Lives ao vivo'],
             ] as const
           ).map(([f, label]) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              className={`min-h-9 rounded-lg border px-3 text-xs font-medium transition-colors ${
-                filter === f
-                  ? 'border-[#16181C] bg-[#16181C] text-white'
-                  : 'border-[#dce1de] bg-white text-[#4a5058] hover:border-[#0E7482]'
-              }`}
-            >
+            <Chip key={f} active={filter === f} onClick={() => setFilter(f)}>
               {label}
-            </button>
+            </Chip>
           ))}
         </div>
       )}
 
       {!loading && !migrationWarning && (
         filtered.length === 0 ? (
-          <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
-            <Home className="mx-auto h-6 w-6 text-[#646c75]" aria-hidden="true" />
-            <p className="mt-2 text-sm font-semibold text-[#16181C]">
-              Nenhuma aula ou live cadastrada ainda
-            </p>
-            <p className="mt-1 text-xs text-[#4a5058]">
+          <Card className="px-5">
+<EmptyState icon={Home} title={<>Nenhuma aula ou live cadastrada ainda</>} description={<>
               {isTrainer
                 ? 'Clique em "Publicar aula ou live" para liberar treinos em casa para seus alunos.'
                 : 'Assim que seu personal publicar aulas gravadas ou lives, elas aparecerão aqui.'}
-            </p>
-          </div>
+            </>} />
+</Card>
         ) : (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {filtered.map((s) => {
               const embedUrl = getYoutubeEmbedUrl(s.videoUrl);
               return (
-                <article
-                  key={s.id}
-                  className="overflow-hidden rounded-xl border border-[#dce1de] bg-white flex flex-col"
-                >
+                <Card as="article" key={s.id} className="overflow-hidden flex flex-col">
                   {embedUrl && (
-                    <div className="aspect-video w-full bg-[#16181C]">
+                    <div className="aspect-video w-full bg-ink">
                       <iframe
                         src={embedUrl}
                         title={s.title}
@@ -332,35 +312,28 @@ export function HomeWorkoutsPage() {
                               </>
                             )}
                           </StatusBadge>
-                          <span className="inline-flex items-center gap-1 text-xs text-[#4a5058] tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs text-ink-secondary tabular-nums">
                             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                             {s.durationMinutes} min
                           </span>
                         </div>
-                        <h2 className="font-display text-base font-bold text-[#16181C]">
+                        <h2 className="font-display text-base font-bold text-ink">
                           {s.title}
                         </h2>
                       </div>
 
                       {isTrainer && (
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(s.id)}
-                          aria-label={`Remover ${s.title}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#B92B27] hover:bg-[#fdecec]"
-                        >
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                        <IconButton icon={Trash2} label={`Remover ${s.title}`} onClick={() => handleDelete(s.id)} className="text-danger! hover:bg-danger-soft!" />
                       )}
                     </div>
 
-                    <p className="text-xs leading-relaxed text-[#4a5058]">{s.description}</p>
+                    <p className="text-xs leading-relaxed text-ink-secondary">{s.description}</p>
 
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#4a5058]">
-                      <span className="rounded bg-[#eef1f0] px-2 py-0.5">{s.level}</span>
-                      <span className="rounded bg-[#eef1f0] px-2 py-0.5">{s.equipment}</span>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-secondary">
+                      <span className="rounded bg-surface-subtle px-2 py-0.5">{s.level}</span>
+                      <span className="rounded bg-surface-subtle px-2 py-0.5">{s.equipment}</span>
                       {s.scheduledAt && (
-                        <span className="inline-flex items-center gap-1 font-medium text-[#0E7482]">
+                        <span className="inline-flex items-center gap-1 font-medium text-brand-ink">
                           <Calendar className="h-3 w-3" aria-hidden="true" />
                           {formatDatePtBr(s.scheduledAt)} às {s.scheduledAt.slice(11, 16)}
                         </span>
@@ -369,19 +342,14 @@ export function HomeWorkoutsPage() {
 
                     {s.videoUrl && !embedUrl && (
                       <div className="pt-2">
-                        <a
-                          href={s.videoUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#16181C] px-4 text-xs font-medium text-white hover:bg-[#262a31]"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+                        <LinkButton variant="dark" href={s.videoUrl} target="_blank" rel="noreferrer" className="min-h-11">
+                          <ExternalLink className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                           {s.sessionType === 'live' ? 'Entrar na Live' : 'Abrir vídeo da aula'}
-                        </a>
+                        </LinkButton>
                       </div>
                     )}
                   </div>
-                </article>
+                </Card>
               );
             })}
           </div>

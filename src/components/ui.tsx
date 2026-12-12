@@ -1,4 +1,31 @@
-import type { ButtonHTMLAttributes, ComponentType, InputHTMLAttributes, ReactNode } from 'react';
+import type {
+  ButtonHTMLAttributes,
+  ComponentType,
+  InputHTMLAttributes,
+  ReactNode,
+  Ref,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from 'react';
+
+/*
+ * FOC Forma — componentes do sistema visual (redesign claro premium).
+ * Usam SOMENTE os tokens de src/index.css (@theme). Estados desenhados em todos:
+ * hover, active (press), focus-visible (anel ciano), disabled, loading, vazio e erro.
+ * Tela nova = estes componentes; nada de cor/raio/sombra solta.
+ */
+
+export type IconType = ComponentType<{
+  className?: string;
+  strokeWidth?: number;
+  'aria-hidden'?: boolean | 'true';
+}>;
+
+/** Ícones Lucide: mesmo traço em todo o app. */
+export const ICON_STROKE = 1.85;
+
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)] focus-visible:ring-1 focus-visible:ring-brand-ink';
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
@@ -17,37 +44,91 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
       </svg>
       {!compact && (
         <span className="font-display text-lg font-bold tracking-tight">
-          FOC <span className="text-[#35C8D8]">Forma</span>
+          FOC <span className="text-brand-ink">Forma</span>
         </span>
       )}
     </div>
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'dark' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'dark' | 'ghost' | 'danger' | 'success';
+type ButtonSize = 'sm' | 'md' | 'lg';
+
+function Spinner({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
+  dark: 'bg-ink text-canvas hover:bg-ink-hover active:bg-ink-active',
+  primary: 'bg-brand-ink text-white shadow-[0_1px_2px_rgba(14,116,130,0.25)] hover:bg-brand-ink-hover',
+  secondary: 'bg-surface text-ink border border-border-strong hover:bg-surface-subtle',
+  ghost: 'bg-transparent text-ink-secondary hover:bg-surface-subtle hover:text-ink',
+  danger: 'bg-danger text-white hover:bg-danger-hover',
+  success: 'bg-success text-white hover:bg-success-hover',
+};
+const BUTTON_SIZES: Record<ButtonSize, string> = {
+  sm: 'min-h-11 px-3 text-sm',
+  md: 'min-h-11 px-4 py-2.5 text-sm',
+  lg: 'min-h-14 px-5 text-base',
+};
+
+/** Classes do botão do sistema — também para <Link>/<a> que precisam parecer botão. */
+export function buttonClass(variant: ButtonVariant = 'dark', size: ButtonSize = 'md', extra = ''): string {
+  return `inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-[background-color,transform,box-shadow] duration-150 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${FOCUS_RING} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${extra}`.trim();
+}
 
 export function Button({
   variant = 'dark',
+  size = 'md',
+  loading = false,
   className = '',
   children,
+  disabled,
+  ref,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
-  const variants: Record<ButtonVariant, string> = {
-    dark: 'bg-[#16181C] text-[#f7f8f7] hover:bg-[#262a31] active:bg-[#101215]',
-    primary:
-      'bg-[#0E7482] text-white shadow-[0_1px_2px_rgba(14,116,130,0.25)] hover:bg-[#0b616d] active:bg-[#094f59]',
-    secondary:
-      'bg-white text-[#16181C] border border-[#c3cbc6] hover:bg-[#eef1f0] active:bg-[#e4e8e6]',
-    ghost: 'bg-transparent text-[#4a5058] hover:bg-[#eef1f0] hover:text-[#16181C]',
-    danger: 'bg-[#B92B27] text-white hover:bg-[#99221f]',
-  };
-
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** Mostra spinner e bloqueia clique duplo. */
+  loading?: boolean;
+  /** React 19: ref como prop (foco inicial em diálogos). */
+  ref?: Ref<HTMLButtonElement>;
+}) {
   return (
     <button
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-[background-color,transform,box-shadow] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:active:scale-100 ${variants[variant]} ${className}`}
       {...props}
+      ref={ref}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={buttonClass(variant, size, className)}
     >
+      {loading && <Spinner />}
       {children}
+    </button>
+  );
+}
+
+/** Botão só de ícone (sempre com rótulo acessível). Alvo de 44px. */
+export function IconButton({
+  label,
+  icon: Icon,
+  className = '',
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; icon: IconType }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      {...props}
+      className={`inline-flex h-11 w-11 items-center justify-center rounded-control text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink disabled:opacity-50 ${FOCUS_RING} ${className}`}
+    >
+      <Icon className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
     </button>
   );
 }
@@ -60,19 +141,41 @@ export function StatusBadge({
   children: ReactNode;
 }) {
   const styles = {
-    neutral: 'bg-[#eef1f0] text-[#4a5058] border-[#dce1de]',
-    brand: 'bg-[#e6f7f9] text-[#0E7482] border-[#b7e6ec]',
-    success: 'bg-[#e7f5ee] text-[#157F4C] border-[#bde4d0]',
-    warning: 'bg-[#fef4e4] text-[#9A5B00] border-[#f2d6a6]',
-    danger: 'bg-[#fdecec] text-[#B92B27] border-[#f4c6c5]',
+    neutral: 'bg-surface-subtle text-ink-secondary border-line',
+    brand: 'bg-brand-soft text-brand-ink border-brand-line',
+    success: 'bg-success-soft text-success border-success-line',
+    warning: 'bg-warning-soft text-warning border-warning-line',
+    danger: 'bg-danger-soft text-danger border-danger-line',
   };
-
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2.5 py-0.5 text-xs font-medium ${styles[tone]}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[tone]}`}
     >
       {children}
     </span>
+  );
+}
+
+/** Chip de filtro/escolha: aria-pressed indica o estado ativo. */
+export function Chip({
+  active = false,
+  children,
+  className = '',
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      {...props}
+      className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors ${FOCUS_RING} ${
+        active
+          ? 'border-ink bg-ink text-canvas'
+          : 'border-border bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
+      } disabled:opacity-50 ${className}`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -91,27 +194,105 @@ export function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-sm font-medium text-[#16181C]">
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-ink">
         {label}
       </label>
       {children}
       {error ? (
-        <p className="text-xs font-medium text-[#B92B27]" role="alert">
+        <p className="text-xs font-medium text-danger" role="alert">
           {error}
         </p>
       ) : helper ? (
-        <p className="text-xs text-[#4a5058]">{helper}</p>
+        <p className="text-xs text-ink-secondary">{helper}</p>
       ) : null}
     </div>
   );
 }
 
+const CONTROL =
+  'min-h-11 w-full rounded-control border border-border-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder:text-ink-faint transition-[border-color,box-shadow] hover:border-ink-faint focus:border-brand-ink focus:shadow-[var(--shadow-focus)] focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-ink-muted aria-[invalid=true]:border-danger';
+
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={`${CONTROL} ${props.className ?? ''}`} />;
+}
+
+export function SelectInput(props: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={`${CONTROL} ${props.className ?? ''}`} />;
+}
+
+export function TextArea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...props} className={`${CONTROL} min-h-24 py-2.5 ${props.className ?? ''}`} />;
+}
+
+/** Abas com indicador ciano; role=tablist/tab. */
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  label,
+}: {
+  tabs: Array<{ key: T; label: ReactNode }>;
+  value: T;
+  onChange: (key: T) => void;
+  label: string;
+}) {
   return (
-    <input
-      {...props}
-      className={`min-h-11 w-full rounded-xl border border-[#c3cbc6] bg-white px-3.5 py-2 text-sm text-[#16181C] placeholder:text-[#8a929c] transition-[border-color,box-shadow] focus:border-[#0E7482] focus:shadow-[0_0_0_3px_rgba(53,200,216,0.18)] focus:outline-none disabled:bg-[#eef1f0] ${props.className ?? ''}`}
-    />
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-line">
+      {tabs.map((t) => {
+        const active = t.key === value;
+        return (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(t.key)}
+            className={`relative min-h-11 whitespace-nowrap px-4 text-sm font-semibold transition-colors ${FOCUS_RING} ${
+              active ? 'text-ink' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {t.label}
+            <span
+              aria-hidden="true"
+              className={`absolute inset-x-3 -bottom-px h-0.5 rounded-full transition-colors ${
+                active ? 'bg-brand' : 'bg-transparent'
+              }`}
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Avatar com foto ou iniciais. */
+export function Avatar({
+  name,
+  src,
+  size = 'md',
+}: {
+  name: string;
+  src?: string | null;
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || '?';
+  const dims = { sm: 'h-8 w-8 text-xs', md: 'h-10 w-10 text-sm', lg: 'h-16 w-16 text-lg' }[size];
+  return src ? (
+    <img src={src} alt="" className={`${dims} shrink-0 rounded-full object-cover`} />
+  ) : (
+    <span
+      aria-hidden="true"
+      className={`${dims} inline-flex shrink-0 items-center justify-center rounded-full bg-surface-sunken font-semibold text-ink-secondary`}
+    >
+      {initials}
+    </span>
   );
 }
 
@@ -131,7 +312,7 @@ export function daysUntil(iso?: string): number | null {
   return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-/** Cartão padrão: borda fina + sombra leve, raio consistente. `interactive` sobe a sombra no hover. */
+/** Cartão padrão: borda fina + sombra suave, raio do sistema. `interactive` = hover/press. */
 export function Card({
   children,
   className = '',
@@ -147,16 +328,16 @@ export function Card({
   return (
     <Tag
       {...rest}
-      className={`rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)] ${
-        interactive ? 'transition-shadow duration-150 hover:shadow-[var(--shadow-card-hover)]' : ''
+      className={`rounded-card border border-line bg-surface shadow-card ${
+        interactive
+          ? 'transition-[box-shadow,transform] duration-150 hover:shadow-card-hover active:scale-[0.995]'
+          : ''
       } ${className}`}
     >
       {children}
     </Tag>
   );
 }
-
-type IconType = ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' }>;
 
 /** Título de seção de cartão com ícone discreto e ação opcional à direita. */
 export function CardHeader({
@@ -170,10 +351,10 @@ export function CardHeader({
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2 font-display text-base font-bold text-[#16181C]">
+      <h2 className="flex items-center gap-2.5 text-base font-bold text-ink">
         {Icon && (
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#e6f7f9] text-[#0E7482]">
-            <Icon className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[0.625rem] bg-brand-soft text-brand-ink">
+            <Icon className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
           </span>
         )}
         {title}
@@ -183,7 +364,7 @@ export function CardHeader({
   );
 }
 
-/** Número do dia em destaque (Início). */
+/** Número em destaque. */
 export function StatTile({
   label,
   value,
@@ -198,21 +379,21 @@ export function StatTile({
   tone?: 'neutral' | 'brand' | 'warning' | 'success';
 }) {
   const toneClass = {
-    neutral: 'text-[#16181C]',
-    brand: 'text-[#0E7482]',
-    warning: 'text-[#9A5B00]',
-    success: 'text-[#157F4C]',
+    neutral: 'text-ink',
+    brand: 'text-brand-ink',
+    warning: 'text-warning',
+    success: 'text-success',
   }[tone];
   return (
     <Card className="p-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-[#4a5058]">{label}</p>
-        {Icon && <Icon className="h-4 w-4 text-[#8a929c]" strokeWidth={1.75} aria-hidden="true" />}
+        <p className="text-xs font-medium text-ink-secondary">{label}</p>
+        {Icon && <Icon className="h-4 w-4 text-ink-faint" strokeWidth={ICON_STROKE} aria-hidden="true" />}
       </div>
-      <p className={`mt-1 font-display text-3xl font-bold tabular-nums leading-none ${toneClass}`}>
+      <p className={`mt-1 text-3xl font-extrabold tracking-tight tabular-nums leading-none ${toneClass}`}>
         {value}
       </p>
-      {hint && <p className="mt-1.5 text-xs text-[#646c75]">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-ink-muted">{hint}</p>}
     </Card>
   );
 }
@@ -234,20 +415,46 @@ export function EmptyState({
   return (
     <div className={`flex flex-col items-center text-center ${compact ? 'gap-2 py-4' : 'gap-3 py-8'}`}>
       <span
-        className={`inline-flex items-center justify-center rounded-2xl bg-[#e6f7f9] text-[#0E7482] ${
+        className={`inline-flex items-center justify-center rounded-2xl bg-brand-soft text-brand-ink ${
           compact ? 'h-10 w-10' : 'h-12 w-12'
         }`}
       >
-        <Icon className={compact ? 'h-5 w-5' : 'h-6 w-6'} strokeWidth={1.75} aria-hidden="true" />
+        <Icon className={compact ? 'h-5 w-5' : 'h-6 w-6'} strokeWidth={ICON_STROKE} aria-hidden="true" />
       </span>
-      <p className={`font-semibold text-[#16181C] ${compact ? 'text-sm' : ''}`}>{title}</p>
-      {description && <p className="max-w-sm text-sm text-[#4a5058]">{description}</p>}
+      <p className={`font-semibold text-ink ${compact ? 'text-sm' : ''}`}>{title}</p>
+      {description && <p className="max-w-sm text-sm text-ink-secondary">{description}</p>}
       {action && <div className="mt-1">{action}</div>}
     </div>
   );
 }
 
-/** Barra de progresso fina (ciano pontual). */
+/** Estado de erro: o que aconteceu + como resolver. */
+export function ErrorState({
+  title = 'Não foi possível carregar.',
+  description,
+  onRetry,
+}: {
+  title?: ReactNode;
+  description?: ReactNode;
+  onRetry?: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-start gap-2 rounded-card border border-danger-line bg-danger-soft p-4 text-sm text-danger"
+    >
+      <p className="font-semibold">{title}</p>
+      {description && <p className="text-ink-secondary">{description}</p>}
+      {onRetry && (
+        <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+          Tentar de novo
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Barra de progresso fina (ciano; verde quando completa). */
 export function ProgressBar({ value, max, label }: { value: number; max: number; label: string }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
@@ -257,13 +464,104 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={value}
-      className="h-2 w-full overflow-hidden rounded-full bg-[#e6ebe9]"
+      className="h-2 w-full overflow-hidden rounded-full bg-surface-sunken"
     >
       <div
-        className="h-full rounded-full bg-[#35C8D8] transition-[width] duration-300 ease-out"
+        className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+          pct >= 100 ? 'bg-success-fill' : 'bg-brand'
+        }`}
         style={{ width: `${pct}%` }}
       />
     </div>
+  );
+}
+
+/** Anel de progresso (ex.: treinaram hoje / total). */
+export function ProgressRing({
+  value,
+  max,
+  label,
+  size = 112,
+  children,
+}: {
+  value: number;
+  max: number;
+  label: string;
+  size?: number;
+  children?: ReactNode;
+}) {
+  const stroke = 10;
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const pct = max > 0 ? Math.min(1, value / max) : 0;
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      className="relative inline-flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+    >
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-surface-sunken)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={pct >= 1 ? 'var(--color-success-fill)' : 'var(--color-brand)'}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circ}
+          strokeDashoffset={circ * (1 - pct)}
+          className="transition-[stroke-dashoffset] duration-500 ease-out"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
+    </div>
+  );
+}
+
+/** Barras da semana (valores reais; hoje em ciano, demais em cinza). */
+export function WeekBars({
+  days,
+  label,
+}: {
+  days: Array<{ label: string; value: number; isToday?: boolean }>;
+  label: string;
+}) {
+  const max = Math.max(1, ...days.map((d) => d.value));
+  return (
+    <figure aria-label={label} className="w-full">
+      <div className="flex h-24 items-end justify-between gap-1.5">
+        {days.map((d, i) => (
+          <div key={i} className="flex flex-1 flex-col items-center gap-1">
+            <span className="text-[10px] font-semibold tabular-nums text-ink-muted">{d.value > 0 ? d.value : ''}</span>
+            <div
+              className={`w-full max-w-7 rounded-md transition-[height] duration-300 ${
+                d.isToday ? 'bg-brand' : d.value > 0 ? 'bg-chart-muted' : 'bg-surface-sunken'
+              }`}
+              style={{ height: `${Math.max(6, (d.value / max) * 72)}px` }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1.5 flex justify-between gap-1.5">
+        {days.map((d, i) => (
+          <span
+            key={i}
+            className={`flex-1 text-center text-[11px] ${d.isToday ? 'font-bold text-ink' : 'text-ink-muted'}`}
+          >
+            {d.label}
+          </span>
+        ))}
+      </div>
+      <figcaption className="sr-only">
+        {days.map((d) => `${d.label}: ${d.value}`).join(', ')}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -275,17 +573,16 @@ export function Skeleton({ className = '' }: { className?: string }) {
 /** Tela de carregamento com esqueleto do layout (no lugar de texto solto). */
 export function PageSkeleton({ label = 'Carregando FOC Forma...' }: { label?: string }) {
   return (
-    <div role="status" aria-live="polite" className="min-h-dvh bg-[#f7f8f7] px-4 py-8 md:px-8">
+    <div role="status" aria-live="polite" className="min-h-dvh bg-canvas px-4 py-8 md:px-8">
       <span className="sr-only">{label}</span>
       <div className="mx-auto max-w-3xl space-y-4">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-4 w-64" />
-        <div className="grid grid-cols-3 gap-3 pt-2">
-          <Skeleton className="h-24" />
+        <Skeleton className="h-40" />
+        <div className="grid grid-cols-2 gap-3">
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
         </div>
-        <Skeleton className="h-40" />
         <Skeleton className="h-28" />
       </div>
     </div>

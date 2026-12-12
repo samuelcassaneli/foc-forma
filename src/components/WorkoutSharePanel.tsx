@@ -6,7 +6,7 @@ import {
   type WorkoutShareSummary,
 } from '../services/shareCardGenerator';
 import { useToast } from './ToastProvider';
-import { Button } from './ui';
+import { Button, Card, ICON_STROKE, IconButton } from './ui';
 
 export function WorkoutSharePanel({
   summary,
@@ -93,24 +93,17 @@ export function WorkoutSharePanel({
   };
 
   return (
-    <section className="rounded-xl border border-[#b7e6ec] bg-white p-5 space-y-4">
+    <Card as="section" className="foc-enter space-y-4 border-brand-line p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#16181C]">
+          <h2 className="text-lg font-bold text-ink">
             Compartilhar resumo do treino
           </h2>
-          <p className="text-xs text-[#4a5058]">
+          <p className="text-xs text-ink-secondary">
             Imagem em formato Stories / Status WhatsApp (1080×1920) gerada com seu treino de hoje.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fechar prévia de compartilhamento"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#4a5058] hover:bg-[#eef1f0]"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <IconButton label="Fechar prévia de compartilhamento" icon={X} onClick={onClose} />
       </div>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-12 md:items-center">
@@ -118,13 +111,13 @@ export function WorkoutSharePanel({
           <canvas
             ref={canvasRef}
             aria-label="Prévia da imagem do resumo do treino FOC Forma"
-            className="w-full max-w-[240px] rounded-xl border border-[#dce1de] shadow-sm"
+            className="w-full max-w-[240px] rounded-card border border-line shadow-card"
           />
         </div>
 
         <div className="space-y-4 md:col-span-7">
-          <div className="rounded-lg bg-[#f7f8f7] p-4 text-xs text-[#4a5058] space-y-1.5 border border-[#eef1f0]">
-            <p className="font-semibold text-[#16181C]">{effectiveSummary.workoutTitle}</p>
+          <div className="rounded-control border border-line bg-surface-subtle p-4 text-xs text-ink-secondary space-y-1.5">
+            <p className="font-semibold text-ink">{effectiveSummary.workoutTitle}</p>
             <p>
               {effectiveSummary.completedExercises}/{effectiveSummary.totalExercises} exercícios ·{' '}
               {effectiveSummary.totalSets} séries ·{' '}
@@ -133,18 +126,18 @@ export function WorkoutSharePanel({
                 : 'Peso corporal'}
             </p>
             {effectiveSummary.highlightText && (
-              <p className="font-medium text-[#0E7482]">
+              <p className="font-medium text-brand-ink">
                 Destaque: {effectiveSummary.highlightText}
               </p>
             )}
           </div>
 
-          <label className="flex items-center gap-2.5 text-sm text-[#16181C]">
+          <label className="flex items-center gap-2.5 min-h-11 cursor-pointer text-sm text-ink">
             <input
               type="checkbox"
               checked={showStudentName}
               onChange={(e) => setShowStudentName(e.target.checked)}
-              className="h-4 w-4 accent-[#0E7482]"
+              className="h-5 w-5 accent-brand-ink"
             />
             Exibir meu nome no rodapé da imagem
           </label>
@@ -153,11 +146,11 @@ export function WorkoutSharePanel({
             <Button
               type="button"
               variant="primary"
-              disabled={sharing}
+              loading={sharing}
               onClick={handleNativeShare}
               className="flex-1 min-w-[190px]"
             >
-              <Share2 className="h-4 w-4" aria-hidden="true" />
+              <Share2 className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
               {sharing ? 'Preparando imagem...' : 'Compartilhar (WhatsApp / IG)'}
             </Button>
             <Button
@@ -166,12 +159,12 @@ export function WorkoutSharePanel({
               onClick={handleDownload}
               className="flex-1 min-w-[160px]"
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
+              <Download className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
               Baixar PNG
             </Button>
           </div>
         </div>
       </div>
-    </section>
+    </Card>
   );
 }

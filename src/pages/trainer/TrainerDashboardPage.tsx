@@ -39,15 +39,21 @@ import { EmptyStudentState } from '../../components/EmptyStudentState';
 import { TrainerOnboardingWizard } from '../../components/TrainerOnboardingWizard';
 import { isOwnerExempt } from '../../lib/ownerBypass';
 import {
+  Avatar,
   Button,
   Card,
   CardHeader,
   daysUntil,
   EmptyState,
+  ErrorState,
   formatDatePtBr,
-  StatTile,
+  ICON_STROKE,
+  Skeleton,
   StatusBadge,
 } from '../../components/ui';
+import { HomeSummaryCard } from '../../components/trainer/home/HomeSummaryCard';
+import { AttentionList } from '../../components/trainer/home/AttentionList';
+import { buildAttentionItems, buildWeekCounts } from '../../components/trainer/home/attention';
 import { addDaysToIsoDate, currentMonthIsoLocal, todayIsoLocal } from '../../lib/dates';
 import { formatConsultoriaWhen } from '../../domain/consultoria';
 import type { Consultoria } from '../../types/domain';
@@ -67,6 +73,8 @@ export function TrainerDashboardPage() {
   const [consultorias, setConsultorias] = useState<Consultoria[]>([]);
   const [feedStudentFilter, setFeedStudentFilter] = useState<string>('todos');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!user) return;
@@ -93,10 +101,14 @@ export function TrainerDashboardPage() {
           setRequests(reqs);
           setConsultorias(cons);
         })
+        .catch(() => {
+          if (active) setLoadError(true);
+        })
         .finally(() => {
           if (active) setLoading(false);
         });
 
+    setLoadError(false);
     loadAll();
     const unsubscribe = dataService.subscribeCheckinsRealtime(() => {
       if (active) {
@@ -110,7 +122,7 @@ export function TrainerDashboardPage() {
       active = false;
       unsubscribe();
     };
-  }, [user]);
+  }, [user, reloadKey]);
 
   const activeStudents = students.filter((s) => s.status === 'ativo');
   const dueAssessments = students
@@ -176,14 +188,26 @@ export function TrainerDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 w-56 animate-pulse rounded bg-[#dce1de]" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-24 animate-pulse rounded-xl bg-[#eef1f0]" />
-          ))}
-        </div>
+      <div className="space-y-4" role="status" aria-live="polite">
+        <span className="sr-only">Carregando painel</span>
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-44" />
+        <Skeleton className="h-20" />
+        <Skeleton className="h-56" />
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <ErrorState
+        title="Não foi possível carregar o painel."
+        description="Confira a conexão e tente de novo."
+        onRetry={() => {
+          setLoading(true);
+          setReloadKey((k) => k + 1);
+        }}
+      />
     );
   }
 
@@ -215,69 +239,68 @@ export function TrainerDashboardPage() {
   );
   const greeting = hourSp < 12 ? 'Bom dia' : hourSp < 18 ? 'Boa tarde' : 'Boa noite';
   const firstName = (user?.fullName ?? '').trim().split(/\s+/)[0];
-  const initialsOf = (name: string) =>
-    name
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('');
-  const Avatar = ({ name }: { name: string }) => (
-    <span
-      aria-hidden="true"
-      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eef1f0] text-xs font-semibold text-[#4a5058]"
-    >
-      {initialsOf(name)}
-    </span>
-  );
-  const overdueDueCount = duePayments.filter((p) => p.status === 'atrasado' || p.dueDate < today).length;
+  const weekCounts = buildWeekCounts(checkins, today);
+  const attentionItems = buildAttentionItems({ students, checkins, payments, consultorias, today });
 
   return (
     <div className="foc-enter space-y-6">
-      <header>
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-[#646c75]">
-          Painel do Personal
-        </h2>
-        <h1 className="mt-1 font-display text-3xl font-bold text-[#16181C] sm:text-4xl">
-          {greeting}
-          {firstName ? `, ${firstName}` : ''}
-        </h1>
-        <p className="mt-1 text-sm text-[#646c75] first-letter:uppercase">{todayLabel}</p>
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            Painel do Personal
+          </h2>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+            {greeting}
+            {firstName ? `, ${firstName}` : ''}
+          </h1>
+          <p className="mt-1 text-sm text-ink-muted first-letter:uppercase">{todayLabel}</p>
+        </div>
+        <Avatar name={user?.fullName ?? ''} src={user?.avatarUrl} size="lg" />
       </header>
 
-      <section aria-label="Resumo do dia" className="grid grid-cols-3 gap-3">
-        <StatTile label="Treinaram hoje" value={trainedToday.length} icon={CheckCircle2} tone="success" />
-        <StatTile label="Faltam treinar" value={notTrainedToday.length} icon={Clock} />
-        <StatTile
-          label="Mensalidades"
-          value={duePayments.length}
-          icon={Wallet}
-          tone={overdueDueCount > 0 ? 'warning' : 'neutral'}
-          hint={overdueDueCount > 0 ? `${overdueDueCount} vencida(s)` : undefined}
-        />
-      </section>
-
-      <Link
-        to="/app/personal/alunos?novo=1"
-        className="block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7482]"
-      >
-        <Card interactive className="flex items-center gap-4 p-4 sm:p-5">
-          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#e6f7f9] text-[#0E7482]">
-            <UserPlus className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-display text-base font-bold text-[#16181C]">Novo aluno</span>
-            <span className="block text-sm text-[#4a5058]">Cadastre em segundos: nome e WhatsApp</span>
-          </span>
-          <Button variant="primary" className="min-h-12 shrink-0 px-5 text-base" tabIndex={-1}>
-            + Aluno
-          </Button>
+      {activeStudents.length === 0 && students.length === 0 ? (
+        <Card as="section" aria-label="Primeiros passos" className="p-5">
+          <EmptyState
+            icon={UserPlus}
+            title="Cadastre seu primeiro aluno"
+            description="Nome e WhatsApp bastam. Depois é só montar o treino."
+            action={
+              <Link to="/app/personal/alunos?novo=1">
+                <Button variant="primary" size="lg">
+                  + Aluno
+                </Button>
+              </Link>
+            }
+          />
         </Card>
-      </Link>
+      ) : (
+        <>
+          <HomeSummaryCard
+            trained={trainedToday.length}
+            total={activeStudents.length}
+            week={weekCounts}
+          />
+
+          <Link
+            to="/app/personal/alunos?novo=1"
+            className="flex min-h-14 items-center justify-between gap-4 rounded-card bg-brand-ink px-5 py-3 text-white shadow-raised transition-colors hover:bg-brand-ink-hover focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]"
+          >
+            <span className="flex items-center gap-3">
+              <UserPlus className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
+              <span>
+                <span className="block text-base font-bold">Novo aluno</span>
+                <span className="block text-xs text-white/80">Cadastre em segundos: nome e WhatsApp</span>
+              </span>
+            </span>
+            <span className="text-base font-bold">+ Aluno</span>
+          </Link>
+
+          <AttentionList items={attentionItems} />
+        </>
+      )}
 
       {(pendingRequests.length > 0 || pendingConsultorias.length > 0) && (
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-[#0E7482]">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-brand-ink">
           {pendingRequests.length > 0 && (
             <Link to="/app/personal/alunos?aba=solicitacoes" className="hover:underline">
               {pendingRequests.length} solicitação(ões) de aluno aguardando
@@ -298,7 +321,7 @@ export function TrainerDashboardPage() {
           action={
             <Link
               to="/app/personal/consultorias"
-              className="inline-flex min-h-11 items-center text-xs font-semibold text-[#0E7482] hover:underline"
+              className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-ink hover:underline"
             >
               Ver consultorias
             </Link>
@@ -307,17 +330,17 @@ export function TrainerDashboardPage() {
         {todayConsultorias.length === 0 ? (
           <EmptyState compact icon={CalendarClock} title="Nenhuma consultoria hoje." />
         ) : (
-          <ul className="mt-3 divide-y divide-[#eef1f0]">
+          <ul className="mt-3 divide-y divide-line">
             {todayConsultorias.map((c) => (
               <li
                 key={c.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
               >
-                <span className="flex items-center gap-3 font-semibold text-[#16181C]">
+                <span className="flex items-center gap-3 font-semibold text-ink">
                   <Avatar name={c.alunoNome} />
                   {c.alunoNome}
                 </span>
-                <span className="flex items-center gap-2 tabular-nums text-[#4a5058]">
+                <span className="flex items-center gap-2 tabular-nums text-ink-secondary">
                   {formatConsultoriaWhen(c.dataHora)}
                   <StatusBadge tone={c.status === 'confirmada' ? 'success' : 'warning'}>
                     {c.status === 'confirmada' ? 'Confirmada' : 'Pendente'}
@@ -329,102 +352,102 @@ export function TrainerDashboardPage() {
         )}
       </Card>
 
-      <section aria-label="Treinos de hoje" className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Card className="p-5">
-          <CardHeader icon={CheckCircle2} title={`Treinou hoje (${trainedToday.length})`} />
-          {trainedToday.length === 0 ? (
-            <EmptyState compact icon={Dumbbell} title="Ninguém treinou ainda hoje." />
-          ) : (
-            <ul className="mt-3 space-y-2 text-sm text-[#16181C]">
-              {trainedToday.map((s) => (
-                <li key={s.id} className="flex items-center gap-3">
-                  <Avatar name={s.fullName} />
-                  <span className="flex-1">{s.fullName}</span>
-                  <CheckCircle2 className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card className="p-5">
-          <CardHeader icon={Clock} title={`Não treinou hoje (${notTrainedToday.length})`} />
-          {notTrainedToday.length === 0 ? (
-            <EmptyState
-              compact
-              icon={activeStudents.length === 0 ? Users : CheckCircle2}
-              title={
-                activeStudents.length === 0
-                  ? 'Nenhum aluno ativo ainda. Toque em + Aluno para cadastrar.'
-                  : 'Todos os alunos ativos já treinaram.'
-              }
-            />
-          ) : (
-            <ul className="mt-3 space-y-2 text-sm text-[#16181C]">
-              {notTrainedToday.map((s) => (
-                <li key={s.id} className="flex items-center gap-3">
-                  <Avatar name={s.fullName} />
-                  {s.fullName}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </section>
-
-      <Card as="section" aria-label="Mensalidades" className="p-5">
-        <CardHeader
-          icon={Wallet}
-          title="Mensalidades vencendo ou vencidas"
-          action={
-            <Link
-              to="/app/personal/pagamentos"
-              className="inline-flex min-h-11 items-center text-xs font-semibold text-[#0E7482] hover:underline"
-            >
-              Ver pagamentos
-            </Link>
-          }
-        />
-        {duePayments.length === 0 ? (
-          <EmptyState compact icon={Wallet} title="Nada vencendo nos próximos 7 dias." />
-        ) : (
-          <ul className="mt-3 divide-y divide-[#eef1f0]">
-            {duePayments.map((p) => {
-              const overdue = p.status === 'atrasado' || p.dueDate < today;
-              return (
-                <li
-                  key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
-                >
-                  <span className="flex items-center gap-3 font-semibold text-[#16181C]">
-                    <Avatar name={studentName(p.studentId)} />
-                    {studentName(p.studentId)}
-                  </span>
-                  <span className="flex items-center gap-2 tabular-nums text-[#4a5058]">
-                    {(p.amountCents / 100).toLocaleString('pt-BR', {
-                      style: 'currency',
-                      currency: 'BRL',
-                    })}{' '}
-                    · {formatDatePtBr(p.dueDate)}
-                    <StatusBadge tone={overdue ? 'danger' : 'warning'}>
-                      {overdue ? 'Vencida' : 'Vence em breve'}
-                    </StatusBadge>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-
-      <details className="group rounded-xl border border-[#dce1de] bg-white">
-        <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-5 py-3 font-display text-base font-bold text-[#16181C]">
+      <details className="group rounded-card border border-border bg-surface">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-5 py-3 font-display text-base font-bold text-ink">
           Ver tudo
           <ArrowRight
             className="h-4 w-4 transition-transform group-open:rotate-90"
             aria-hidden="true"
           />
         </summary>
-        <div className="space-y-8 border-t border-[#eef1f0] p-5">
+        <div className="space-y-8 border-t border-line p-5">
+          <section aria-label="Treinos de hoje" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Card className="p-5">
+              <CardHeader icon={CheckCircle2} title={`Treinou hoje (${trainedToday.length})`} />
+              {trainedToday.length === 0 ? (
+                <EmptyState compact icon={Dumbbell} title="Ninguém treinou ainda hoje." />
+              ) : (
+                <ul className="mt-3 space-y-2 text-sm text-ink">
+                  {trainedToday.map((s) => (
+                    <li key={s.id} className="flex items-center gap-3">
+                      <Avatar name={s.fullName} />
+                      <span className="flex-1">{s.fullName}</span>
+                      <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+            <Card className="p-5">
+              <CardHeader icon={Clock} title={`Não treinou hoje (${notTrainedToday.length})`} />
+              {notTrainedToday.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon={activeStudents.length === 0 ? Users : CheckCircle2}
+                  title={
+                    activeStudents.length === 0
+                      ? 'Nenhum aluno ativo ainda. Toque em + Aluno para cadastrar.'
+                      : 'Todos os alunos ativos já treinaram.'
+                  }
+                />
+              ) : (
+                <ul className="mt-3 space-y-2 text-sm text-ink">
+                  {notTrainedToday.map((s) => (
+                    <li key={s.id} className="flex items-center gap-3">
+                      <Avatar name={s.fullName} />
+                      {s.fullName}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </section>
+
+          <Card as="section" aria-label="Mensalidades" className="p-5">
+            <CardHeader
+              icon={Wallet}
+              title="Mensalidades vencendo ou vencidas"
+              action={
+                <Link
+                  to="/app/personal/pagamentos"
+                  className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-ink hover:underline"
+                >
+                  Ver pagamentos
+                </Link>
+              }
+            />
+            {duePayments.length === 0 ? (
+              <EmptyState compact icon={Wallet} title="Nada vencendo nos próximos 7 dias." />
+            ) : (
+              <ul className="mt-3 divide-y divide-line">
+                {duePayments.map((p) => {
+                  const overdue = p.status === 'atrasado' || p.dueDate < today;
+                  return (
+                    <li
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+                    >
+                      <span className="flex items-center gap-3 font-semibold text-ink">
+                        <Avatar name={studentName(p.studentId)} />
+                        {studentName(p.studentId)}
+                      </span>
+                      <span className="flex items-center gap-2 tabular-nums text-ink-secondary">
+                        {(p.amountCents / 100).toLocaleString('pt-BR', {
+                          style: 'currency',
+                          currency: 'BRL',
+                        })}{' '}
+                        · {formatDatePtBr(p.dueDate)}
+                        <StatusBadge tone={overdue ? 'danger' : 'warning'}>
+                          {overdue ? 'Vencida' : 'Vence em breve'}
+                        </StatusBadge>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+
           <div className="flex flex-wrap gap-2">
             <Link to="/app/personal/treinos">
               <Button variant="secondary">
@@ -449,47 +472,47 @@ export function TrainerDashboardPage() {
               {pendingRequests.length > 0 && (
                 <Link
                   to="/app/personal/alunos?aba=solicitacoes"
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-4 transition-colors hover:border-[#0E7482]"
+                  className="flex items-center justify-between gap-3 rounded-card border border-brand-line bg-brand-soft p-4 transition-colors hover:border-brand-ink"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <Inbox className="h-5 w-5 shrink-0 text-[#0E7482]" aria-hidden="true" />
+                    <Inbox className="h-5 w-5 shrink-0 text-brand-ink" aria-hidden="true" />
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#16181C]">
+                      <p className="text-sm font-bold text-ink">
                         {pendingRequests.length}{' '}
                         {pendingRequests.length === 1
                           ? 'nova solicitação de aluno'
                           : 'novas solicitações de alunos'}
                       </p>
-                      <p className="text-xs text-[#4a5058]">
+                      <p className="text-xs text-ink-secondary">
                         Revise os pedidos de &quot;Quero treinar com ele&quot; para aprovar e enviar
                         convite.
                       </p>
                     </div>
                   </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#0E7482]" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
                 </Link>
               )}
 
               {pendingInvites.length > 0 && (
                 <Link
                   to="/app/personal/alunos?aba=convites"
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#f2d6a6] bg-[#fef4e4] p-4 transition-colors hover:border-[#9A5B00]"
+                  className="flex items-center justify-between gap-3 rounded-card border border-warning-line bg-warning-soft p-4 transition-colors hover:border-warning"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <Mail className="h-5 w-5 shrink-0 text-[#9A5B00]" aria-hidden="true" />
+                    <Mail className="h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#16181C]">
+                      <p className="text-sm font-bold text-ink">
                         {pendingInvites.length}{' '}
                         {pendingInvites.length === 1
                           ? 'convite pendente de aceitação'
                           : 'convites pendentes de aceitação'}
                       </p>
-                      <p className="text-xs text-[#4a5058]">
+                      <p className="text-xs text-ink-secondary">
                         Reenvie o e-mail ou compartilhe o link/QR Code no WhatsApp.
                       </p>
                     </div>
                   </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#9A5B00]" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
                 </Link>
               )}
             </section>
@@ -499,29 +522,29 @@ export function TrainerDashboardPage() {
           {newlyOnboardedWithoutPlan.length > 0 && (
             <section
               aria-label="Novos alunos prontos para prescrição inicial"
-              className="rounded-xl border border-[#b7e6ec] bg-white p-5 space-y-3"
+              className="rounded-card border border-brand-line bg-surface p-5 space-y-3"
             >
               <div className="flex items-center gap-2">
-                <UserCheck className="h-5 w-5 text-[#0E7482]" aria-hidden="true" />
+                <UserCheck className="h-5 w-5 text-brand-ink" aria-hidden="true" />
                 <div>
-                  <h2 className="font-display text-base font-bold text-[#16181C]">
+                  <h2 className="font-display text-base font-bold text-ink">
                     Novos alunos prontos para o 1º treino e 1ª avaliação
                   </h2>
-                  <p className="text-xs text-[#4a5058]">
+                  <p className="text-xs text-ink-secondary">
                     Estes alunos finalizaram o onboarding (rotina, experiência, PAR-Q e LGPD).
                   </p>
                 </div>
               </div>
 
-              <div className="divide-y divide-[#eef1f0]">
+              <div className="divide-y divide-line">
                 {newlyOnboardedWithoutPlan.map((st) => (
                   <div
                     key={st.id}
                     className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="space-y-1">
-                      <p className="text-sm font-bold text-[#16181C]">{st.fullName}</p>
-                      <p className="text-xs text-[#4a5058]">
+                      <p className="text-sm font-bold text-ink">{st.fullName}</p>
+                      <p className="text-xs text-ink-secondary">
                         Objetivo: <strong>{st.goal}</strong>
                         {st.onboardingData && (
                           <>
@@ -534,7 +557,7 @@ export function TrainerDashboardPage() {
                         )}
                       </p>
                       {st.onboardingData?.injuries && (
-                        <p className="text-xs font-medium text-[#9A5B00]">
+                        <p className="text-xs font-medium text-warning">
                           Atenção PAR-Q/Lesões: {st.onboardingData.injuries}
                         </p>
                       )}
@@ -564,74 +587,74 @@ export function TrainerDashboardPage() {
             aria-label="Indicadores do negócio e operação"
             className="grid grid-cols-2 gap-3 lg:grid-cols-5"
           >
-            <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-              <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
+            <div className="rounded-card border border-border bg-surface p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
                 <span>Alunos ativos</span>
-                <Users className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+                <Users className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#16181C] tabular-nums">
+              <p className="mt-2 font-display text-2xl font-bold text-ink tabular-nums">
                 {activeStudents.length}{' '}
-                <span className="text-sm font-normal text-[#4a5058]">/ {students.length}</span>
+                <span className="text-sm font-normal text-ink-secondary">/ {students.length}</span>
               </p>
               {students.length > 0 && (
-                <p className="mt-0.5 text-[11px] text-[#4a5058] tabular-nums">
+                <p className="mt-0.5 text-[11px] text-ink-secondary tabular-nums">
                   {retentionPercent}% ativos
                 </p>
               )}
             </div>
 
-            <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-              <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
+            <div className="rounded-card border border-border bg-surface p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
                 <span>Treinos no mês</span>
-                <CheckCircle2 className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#16181C] tabular-nums">
+              <p className="mt-2 font-display text-2xl font-bold text-ink tabular-nums">
                 {monthWorkoutDays}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#4a5058] tabular-nums">
+              <p className="mt-0.5 text-[11px] text-ink-secondary tabular-nums">
                 {plans.filter((p) => p.active).length} ficha(s) ativa(s)
               </p>
             </div>
 
             <Link
               to="/app/personal/pagamentos"
-              className="rounded-xl border border-[#dce1de] bg-white p-4 transition-colors hover:border-[#0E7482]"
+              className="rounded-card border border-border bg-surface p-4 transition-colors hover:border-brand-ink"
             >
-              <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
+              <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
                 <span>Receita no mês</span>
-                <CreditCard className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
+                <CreditCard className="h-4 w-4 text-success" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-display text-xl font-bold text-[#157F4C] tabular-nums">
+              <p className="mt-2 font-display text-xl font-bold text-success tabular-nums">
                 {(monthPaidCents / 100).toLocaleString('pt-BR', {
                   style: 'currency',
                   currency: 'BRL',
                 })}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#4a5058] tabular-nums">
+              <p className="mt-0.5 text-[11px] text-ink-secondary tabular-nums">
                 {overdueCount > 0 ? `${overdueCount} inadimplente(s)` : 'Sem inadimplência'}
               </p>
             </Link>
 
-            <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-              <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
+            <div className="rounded-card border border-border bg-surface p-4">
+              <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
                 <span>Avaliações a vencer</span>
-                <CalendarClock className="h-4 w-4 text-[#9A5B00]" aria-hidden="true" />
+                <CalendarClock className="h-4 w-4 text-warning" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#16181C] tabular-nums">
+              <p className="mt-2 font-display text-2xl font-bold text-ink tabular-nums">
                 {dueAssessments.length}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#4a5058]">Próximos 14 dias</p>
+              <p className="mt-0.5 text-[11px] text-ink-secondary">Próximos 14 dias</p>
             </div>
 
-            <div className="rounded-xl border border-[#dce1de] bg-white p-4 col-span-2 lg:col-span-1">
-              <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
+            <div className="rounded-card border border-border bg-surface p-4 col-span-2 lg:col-span-1">
+              <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
                 <span>Check-ins totais</span>
-                <Dumbbell className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+                <Dumbbell className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               </div>
-              <p className="mt-2 font-display text-2xl font-bold text-[#16181C] tabular-nums">
+              <p className="mt-2 font-display text-2xl font-bold text-ink tabular-nums">
                 {checkins.filter((c) => c.completed).length}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#4a5058]">Exercícios concluídos</p>
+              <p className="mt-0.5 text-[11px] text-ink-secondary">Exercícios concluídos</p>
             </div>
           </section>
 
@@ -644,11 +667,11 @@ export function TrainerDashboardPage() {
           ) : (
             <>
               {/* Diário de Check-ins na Academia (O que o aluno fez no dia e quanto evoluiu) */}
-              <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef1f0] pb-4">
+              <section className="rounded-card border border-border bg-surface p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-lg font-bold text-[#16181C]">
+                      <h2 className="font-display text-lg font-bold text-ink">
                         Check-ins na academia e evolução diária
                       </h2>
                       <StatusBadge tone="brand">
@@ -656,7 +679,7 @@ export function TrainerDashboardPage() {
                         Tempo real
                       </StatusBadge>
                     </div>
-                    <p className="text-xs text-[#4a5058]">
+                    <p className="text-xs text-ink-secondary">
                       Acompanhe ao vivo o treino, duração, exercícios, séries, cargas e evolução de
                       cada aluno por dia.
                     </p>
@@ -665,7 +688,7 @@ export function TrainerDashboardPage() {
                     aria-label="Filtrar check-ins por aluno"
                     value={feedStudentFilter}
                     onChange={(e) => setFeedStudentFilter(e.target.value)}
-                    className="min-h-10 rounded-lg border border-[#c3cbc6] bg-white px-3 py-1.5 text-xs font-medium text-[#16181C]"
+                    className="min-h-10 rounded-control border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink"
                   >
                     <option value="todos">Todos os alunos</option>
                     {students.map((st) => (
@@ -677,7 +700,7 @@ export function TrainerDashboardPage() {
                 </div>
 
                 {dailyFeed.length === 0 ? (
-                  <p className="py-6 text-sm text-[#4a5058]">
+                  <p className="py-6 text-sm text-ink-secondary">
                     Nenhum check-in concluído ainda. Quando o aluno marcar exercícios na academia, o
                     detalhamento completo do dia e a evolução de cargas aparecerão aqui.
                   </p>
@@ -686,17 +709,17 @@ export function TrainerDashboardPage() {
                     {dailyFeed.map((entry) => (
                       <article
                         key={entry.key}
-                        className="rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-4 space-y-3"
+                        className="rounded-control border border-border bg-canvas p-4 space-y-3"
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
-                            <p className="font-display text-base font-bold text-[#16181C]">
+                            <p className="font-display text-base font-bold text-ink">
                               {entry.studentName} ·{' '}
-                              <span className="font-normal text-[#4a5058]">
+                              <span className="font-normal text-ink-secondary">
                                 {formatDatePtBr(entry.performedDate)}
                               </span>
                             </p>
-                            <p className="text-xs text-[#4a5058]">{entry.workoutLabel}</p>
+                            <p className="text-xs text-ink-secondary">{entry.workoutLabel}</p>
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
                             {entry.durationMinutes > 0 && (
@@ -721,7 +744,7 @@ export function TrainerDashboardPage() {
                             {entry.highlights.map((h) => (
                               <span
                                 key={h.exerciseName}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#bde4d0] bg-[#e7f5ee] px-2.5 py-1 text-xs font-semibold text-[#157F4C] tabular-nums"
+                                className="inline-flex items-center gap-1 rounded-md border border-success-line bg-success-soft px-2.5 py-1 text-xs font-semibold text-success tabular-nums"
                               >
                                 <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />+
                                 {h.deltaKg} kg em {h.exerciseName} ({h.loadKg} kg)
@@ -730,25 +753,25 @@ export function TrainerDashboardPage() {
                           </div>
                         )}
 
-                        <ul className="divide-y divide-[#e4e8e6] rounded-md border border-[#dce1de] bg-white">
+                        <ul className="divide-y divide-line rounded-md border border-border bg-surface">
                           {entry.items.map((item) => (
                             <li
                               key={item.id}
                               className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
                             >
                               <div className="min-w-0">
-                                <p className="font-semibold text-[#16181C]">{item.exerciseName}</p>
+                                <p className="font-semibold text-ink">{item.exerciseName}</p>
                                 {item.studentNote && (
-                                  <p className="text-[#4a5058] italic">Nota: {item.studentNote}</p>
+                                  <p className="text-ink-secondary italic">Nota: {item.studentNote}</p>
                                 )}
                               </div>
                               <div className="flex flex-wrap items-center gap-2 tabular-nums">
-                                <span className="font-medium text-[#16181C]">
+                                <span className="font-medium text-ink">
                                   {item.actualReps}
                                   {item.actualLoadKg > 0 ? ` · ${item.actualLoadKg} kg` : ''}
                                 </span>
                                 {item.rpe && (
-                                  <span className="rounded bg-[#eef1f0] px-1.5 py-0.5 text-[11px] text-[#4a5058]">
+                                  <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-[11px] text-ink-secondary">
                                     RPE {item.rpe}
                                   </span>
                                 )}
@@ -756,8 +779,8 @@ export function TrainerDashboardPage() {
                                   <span
                                     className={`font-semibold ${
                                       item.progress.deltaKg > 0
-                                        ? 'text-[#157F4C]'
-                                        : 'text-[#9A5B00]'
+                                        ? 'text-success'
+                                        : 'text-warning'
                                     }`}
                                   >
                                     {item.progress.deltaKg > 0 ? '+' : ''}
@@ -779,14 +802,14 @@ export function TrainerDashboardPage() {
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 {/* Próximas avaliações a vencer */}
-                <section className="rounded-xl border border-[#dce1de] bg-white p-5 lg:col-span-6">
-                  <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#eef1f0]">
-                    <h2 className="font-display text-lg font-bold text-[#16181C]">
+                <section className="rounded-card border border-border bg-surface p-5 lg:col-span-6">
+                  <div className="flex items-center justify-between gap-2 pb-4 border-b border-line">
+                    <h2 className="font-display text-lg font-bold text-ink">
                       Avaliações a vencer
                     </h2>
                     <Link
                       to="/app/personal/avaliacoes"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7482] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline"
                     >
                       Ver todas ({assessments.length})
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -794,11 +817,11 @@ export function TrainerDashboardPage() {
                   </div>
 
                   {dueAssessments.length === 0 ? (
-                    <p className="py-6 text-sm text-[#4a5058]">
+                    <p className="py-6 text-sm text-ink-secondary">
                       Nenhuma avaliação prevista para os próximos 14 dias.
                     </p>
                   ) : (
-                    <ul className="divide-y divide-[#eef1f0]">
+                    <ul className="divide-y divide-line">
                       {dueAssessments.map(({ student, days }) => {
                         const overdue = (days ?? 0) < 0;
                         return (
@@ -807,10 +830,10 @@ export function TrainerDashboardPage() {
                             className="flex flex-wrap items-center justify-between gap-3 py-3.5"
                           >
                             <div>
-                              <p className="text-sm font-semibold text-[#16181C]">
+                              <p className="text-sm font-semibold text-ink">
                                 {student.fullName}
                               </p>
-                              <p className="text-xs text-[#4a5058]">
+                              <p className="text-xs text-ink-secondary">
                                 Prevista: {formatDatePtBr(student.nextAssessmentDue)} ·{' '}
                                 {student.planName}
                               </p>
@@ -826,7 +849,7 @@ export function TrainerDashboardPage() {
                               </StatusBadge>
                               <Link
                                 to={`/app/personal/avaliacoes?aluno=${student.id}`}
-                                className="text-xs font-semibold text-[#0E7482] hover:underline"
+                                className="text-xs font-semibold text-brand-ink hover:underline"
                               >
                                 Avaliar
                               </Link>
@@ -838,7 +861,7 @@ export function TrainerDashboardPage() {
                   )}
 
                   {pendingLgpd.length > 0 && (
-                    <div className="mt-4 rounded-lg border border-[#f2d6a6] bg-[#fef4e4] p-3 text-xs text-[#9A5B00]">
+                    <div className="mt-4 rounded-control border border-warning-line bg-warning-soft p-3 text-xs text-warning">
                       <p className="flex items-center gap-1.5 font-semibold">
                         <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
                         Consentimento LGPD pendente ({pendingLgpd.length})
@@ -852,12 +875,12 @@ export function TrainerDashboardPage() {
                 </section>
 
                 {/* Tabela resumida de alunos */}
-                <section className="rounded-xl border border-[#dce1de] bg-white overflow-hidden lg:col-span-6">
-                  <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-[#eef1f0]">
-                    <h2 className="font-display text-lg font-bold text-[#16181C]">Meus alunos</h2>
+                <section className="rounded-card border border-border bg-surface overflow-hidden lg:col-span-6">
+                  <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-line">
+                    <h2 className="font-display text-lg font-bold text-ink">Meus alunos</h2>
                     <Link
                       to="/app/personal/alunos"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E7482] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-ink hover:underline"
                     >
                       Gerenciar cadastro
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -866,7 +889,7 @@ export function TrainerDashboardPage() {
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="bg-[#f7f8f7] text-xs font-semibold text-[#4a5058]">
+                      <thead className="bg-canvas text-xs font-semibold text-ink-secondary">
                         <tr>
                           <th className="px-5 py-3">Aluno</th>
                           <th className="px-5 py-3">Status</th>
@@ -874,19 +897,19 @@ export function TrainerDashboardPage() {
                           <th className="px-5 py-3">LGPD</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#eef1f0]">
+                      <tbody className="divide-y divide-line">
                         {students.map((st) => (
-                          <tr key={st.id} className="hover:bg-[#f7f8f7]/70">
+                          <tr key={st.id} className="hover:bg-canvas/70">
                             <td className="px-5 py-3">
-                              <p className="font-semibold text-[#16181C]">{st.fullName}</p>
-                              <p className="text-xs text-[#4a5058]">{st.planName}</p>
+                              <p className="font-semibold text-ink">{st.fullName}</p>
+                              <p className="text-xs text-ink-secondary">{st.planName}</p>
                             </td>
                             <td className="px-5 py-3">
                               <StatusBadge tone={st.status === 'ativo' ? 'success' : 'neutral'}>
                                 {st.status === 'ativo' ? 'Ativo' : 'Pausado'}
                               </StatusBadge>
                             </td>
-                            <td className="px-5 py-3 text-xs tabular-nums text-[#16181C]">
+                            <td className="px-5 py-3 text-xs tabular-nums text-ink">
                               {formatDatePtBr(st.nextAssessmentDue)}
                             </td>
                             <td className="px-5 py-3">

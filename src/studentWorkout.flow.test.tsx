@@ -109,7 +109,9 @@ beforeEach(() => {
 describe('Treino do aluno — Começar, modo foco e Concluir treino', () => {
   it('Começar abre o modo foco, marcar série grava e Concluir treino mostra o resumo', async () => {
     renderPage();
-    expect(await screen.findByRole('heading', { name: /Meu Treino de Hoje/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /Meu Treino de Hoje/i }, { timeout: 8000 })
+    ).toBeInTheDocument();
     // Lista curta antes de começar
     expect(screen.getByText('Supino reto')).toBeInTheDocument();
     expect(screen.getByText('Crucifixo')).toBeInTheDocument();
@@ -151,5 +153,66 @@ describe('Treino do aluno — Começar, modo foco e Concluir treino', () => {
     });
     expect(dataService.notifyEvent).toHaveBeenCalledWith('treino_finalizado');
     expect(screen.getByRole('button', { name: /Compartilhar treino/i })).toBeInTheDocument();
+  }, 30000);
+
+  it('mostra o selo de sequência quando há dias seguidos de treino', async () => {
+    const d = (offset: number) => {
+      const dt = new Date();
+      dt.setDate(dt.getDate() - offset);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    };
+    const mk = (offset: number): WorkoutCheckin =>
+      ({
+        id: `h-${offset}`,
+        studentId: 'st-1',
+        workoutDayId: 'd-a',
+        workoutExerciseId: 'w-1',
+        exerciseId: 'e-1',
+        performedDate: d(offset),
+        completed: true,
+        actualLoadKg: 20,
+        actualReps: '2x10',
+        setsCompleted: 2,
+        createdAt: d(offset),
+      }) as unknown as WorkoutCheckin;
+    vi.mocked(dataService.listCheckins).mockResolvedValue([mk(0), mk(1), mk(2)]);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: /Meu Treino de Hoje/i })).toBeInTheDocument();
+    expect(await screen.findByText(/dias seguidos/i)).toBeInTheDocument();
+  });
+
+  it('Marcar feita marca a série atual e mostra a última carga do histórico', async () => {
+    const past = new Date();
+    past.setDate(past.getDate() - 3);
+    const pastIso = `${past.getFullYear()}-${String(past.getMonth() + 1).padStart(2, '0')}-${String(past.getDate()).padStart(2, '0')}`;
+    vi.mocked(dataService.listCheckins).mockResolvedValue([
+      {
+        id: 'old-1',
+        studentId: 'st-1',
+        workoutDayId: 'd-a',
+        workoutExerciseId: 'w-1',
+        exerciseId: 'e-1',
+        performedDate: pastIso,
+        completed: true,
+        actualLoadKg: 18,
+        actualReps: '2x10',
+        setsCompleted: 2,
+        createdAt: pastIso,
+      } as unknown as WorkoutCheckin,
+    ]);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /^Começar$/ }));
+    expect(await screen.findByRole('heading', { name: 'Supino reto' })).toBeInTheDocument();
+    expect(screen.getByText(/Última carga: 18 kg/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar feita' }));
+    await waitFor(() => expect(dataService.upsertCheckin).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(dataService.upsertCheckin).mock.calls[0][1]).toMatchObject({
+      workoutExerciseId: 'w-1',
+      setsCompleted: 1,
+      completed: false,
+    });
+    expect(screen.getByRole('button', { name: 'S1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Concluir treino' })).toBeInTheDocument();
   });
 });

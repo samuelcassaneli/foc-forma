@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { LinkButton } from '../../components/shared/LinkButton';
 import { Link } from 'react-router-dom';
 import { Compass, Copy, ExternalLink, Globe, Save } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -6,7 +7,7 @@ import { useToast } from '../../components/ToastProvider';
 import { dataService } from '../../services/dataService';
 import { appAbsoluteUrl } from '../../lib/appBase';
 import type { ServiceMode } from '../../types/domain';
-import { Button, Field, StatusBadge, TextInput } from '../../components/ui';
+import { Card, Button, Field, StatusBadge, TextInput, SelectInput, TextArea } from '../../components/ui';
 import { NotificationSettingsCard } from '../../components/NotificationSettingsCard';
 import { TrainerLocationField } from '../../components/TrainerLocationField';
 import { PhoneInput } from '../../components/PhoneInput';
@@ -112,10 +113,10 @@ export function PublicProfileSettingsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             Perfil Público e Diretório
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-ink-secondary">
             Configure sua vitrine profissional, escolha se quer aparecer na busca &quot;Encontre seu
             personal&quot; e receba solicitações de novos alunos.
           </p>
@@ -137,10 +138,10 @@ export function PublicProfileSettingsPage() {
       <NotificationSettingsCard />
 
       {/* Link compartilhável */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-4">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-brand-line bg-brand-soft p-4">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-[#0E7482]">Seu link de captação</p>
-          <p className="truncate font-mono text-sm text-[#16181C]">{publicUrl}</p>
+          <p className="text-xs font-semibold text-brand-ink">Seu link de captação</p>
+          <p className="truncate font-mono text-sm text-ink">{publicUrl}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -152,37 +153,26 @@ export function PublicProfileSettingsPage() {
             <Copy className="h-3.5 w-3.5" aria-hidden="true" />
             Copiar link
           </Button>
-          <a
-            href={publicUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#16181C] px-3.5 text-xs font-medium text-white hover:bg-[#262a31]"
-          >
-            <ExternalLink className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+          <LinkButton variant="dark" href={publicUrl} target="_blank" rel="noreferrer">
+            <ExternalLink className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
             Abrir página
-          </a>
-          <Link
-            to="/app/personais"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#c3cbc6] bg-white px-3.5 text-xs font-medium text-[#16181C] hover:bg-[#eef1f0]"
-          >
-            <Compass className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
+          </LinkButton>
+          <LinkButton variant="secondary" to="/app/personais">
+            <Compass className="h-3.5 w-3.5 text-brand-ink" aria-hidden="true" />
             Ver diretório
-          </Link>
+          </LinkButton>
           <Link
             to="/app/personal?onboarding=1"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#c3cbc6] bg-white px-3.5 text-xs font-medium text-[#16181C] hover:bg-[#eef1f0]"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-border-strong bg-surface px-3.5 text-xs font-medium text-ink hover:bg-surface-subtle"
           >
             Reabrir onboarding / instalar app
           </Link>
         </div>
       </section>
 
-      <form
-        onSubmit={handleSave}
-        className="rounded-xl border border-[#dce1de] bg-white p-6 space-y-5"
-      >
+      <Card as="form" onSubmit={handleSave} className="p-6 space-y-5">
         <div className="space-y-3">
-          <label className="flex items-start gap-3 rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-4 text-sm font-medium text-[#16181C]">
+          <label className="flex items-start gap-3 rounded-control border border-border bg-canvas p-4 text-sm font-medium text-ink">
             <input
               type="checkbox"
               checked={enabled}
@@ -190,11 +180,11 @@ export function PublicProfileSettingsPage() {
                 setEnabled(e.target.checked);
                 if (!e.target.checked) setDiscoverable(false);
               }}
-              className="mt-0.5 h-5 w-5 accent-[#0E7482]"
+              className="mt-0.5 h-5 w-5 accent-brand-ink"
             />
             <span>
               Publicar minha página profissional neste link
-              <span className="block text-xs font-normal text-[#4a5058]">
+              <span className="block text-xs font-normal text-ink-secondary">
                 Permite compartilhar seu perfil no Instagram/WhatsApp e receber pedidos pelo botão
                 &quot;Quero treinar com ele&quot;.
               </span>
@@ -202,10 +192,10 @@ export function PublicProfileSettingsPage() {
           </label>
 
           <label
-            className={`flex items-start gap-3 rounded-lg border p-4 text-sm font-medium ${
+            className={`flex items-start gap-3 rounded-control border p-4 text-sm font-medium ${
               enabled
-                ? 'border-[#b7e6ec] bg-[#f2fafb] text-[#16181C]'
-                : 'border-[#dce1de] bg-[#f7f8f7] text-[#646c75] opacity-70'
+                ? 'border-brand-line bg-brand-soft text-ink'
+                : 'border-border bg-canvas text-ink-muted opacity-70'
             }`}
           >
             <input
@@ -213,11 +203,11 @@ export function PublicProfileSettingsPage() {
               disabled={!enabled}
               checked={enabled && discoverable}
               onChange={(e) => setDiscoverable(e.target.checked)}
-              className="mt-0.5 h-5 w-5 accent-[#0E7482]"
+              className="mt-0.5 h-5 w-5 accent-brand-ink"
             />
             <span>
               Aparecer na busca pública &quot;Encontre seu personal&quot;
-              <span className="block text-xs font-normal text-[#4a5058]">
+              <span className="block text-xs font-normal text-ink-secondary">
                 Desmarque se quiser atender apenas quem receber seu link direto, sem aparecer no
                 diretório aberto.
               </span>
@@ -252,16 +242,15 @@ export function PublicProfileSettingsPage() {
             />
           </Field>
           <Field label="Modalidade de atendimento" htmlFor="pp-mode">
-            <select
+            <SelectInput
               id="pp-mode"
               value={serviceMode}
               onChange={(e) => setServiceMode(e.target.value as ServiceMode)}
-              className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
             >
               <option value="hibrido">Presencial e Online</option>
               <option value="presencial">Somente Presencial</option>
               <option value="online">Somente Online</option>
-            </select>
+            </SelectInput>
           </Field>
           <Field
             label="Valor mensal do seu acompanhamento (R$)"
@@ -325,13 +314,12 @@ export function PublicProfileSettingsPage() {
         </Field>
 
         <Field label="Apresentação profissional" htmlFor="pp-bio">
-          <textarea
+          <TextArea
             id="pp-bio"
             rows={4}
             required
             value={bio}
             onChange={(e) => setBio(e.target.value)}
-            className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2.5 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
           />
         </Field>
 
@@ -341,7 +329,7 @@ export function PublicProfileSettingsPage() {
             {saving ? 'Salvando perfil...' : 'Salvar perfil público'}
           </Button>
         </div>
-      </form>
+      </Card>
     </div>
   );
 }

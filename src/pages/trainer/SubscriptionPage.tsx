@@ -4,7 +4,7 @@ import { ArrowRight, CreditCard, ExternalLink, Lock, Receipt, RefreshCw } from '
 import { useAuth } from '../../context/AuthContext';
 import { useSubscriptionAccess } from '../../context/SubscriptionAccessContext';
 import { useToast } from '../../components/ToastProvider';
-import { Button, StatusBadge, formatDatePtBr } from '../../components/ui';
+import { Card, Button, StatusBadge, formatDatePtBr, Skeleton } from '../../components/ui';
 import { dataService } from '../../services/dataService';
 import { BILLING_CONFIG, formatBrlFromCents } from '../../lib/billingConfig';
 import { isOwnerExempt } from '../../lib/ownerBypass';
@@ -103,15 +103,15 @@ export function SubscriptionPage() {
   if (ownerExempt) {
     return (
       <div className="space-y-6">
-        <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           Minha Assinatura
         </h1>
-        <section className="rounded-xl border border-[#dce1de] bg-white p-6">
+        <Card as="section" className="p-6">
           <StatusBadge tone="success">Conta do proprietário</StatusBadge>
-          <p className="mt-3 text-sm text-[#4a5058]">
+          <p className="mt-3 text-sm text-ink-secondary">
             Esta conta tem acesso completo ao FOC Forma, sem cobrança e sem bloqueio.
           </p>
-        </section>
+        </Card>
       </div>
     );
   }
@@ -171,10 +171,10 @@ export function SubscriptionPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             Minha Assinatura
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-ink-secondary">
             {BILLING_CONFIG.planName} · {amountLabel}/mês
           </p>
         </div>
@@ -187,9 +187,9 @@ export function SubscriptionPage() {
       {(checkoutFailed || (mpReturnChecked && access && !access.hasAccess)) && canSubscribe && (
         <section
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f2d6a6] bg-[#fef4e4] p-4"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning-line bg-warning-soft p-4"
         >
-          <p className="text-sm text-[#5c3700]">
+          <p className="text-sm text-warning">
             {checkoutFailed
               ? checkoutMessage || 'Não foi possível abrir o pagamento agora.'
               : 'O pagamento não foi concluído no Mercado Pago.'}{' '}
@@ -210,28 +210,28 @@ export function SubscriptionPage() {
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <section className="space-y-4 rounded-xl border border-[#dce1de] bg-white p-5">
+        <Card as="section" className="space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold text-[#16181C]">Status</h2>
+            <h2 className="font-display text-lg font-semibold text-ink">Status</h2>
             <StatusBadge tone={statusInfo.tone}>{statusInfo.label}</StatusBadge>
           </div>
           <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
             {status === 'trial' && access?.trialEndsAt && (
               <div>
-                <dt className="text-xs text-[#4a5058]">Teste grátis até</dt>
-                <dd className="font-medium text-[#16181C]">{formatDatePtBr(access.trialEndsAt)}</dd>
+                <dt className="text-xs text-ink-secondary">Teste grátis até</dt>
+                <dd className="font-medium text-ink">{formatDatePtBr(access.trialEndsAt)}</dd>
               </div>
             )}
             {nextBilling && status !== 'cancelado' && (
               <div>
-                <dt className="text-xs text-[#4a5058]">Próxima cobrança</dt>
-                <dd className="font-medium text-[#16181C]">{formatDatePtBr(nextBilling)}</dd>
+                <dt className="text-xs text-ink-secondary">Próxima cobrança</dt>
+                <dd className="font-medium text-ink">{formatDatePtBr(nextBilling)}</dd>
               </div>
             )}
             {status === 'em_carencia' && access?.gracePeriodEndsAt && (
               <div>
-                <dt className="text-xs text-[#4a5058]">Acesso garantido até</dt>
-                <dd className="font-medium text-[#B92B27]">
+                <dt className="text-xs text-ink-secondary">Acesso garantido até</dt>
+                <dd className="font-medium text-danger">
                   {formatDatePtBr(access.gracePeriodEndsAt)}
                 </dd>
               </div>
@@ -239,8 +239,8 @@ export function SubscriptionPage() {
             {access?.lastPaymentFailureReason &&
               (status === 'em_carencia' || status === 'inadimplente') && (
                 <div className="sm:col-span-2">
-                  <dt className="text-xs text-[#4a5058]">Motivo da recusa</dt>
-                  <dd className="font-medium text-[#16181C]">{access.lastPaymentFailureReason}</dd>
+                  <dt className="text-xs text-ink-secondary">Motivo da recusa</dt>
+                  <dd className="font-medium text-ink">{access.lastPaymentFailureReason}</dd>
                 </div>
               )}
           </dl>
@@ -252,7 +252,7 @@ export function SubscriptionPage() {
               onClick={handleSubscribe}
               className="min-h-12 w-full sm:w-auto"
             >
-              <CreditCard className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+              <CreditCard className="h-4 w-4 text-brand" aria-hidden="true" />
               {redirecting
                 ? 'Abrindo Mercado Pago...'
                 : status === 'sem_assinatura'
@@ -261,26 +261,26 @@ export function SubscriptionPage() {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           )}
-        </section>
+        </Card>
 
-        <section className="space-y-4 rounded-xl border border-[#dce1de] bg-white p-5">
-          <h2 className="font-display text-lg font-semibold text-[#16181C]">Forma de pagamento</h2>
+        <Card as="section" className="space-y-4 p-5">
+          <h2 className="font-display text-lg font-semibold text-ink">Forma de pagamento</h2>
           {hasCard ? (
-            <p className="text-sm text-[#16181C]">
+            <p className="text-sm text-ink">
               <span className="font-medium capitalize">{access?.cardBrand || 'Cartão'}</span> final{' '}
               <span className="tabular-nums">{access?.cardLast4}</span>
               {cardExpiry && (
-                <span className="text-[#4a5058]">
+                <span className="text-ink-secondary">
                   {' '}
                   · validade <span className="tabular-nums">{cardExpiry}</span>
                 </span>
               )}
             </p>
           ) : status === 'cortesia' ? null : (
-            <p className="text-sm text-[#4a5058]">Nenhum cartão confirmado ainda.</p>
+            <p className="text-sm text-ink-secondary">Nenhum cartão confirmado ainda.</p>
           )}
           {status === 'cortesia' && (
-            <p className="text-sm text-[#4a5058]">
+            <p className="text-sm text-ink-secondary">
               Sua conta é cortesia: sem cobrança e sem cartão no Mercado Pago.
             </p>
           )}
@@ -295,36 +295,36 @@ export function SubscriptionPage() {
               Trocar cartão no Mercado Pago
             </Button>
           )}
-          <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[#646c75]">
+          <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-muted">
             <Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />O cartão é guardado pelo
             Mercado Pago. O FOC Forma vê apenas a bandeira, o final e a validade para avisar você
             antes de vencer.
           </p>
-        </section>
+        </Card>
       </div>
 
-      <section className="rounded-xl border border-[#dce1de] bg-white p-5">
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#16181C]">
-          <Receipt className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+      <Card as="section" className="p-5">
+        <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
+          <Receipt className="h-4 w-4 text-brand-ink" aria-hidden="true" />
           Histórico de cobranças
         </h2>
         {loadingInvoices ? (
-          <p className="mt-4 text-sm text-[#4a5058]">Carregando cobranças...</p>
+          <div role="status" className="mt-4 space-y-2"><span className="sr-only">Carregando cobranças...</span><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
         ) : invoices.length === 0 ? (
-          <p className="mt-4 text-sm text-[#4a5058]">
+          <p className="mt-4 text-sm text-ink-secondary">
             Nenhuma cobrança ainda. Durante o teste grátis nada é cobrado.
           </p>
         ) : (
-          <ul className="mt-4 divide-y divide-[#eef1f0]">
+          <ul className="mt-4 divide-y divide-line">
             {invoices.map((inv) => {
               const info = INVOICE_LABEL[inv.status];
               return (
                 <li key={inv.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#16181C] tabular-nums">
+                    <p className="text-sm font-medium text-ink tabular-nums">
                       {formatBrlFromCents(inv.amountCents)}
                     </p>
-                    <p className="text-xs text-[#4a5058]">
+                    <p className="text-xs text-ink-secondary">
                       {formatDatePtBr(inv.paidAt || inv.createdAt)}
                       {inv.cardLast4 ? ` · cartão final ${inv.cardLast4}` : ''}
                       {inv.failureReason ? ` · ${inv.failureReason}` : ''}
@@ -336,7 +336,7 @@ export function SubscriptionPage() {
             })}
           </ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

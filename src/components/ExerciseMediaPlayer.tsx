@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Film, Gauge, ImageOff, Maximize2, Minimize2 } from 'lucide-react';
 import type { Exercise } from '../types/domain';
+import { ICON_STROKE } from './ui';
+import { isVideoMedia, webpFor } from './exercises/exerciseMedia';
 
 interface CadenceSpec {
   tempoLabel: string;
@@ -108,15 +110,15 @@ function CadenceBar({ pattern }: { pattern: Exercise['animationPattern'] }) {
 
   return (
     <div
-      className="border-t border-[#272b33] bg-[#16181C] px-3.5 py-3 text-[#f7f8f7]"
+      className="border-t border-line bg-surface-subtle px-3.5 py-3 text-ink"
       aria-live="polite"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#35C8D8]">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-ink">
           <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
           {spec.tempoLabel} · {activePhase.name} ({secondInPhase}/{activePhase.seconds}s)
         </span>
-        <span className="text-xs text-[#c9cfd8]">{activePhase.cue}</span>
+        <span className="text-xs text-ink-secondary">{activePhase.cue}</span>
       </div>
       <div className="mt-2.5 grid grid-cols-3 gap-1.5">
         {spec.phases.map((phase, idx) => {
@@ -124,10 +126,10 @@ function CadenceBar({ pattern }: { pattern: Exercise['animationPattern'] }) {
           return (
             <div
               key={phase.name}
-              className={`rounded-md px-2 py-1.5 text-center text-[11px] transition-colors ${
+              className={`rounded-control px-2 py-1.5 text-center text-[11px] transition-colors ${
                 isCurrent
-                  ? 'bg-[#35C8D8] font-semibold text-[#16181C]'
-                  : 'bg-[#232831] text-[#9ea6b2]'
+                  ? 'bg-brand-ink font-semibold text-white'
+                  : 'bg-surface text-ink-secondary border border-line'
               }`}
             >
               {phase.name} · {phase.seconds}s
@@ -214,13 +216,8 @@ export function ExerciseMediaPlayer({
   }, [nativeFs, overlay]);
 
   const hasMedia = Boolean(exercise.mediaUrl) && !failed;
-  const isVideo = hasMedia && exercise.mediaType === 'video';
-  const webpSource =
-    exercise.mediaUrl &&
-    exercise.mediaUrl.startsWith('/exercises/') &&
-    exercise.mediaUrl.endsWith('.gif')
-      ? exercise.mediaUrl.replace(/\.gif$/, '.webp')
-      : null;
+  const isVideo = hasMedia && isVideoMedia(exercise);
+  const webpSource = webpFor(exercise.mediaUrl);
 
   const heightClass = expanded
     ? 'min-h-0 flex-1'
@@ -233,16 +230,18 @@ export function ExerciseMediaPlayer({
   return (
     <div
       ref={rootRef}
-      className={`overflow-hidden border border-[#dce1de] bg-white ${
-        expanded ? 'flex flex-col bg-[#16181C]' : 'rounded-2xl shadow-[var(--shadow-card)]'
+      className={`overflow-hidden border border-line bg-surface ${
+        expanded ? 'flex flex-col bg-ink' : 'rounded-card shadow-card'
       } ${overlay ? 'fixed inset-0 z-50 rounded-none' : ''} ${nativeFs ? 'h-screen w-screen' : ''}`}
     >
-      <div className={`relative flex items-center justify-center bg-white ${heightClass}`}>
+      <div className={`relative flex items-center justify-center bg-surface ${heightClass}`}>
         {isVideo ? (
           <video
             ref={videoRef}
-            src={exercise.mediaUrl}
+            src={`${exercise.mediaUrl}#t=0.1`}
             autoPlay
+            preload="auto"
+            aria-label={`Vídeo de execução: ${exercise.namePt}`}
             loop
             muted
             playsInline
@@ -250,13 +249,13 @@ export function ExerciseMediaPlayer({
               e.currentTarget.playbackRate = slow ? 0.5 : 1;
             }}
             onError={() => setFailed(true)}
-            className="h-full w-full bg-[#16181C] object-contain"
+            className="h-full w-full bg-ink object-contain"
           />
         ) : hasMedia && exercise.mediaUrl ? (
           <>
             {!loaded && (
-              <div className="absolute inset-0 flex items-center justify-center bg-[#f7f8f7]">
-                <div className="h-36 w-36 animate-pulse rounded-xl bg-[#e4e8e6]" />
+              <div className="absolute inset-0 flex items-center justify-center bg-surface-subtle">
+                <div className="foc-skeleton h-36 w-36" />
               </div>
             )}
             <picture className="flex h-full w-full items-center justify-center p-2">
@@ -273,12 +272,12 @@ export function ExerciseMediaPlayer({
             </picture>
           </>
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#f7f8f7] px-4 text-center text-[#4a5058]">
-            <ImageOff className="h-6 w-6 text-[#646c75]" aria-hidden="true" />
-            <p className="text-xs font-medium text-[#16181C]">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-surface-subtle px-4 text-center text-ink-secondary">
+            <ImageOff className="h-6 w-6 text-ink-muted" strokeWidth={ICON_STROKE} aria-hidden="true" />
+            <p className="text-xs font-medium text-ink">
               Animação indisponível no momento
             </p>
-            <p className="text-[11px] text-[#4a5058]">
+            <p className="text-xs text-ink-secondary">
               Siga o passo a passo abaixo ou ative o guia de cadência.
             </p>
           </div>
@@ -295,7 +294,7 @@ export function ExerciseMediaPlayer({
         )}
 
         {!compact && hasMedia && (
-          <span className="pointer-events-none absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#16181C]/90 text-[#35C8D8]">
+          <span className="pointer-events-none absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-control bg-ink/80 text-canvas">
             {expanded ? (
               <Minimize2 className="h-4 w-4" aria-hidden="true" />
             ) : (
@@ -308,7 +307,7 @@ export function ExerciseMediaPlayer({
           <div
             role="group"
             aria-label="Velocidade da animação"
-            className="absolute left-2 top-2 z-10 inline-flex overflow-hidden rounded-lg bg-[#16181C]/90 text-[11px] font-medium"
+            className="absolute left-2 top-2 z-10 inline-flex overflow-hidden rounded-control bg-ink/80 text-xs font-medium"
           >
             {[
               { label: 'Lento', value: true },
@@ -320,7 +319,7 @@ export function ExerciseMediaPlayer({
                 aria-pressed={slow === opt.value}
                 onClick={() => setSlow(opt.value)}
                 className={`min-h-8 px-3 transition-colors ${
-                  slow === opt.value ? 'bg-[#35C8D8] text-[#16181C]' : 'text-[#35C8D8]'
+                  slow === opt.value ? 'bg-brand text-ink' : 'text-canvas'
                 }`}
               >
                 {opt.label}
@@ -331,8 +330,8 @@ export function ExerciseMediaPlayer({
 
         {!compact && (
           <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1 rounded-lg bg-[#16181C]/90 px-2 py-1 text-[11px] text-[#f7f8f7]">
-              <Film className="h-3 w-3 text-[#35C8D8]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1 rounded-control bg-ink/80 px-2 py-1 text-xs text-canvas">
+              <Film className="h-3 w-3 text-brand" aria-hidden="true" />
               {exercise.isCustomUpload
                 ? 'Mídia do Personal'
                 : webpSource
@@ -346,10 +345,10 @@ export function ExerciseMediaPlayer({
               type="button"
               onClick={() => setShowCadence((prev) => !prev)}
               aria-pressed={showCadence}
-              className={`pointer-events-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`pointer-events-auto inline-flex items-center gap-1 rounded-control px-2.5 py-1 text-xs font-medium transition-colors ${
                 showCadence
-                  ? 'bg-[#35C8D8] text-[#16181C]'
-                  : 'bg-[#16181C]/90 text-[#35C8D8] hover:bg-[#16181C]'
+                  ? 'bg-brand text-ink'
+                  : 'bg-ink/80 text-canvas hover:bg-ink'
               }`}
             >
               <Gauge className="h-3 w-3" aria-hidden="true" />

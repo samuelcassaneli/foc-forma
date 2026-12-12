@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/ToastProvider';
 import { dataService } from '../services/dataService';
 import type { CommunityChallenge, CommunityPost, Student } from '../types/domain';
-import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../components/ui';
+import { Card, Button, Field, formatDatePtBr, StatusBadge, TextInput, SelectInput, TextArea, EmptyState, ICON_STROKE } from '../components/ui';
 import { isoDateFromToday, todayIsoLocal } from '../lib/dates';
 
 export function CommunityPage() {
@@ -150,10 +150,10 @@ export function CommunityPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             Comunidade e Desafios
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-ink-secondary">
             Espaço privado da turma: compartilhe conquistas de treino, receba avisos do personal e
             participe de desafios coletivos.
           </p>
@@ -183,7 +183,7 @@ export function CommunityPage() {
       {migrationWarning && (
         <div
           role="alert"
-          className="rounded-xl border border-[#f2d6a6] bg-[#fef4e4] p-4 text-sm text-[#9A5B00]"
+          className="rounded-card border border-warning-line bg-warning-soft p-4 text-sm text-warning"
         >
           <p className="font-semibold">Ação pendente no banco Supabase</p>
           <p className="mt-1 text-xs">{migrationWarning}</p>
@@ -192,11 +192,8 @@ export function CommunityPage() {
 
       {/* Formulário de Novo Desafio (Personal) */}
       {isTrainer && showChallengeForm && !migrationWarning && (
-        <form
-          onSubmit={handleCreateChallenge}
-          className="rounded-xl border border-[#c3cbc6] bg-white p-5 space-y-4"
-        >
-          <h2 className="font-display text-lg font-bold text-[#16181C]">
+        <Card as="form" onSubmit={handleCreateChallenge} className="p-5 space-y-4 border-border-strong!">
+          <h2 className="font-display text-lg font-bold text-ink">
             Criar desafio para a turma
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -210,15 +207,14 @@ export function CommunityPage() {
               />
             </Field>
             <Field label="Métrica" htmlFor="ch-metric">
-              <select
+              <SelectInput
                 id="ch-metric"
                 value={chMetric}
                 onChange={(e) => setChMetric(e.target.value as 'treinos' | 'volume_kg')}
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
               >
                 <option value="treinos">Quantidade de treinos</option>
                 <option value="volume_kg">Volume total (kg)</option>
-              </select>
+              </SelectInput>
             </Field>
             <Field label="Meta" htmlFor="ch-target">
               <TextInput
@@ -257,42 +253,37 @@ export function CommunityPage() {
               {savingChallenge ? 'Criando...' : 'Publicar desafio'}
             </Button>
           </div>
-        </form>
+        </Card>
       )}
 
       {!migrationWarning && !loading && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Coluna Esquerda: Grupos de Desafios */}
           <section className="space-y-4 lg:col-span-5">
-            <h2 className="font-display text-lg font-bold text-[#16181C]">
+            <h2 className="font-display text-lg font-bold text-ink">
               Desafios ativos ({challenges.length})
             </h2>
             {challenges.length === 0 ? (
-              <div className="rounded-xl border border-[#dce1de] bg-white p-6 text-center text-xs text-[#4a5058]">
-                <Trophy className="mx-auto h-6 w-6 text-[#646c75]" aria-hidden="true" />
-                <p className="mt-2 font-semibold text-[#16181C]">Nenhum desafio ativo ainda</p>
-                <p className="mt-1">
+              <Card className="px-5">
+<EmptyState icon={Trophy} title={<>Nenhum desafio ativo ainda</>} description={<>
                   {isTrainer
                     ? 'Clique em "Novo desafio" para engajar seus alunos em metas coletivas.'
                     : 'Quando seu personal lançar um desafio da turma, você poderá participar aqui.'}
-                </p>
-              </div>
+                </>} />
+</Card>
             ) : (
               challenges.map((ch) => {
                 const joined = Boolean(
                   studentSelf && ch.participantStudentIds.includes(studentSelf.id)
                 );
                 return (
-                  <article
-                    key={ch.id}
-                    className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-3"
-                  >
+                  <Card as="article" key={ch.id} className="p-5 space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-display text-base font-bold text-[#16181C]">
+                        <h3 className="font-display text-base font-bold text-ink">
                           {ch.title}
                         </h3>
-                        <p className="mt-0.5 text-xs text-[#4a5058]">{ch.description}</p>
+                        <p className="mt-0.5 text-xs text-ink-secondary">{ch.description}</p>
                       </div>
                       <StatusBadge tone="brand">
                         <Flame className="h-3 w-3" aria-hidden="true" />
@@ -301,9 +292,9 @@ export function CommunityPage() {
                       </StatusBadge>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eef1f0] pt-3 text-xs text-[#4a5058]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-ink-secondary">
                       <span className="inline-flex items-center gap-1.5">
-                        <Users className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
+                        <Users className="h-3.5 w-3.5 text-brand-ink" aria-hidden="true" />
                         {ch.participantStudentIds.length} participante(s) · Até{' '}
                         {formatDatePtBr(ch.endsAt)}
                       </span>
@@ -319,7 +310,7 @@ export function CommunityPage() {
                         </Button>
                       )}
                     </div>
-                  </article>
+                  </Card>
                 );
               })
             )}
@@ -327,27 +318,24 @@ export function CommunityPage() {
 
           {/* Coluna Direita: Feed Social da Turma */}
           <section className="space-y-4 lg:col-span-7">
-            <h2 className="font-display text-lg font-bold text-[#16181C]">Feed da turma</h2>
+            <h2 className="font-display text-lg font-bold text-ink">Feed da turma</h2>
 
-            <form
-              onSubmit={handlePublishPost}
-              className="rounded-xl border border-[#dce1de] bg-white p-4 space-y-3"
-            >
+            <Card as="form" onSubmit={handlePublishPost} className="p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#16181C]">Nova publicação</span>
-                <select
+                <span className="text-xs font-semibold text-ink">Nova publicação</span>
+                <SelectInput
                   aria-label="Categoria da publicação"
+                  className="w-auto!"
                   value={postCategory}
                   onChange={(e) => setPostCategory(e.target.value as CommunityPost['category'])}
-                  className="min-h-8 rounded-md border border-[#c3cbc6] bg-white px-2.5 text-xs text-[#16181C]"
                 >
                   <option value="treino">Treino concluído</option>
                   <option value="conquista">Conquista / Recorde</option>
                   <option value="aviso">Aviso do personal</option>
                   <option value="desafio">Desafio</option>
-                </select>
+                </SelectInput>
               </div>
-              <textarea
+              <TextArea
                 rows={2}
                 required
                 value={postContent}
@@ -357,7 +345,6 @@ export function CommunityPage() {
                     ? 'Compartilhe um aviso, dica de execução ou recado motivacional com seus alunos...'
                     : 'Conte como foi seu treino de hoje ou compartilhe uma conquista com a turma...'
                 }
-                className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
               />
               <div className="flex justify-end">
                 <Button type="submit" variant="primary" disabled={posting} className="min-h-10 text-xs">
@@ -365,47 +352,40 @@ export function CommunityPage() {
                   {posting ? 'Publicando...' : 'Publicar no feed'}
                 </Button>
               </div>
-            </form>
+            </Card>
 
             {posts.length === 0 ? (
-              <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center text-xs text-[#4a5058]">
-                Nenhuma publicação ainda. Seja o primeiro a movimentar a turma!
-              </div>
+              <Card className="px-5">
+<EmptyState icon={MessageSquarePlus} title="Nenhuma publicação ainda." description="Seja o primeiro a movimentar a turma!" />
+</Card>
             ) : (
               <div className="space-y-3">
                 {posts.map((post) => (
-                  <article
-                    key={post.id}
-                    className="rounded-xl border border-[#dce1de] bg-white p-4 space-y-2.5"
-                  >
+                  <Card as="article" key={post.id} className="p-4 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-display text-sm font-bold text-[#16181C]">
+                        <span className="font-display text-sm font-bold text-ink">
                           {post.authorName}
                         </span>
                         <StatusBadge tone={post.authorRole === 'personal' ? 'brand' : 'neutral'}>
                           {post.authorRole === 'personal' ? 'Personal' : 'Aluno'}
                         </StatusBadge>
                       </div>
-                      <span className="text-[11px] text-[#646c75] tabular-nums">
+                      <span className="text-[11px] text-ink-muted tabular-nums">
                         {formatDatePtBr(post.createdAt)}
                       </span>
                     </div>
-                    <p className="text-sm leading-relaxed text-[#16181C]">{post.content}</p>
-                    <div className="flex items-center justify-between border-t border-[#eef1f0] pt-2">
-                      <span className="text-[11px] uppercase tracking-wide text-[#4a5058]">
+                    <p className="text-sm leading-relaxed text-ink">{post.content}</p>
+                    <div className="flex items-center justify-between border-t border-line pt-2">
+                      <span className="text-[11px] uppercase tracking-wide text-ink-secondary">
                         {post.category}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCheer(post)}
-                        className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-[#0E7482] hover:bg-[#e6f7f9]"
-                      >
-                        <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Button type="button" variant="ghost" size="sm" onClick={() => handleCheer(post)} className="text-brand-ink!">
+<ThumbsUp className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                         Aplaudir ({post.cheersCount})
-                      </button>
+                      </Button>
                     </div>
-                  </article>
+                  </Card>
                 ))}
               </div>
             )}

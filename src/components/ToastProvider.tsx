@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
+import { ICON_STROKE } from './ui';
 
 type ToastTone = 'success' | 'warning' | 'error' | 'info';
 
@@ -54,24 +55,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const styles: Record<ToastTone, { box: string; icon: typeof CheckCircle2; iconColor: string }> = {
     success: {
-      box: 'border-[#bde4d0] bg-[#f3fbf6] text-[#16181C]',
+      box: 'border-success-line bg-success-soft text-ink',
       icon: CheckCircle2,
-      iconColor: 'text-[#157F4C]',
+      iconColor: 'text-success',
     },
     warning: {
-      box: 'border-[#f2d6a6] bg-[#fff9ef] text-[#16181C]',
+      box: 'border-warning-line bg-warning-soft text-ink',
       icon: AlertTriangle,
-      iconColor: 'text-[#9A5B00]',
+      iconColor: 'text-warning',
     },
     error: {
-      box: 'border-[#f4c6c5] bg-[#fff4f4] text-[#16181C]',
+      box: 'border-danger-line bg-danger-soft text-ink',
       icon: XCircle,
-      iconColor: 'text-[#B92B27]',
+      iconColor: 'text-danger',
     },
     info: {
-      box: 'border-[#b7e6ec] bg-[#f2fafb] text-[#16181C]',
+      box: 'border-brand-line bg-brand-soft text-ink',
       icon: Info,
-      iconColor: 'text-[#0E7482]',
+      iconColor: 'text-brand-ink',
     },
   };
 
@@ -90,20 +91,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={item.id}
               role={item.tone === 'error' ? 'alert' : 'status'}
-              className={`pointer-events-auto flex w-full items-start gap-3 rounded-xl border p-3.5 shadow-md ${cfg.box}`}
+              className={`pointer-events-auto flex w-full items-start gap-3 rounded-card border p-3.5 shadow-raised foc-enter ${cfg.box}`}
             >
-              <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${cfg.iconColor}`} aria-hidden="true" />
-              <div className="min-w-0 flex-1 text-xs">
-                <p className="font-semibold text-[#16181C]">{item.title}</p>
+              <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${cfg.iconColor}`} strokeWidth={ICON_STROKE} aria-hidden="true" />
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-semibold text-ink">{item.title}</p>
                 {item.description && (
-                  <p className="mt-0.5 leading-relaxed text-[#4a5058]">{item.description}</p>
+                  <p className="mt-0.5 leading-relaxed text-ink-secondary">{item.description}</p>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}
                 aria-label="Fechar aviso"
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#4a5058] hover:bg-black/5"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-subtle hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>

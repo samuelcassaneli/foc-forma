@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Check,
   Flag,
+  Flame,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -37,11 +38,16 @@ import { useToast } from '../../components/ToastProvider';
 import {
   Button,
   Card,
+  Chip,
   EmptyState,
   formatDatePtBr,
+  ICON_STROKE,
   ProgressBar,
   Skeleton,
+  SelectInput,
   StatusBadge,
+  TextArea,
+  TextInput,
 } from '../../components/ui';
 import { todayIsoLocal } from '../../lib/dates';
 import { PendingInvitesCard } from '../../components/PendingInvitesCard';
@@ -271,13 +277,13 @@ export function StudentWorkoutPage() {
   if (!student || !user) {
     return (
       <Card className="foc-enter mx-auto max-w-xl space-y-4 p-8 text-center">
-        <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e6f7f9] text-[#0E7482]">
-          <Compass className="h-6 w-6" aria-hidden="true" />
+        <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink">
+          <Compass className="h-6 w-6" strokeWidth={ICON_STROKE} aria-hidden="true" />
         </span>
-        <h1 className="font-display text-xl font-bold text-[#16181C]">
+        <h1 className="text-xl font-bold text-ink">
           Você ainda não está vinculado a um personal trainer
         </h1>
-        <p className="text-sm leading-relaxed text-[#4a5058]">
+        <p className="text-sm leading-relaxed text-ink-secondary">
           No FOC Forma, todo aluno treina acompanhado por um personal trainer. Se você trocou de
           profissional ou ainda está procurando um, escolha seu personal no diretório oficial ou
           abra o link de convite enviado pelo seu treinador.
@@ -481,6 +487,16 @@ export function StudentWorkoutPage() {
   const durationMinutes =
     sessionElapsedSec > 0 ? Math.max(1, Math.round(sessionElapsedSec / 60)) : 0;
 
+  const daySets = {
+    total: activeDay ? activeDay.exercises.reduce((a, it) => a + it.sets, 0) : 0,
+    done: activeDay
+      ? activeDay.exercises.reduce(
+          (a, it) => a + (completedSetsMap[it.id] ?? savedSetsFor(it.id, it.sets)).length,
+          0
+        )
+      : 0,
+  };
+
   const gamification = computeGamificationSummary({
     checkins,
     referenceDateIso: todayIso,
@@ -503,37 +519,29 @@ export function StudentWorkoutPage() {
       {failedCheckins.length > 0 && (
         <section
           role="alert"
-          className="space-y-2 rounded-xl border border-[#f4c6c5] bg-[#fdecec] p-4 text-sm text-[#7a1d1a]"
+          className="space-y-2 rounded-card border border-danger-line bg-danger-soft p-4 text-sm text-danger"
         >
           <p className="font-semibold">
             {failedCheckins.length} registro(s) de treino feitos sem internet não foram aceitos pelo servidor.
           </p>
           <p className="text-xs">{failedCheckins[0].error}</p>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={handleRetryFailed}
-              className="min-h-11 rounded-lg bg-[#16181C] px-4 text-xs font-semibold text-white"
-            >
+            <Button type="button" size="sm" variant="dark" onClick={handleRetryFailed}>
               Tentar enviar de novo
-            </button>
-            <button
-              type="button"
-              onClick={handleDiscardFailed}
-              className="min-h-11 rounded-lg border border-[#c3cbc6] bg-white px-4 text-xs font-semibold text-[#16181C]"
-            >
+            </Button>
+            <Button type="button" size="sm" variant="secondary" onClick={handleDiscardFailed}>
               Descartar
-            </button>
+            </Button>
           </div>
         </section>
       )}
       {/* Cabeçalho do Treino */}
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
             Meu Treino de Hoje
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-ink-secondary">
             {plan
               ? [plan.title, plan.objective?.trim()].filter(Boolean).join(' · ')
               : 'Nenhuma ficha ativa no momento.'}
@@ -541,13 +549,24 @@ export function StudentWorkoutPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {gamification.currentStreakDays > 0 && (
+            <span
+              aria-label={`Sequência: ${gamification.currentStreakDays} ${
+                gamification.currentStreakDays === 1 ? 'dia seguido' : 'dias seguidos'
+              }`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-warning-line bg-warning-soft px-3 py-1.5 text-sm font-bold tabular-nums text-warning"
+            >
+              <Flame className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
+              {gamification.currentStreakDays}{' '}
+              {gamification.currentStreakDays === 1 ? 'dia seguido' : 'dias seguidos'}
+            </span>
+          )}
           {sessionStartedAt ? (
             <StatusBadge tone="neutral">
-              <Timer className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
+              <Timer className="h-3.5 w-3.5 text-brand-ink" aria-hidden="true" />
               Sessão {formatTimer(sessionElapsedSec)}
             </StatusBadge>
           ) : null}
-
           {dayStats.totalCount > 0 && (
             <StatusBadge
               tone={dayStats.completedCount === dayStats.totalCount ? 'success' : 'brand'}
@@ -555,26 +574,19 @@ export function StudentWorkoutPage() {
               {dayStats.completedCount}/{dayStats.totalCount} concluídos hoje
             </StatusBadge>
           )}
-          {gamification.currentStreakDays > 0 && (
-            <StatusBadge tone="brand">
-              Sequência: {gamification.currentStreakDays}{' '}
-              {gamification.currentStreakDays === 1 ? 'treino' : 'treinos'} ·{' '}
-              {gamification.unlockedCount}/{gamification.totalBadges} medalhas
-            </StatusBadge>
-          )}
         </div>
       </div>
 
       {/* Resumo de Progresso + Botão Compartilhar (estilo Strava) */}
       {activeDay && mode === 'home' && dayStats.completedCount > 0 && (
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-4">
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-brand-line bg-brand-soft p-4">
           <div className="space-y-1">
-            <p className="text-sm font-bold text-[#16181C]">
+            <p className="text-sm font-bold text-ink">
               {dayStats.completedCount === dayStats.totalCount
                 ? `Treino ${activeDay.code} concluído!`
                 : `Treino ${activeDay.code} em andamento`}
             </p>
-            <p className="text-xs text-[#4a5058] tabular-nums">
+            <p className="text-xs text-ink-secondary tabular-nums">
               {dayStats.totalSets} séries ·{' '}
               {dayStats.totalVolumeKg > 0
                 ? `${dayStats.totalVolumeKg.toLocaleString('pt-BR')} kg movidos`
@@ -586,10 +598,10 @@ export function StudentWorkoutPage() {
           <Button
             type="button"
             variant="dark"
+            size="sm"
             onClick={() => setShowSharePanel((prev) => !prev)}
-            className="min-h-10 px-3.5 text-xs"
           >
-            <Share2 className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+            <Share2 className="h-4 w-4 text-brand" strokeWidth={ICON_STROKE} aria-hidden="true" />
             {showSharePanel ? 'Ocultar card' : 'Compartilhar treino'}
           </Button>
         </section>
@@ -621,13 +633,13 @@ export function StudentWorkoutPage() {
       {(restRunning || restRemaining > 0) && (
         <section
           aria-live="polite"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#16181C] px-5 py-4 text-[#f7f8f7]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-ink px-5 py-4 text-canvas shadow-raised"
         >
           <div className="flex items-center gap-3">
-            <Clock className="h-5 w-5 text-[#35C8D8]" aria-hidden="true" />
+            <Clock className="h-5 w-5 text-brand" strokeWidth={ICON_STROKE} aria-hidden="true" />
             <div>
-              <p className="text-xs text-[#9ea6b2]">Tempo de descanso</p>
-              <p className="font-display text-2xl font-bold tabular-nums text-[#35C8D8]">
+              <p className="text-xs text-ink-faint">Tempo de descanso</p>
+              <p className="text-2xl font-bold tabular-nums text-brand">
                 {formatTimer(restRemaining)}
               </p>
             </div>
@@ -636,8 +648,8 @@ export function StudentWorkoutPage() {
             <Button
               type="button"
               variant="secondary"
+              size="sm"
               onClick={() => setRestRunning((r) => !r)}
-              className="min-h-10 px-3 text-xs"
             >
               {restRunning ? (
                 <>
@@ -654,11 +666,12 @@ export function StudentWorkoutPage() {
             <Button
               type="button"
               variant="ghost"
+              size="sm"
               onClick={() => {
                 setRestRunning(false);
                 setRestRemaining(0);
               }}
-              className="min-h-10 px-3 text-xs text-[#c9cfd8] hover:bg-[#262b34] hover:text-white"
+              className="text-canvas/80 hover:bg-white/10 hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Zerar ({restInitial}s)
@@ -693,14 +706,14 @@ export function StudentWorkoutPage() {
                   setSelectedDayId(day.id);
                   setShowSharePanel(false);
                 }}
-                className={`min-h-12 rounded-xl border px-4 py-2 text-left transition-colors ${
+                className={`min-h-12 rounded-control border px-4 py-2 text-left transition-colors focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)] ${
                   isSelected
-                    ? 'border-[#16181C] bg-[#16181C] text-white'
-                    : 'border-[#dce1de] bg-white text-[#16181C] hover:border-[#0E7482]'
+                    ? 'border-ink bg-ink text-canvas'
+                    : 'border-border bg-surface text-ink hover:border-border-strong'
                 }`}
               >
-                <p className="font-display text-sm font-bold">Treino {day.code}</p>
-                <p className={`text-xs ${isSelected ? 'text-[#35C8D8]' : 'text-[#4a5058]'}`}>
+                <p className="text-sm font-bold">Treino {day.code}</p>
+                <p className={`text-xs ${isSelected ? 'text-brand' : 'text-ink-secondary'}`}>
                   {day.weekdayHint}
                 </p>
               </button>
@@ -709,69 +722,64 @@ export function StudentWorkoutPage() {
         </div>
       )}
 
-      {/* Início: lista curta do dia + botão Começar */}
+      {/* Início: cartão do treino + lista do dia + botão Começar */}
       {activeDay && mode === 'home' && (
         <section className="foc-enter space-y-4">
-          <Card className="space-y-3 p-5">
+          <Card className="space-y-4 p-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-xs font-medium text-[#4a5058]">{plan?.title}</p>
-                <h2 className="font-display text-xl font-bold text-[#16181C]">
+                <p className="text-xs font-medium text-ink-secondary">{plan?.title}</p>
+                <h2 className="text-xl font-bold text-ink">
                   Treino {activeDay.code} — {activeDay.name}
                 </h2>
               </div>
-              <span className="text-xs text-[#4a5058]">{activeDay.weekdayHint}</span>
+              <StatusBadge tone="neutral">{activeDay.weekdayHint}</StatusBadge>
             </div>
-            {(() => {
-              const totalSetsDay = activeDay.exercises.reduce((a, it) => a + it.sets, 0);
-              const doneSetsDay = activeDay.exercises.reduce(
-                (a, it) =>
-                  a + (completedSetsMap[it.id] ?? savedSetsFor(it.id, it.sets)).length,
-                0
-              );
-              return (
-                <div className="space-y-1.5">
-                  <ProgressBar value={doneSetsDay} max={totalSetsDay} label="Progresso do dia em séries" />
-                  <p className="text-xs tabular-nums text-[#4a5058]">
-                    {doneSetsDay} de {totalSetsDay} séries
-                  </p>
-                </div>
-              );
-            })()}
+            <div className="space-y-1.5">
+              <ProgressBar
+                value={daySets.done}
+                max={daySets.total}
+                label="Progresso do dia em séries"
+              />
+              <p className="text-xs tabular-nums text-ink-secondary">
+                {daySets.done} de {daySets.total} séries
+              </p>
+            </div>
           </Card>
 
-          <ol className="divide-y divide-[#eef1f0] overflow-hidden rounded-2xl border border-[#e1e5e3] bg-white shadow-[var(--shadow-card)]">
-            {activeDay.exercises.map((item, idx) => {
-              const ex = exerciseMap.get(item.exerciseId);
-              const done = isItemDone(item);
-              return (
-                <li key={item.id} className="flex min-h-14 items-center gap-3 px-4 py-3">
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
-                      done ? 'bg-[#157F4C] text-white' : 'bg-[#eef1f0] text-[#16181C]'
-                    }`}
-                  >
-                    {done ? <Check className="h-4 w-4" aria-hidden="true" /> : idx + 1}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#16181C]">
-                    {ex?.namePt ?? 'Exercício'}
-                  </span>
-                  <span className="shrink-0 text-xs tabular-nums text-[#4a5058]">
-                    {item.sets} × {item.reps}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
+          <Card as="section" className="overflow-hidden">
+            <ol className="divide-y divide-line">
+              {activeDay.exercises.map((item, idx) => {
+                const ex = exerciseMap.get(item.exerciseId);
+                const done = isItemDone(item);
+                return (
+                  <li key={item.id} className="flex min-h-14 items-center gap-3 px-4 py-3">
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                        done ? 'bg-success-fill text-white' : 'bg-surface-sunken text-ink'
+                      }`}
+                    >
+                      {done ? (
+                        <Check className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                      ) : (
+                        idx + 1
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
+                      {ex?.namePt ?? 'Exercício'}
+                    </span>
+                    <span className="shrink-0 text-xs tabular-nums text-ink-secondary">
+                      {item.sets} × {item.reps}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </Card>
 
           {activeDay.exercises.length > 0 && (
-            <Button
-              type="button"
-              variant="primary"
-              onClick={startWorkout}
-              className="min-h-14 w-full text-base shadow-[var(--shadow-card)]"
-            >
-              <Play className="h-5 w-5" aria-hidden="true" />
+            <Button type="button" variant="primary" size="lg" onClick={startWorkout} className="w-full">
+              <Play className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
               {dayStats.completedCount > 0 || sessionStartedAt ? 'Continuar' : 'Começar'}
             </Button>
           )}
@@ -793,6 +801,9 @@ export function StudentWorkoutPage() {
           noteDrafts[item.id] ?? todayAnyCheckinByWex.get(item.id)?.studentNote ?? '';
         const checkedSets = completedSetsMap[item.id] ?? savedSetsFor(item.id, item.sets);
         const progress = computeExerciseProgress(checkins, item.exerciseId, todayIso, currentLoad);
+        const currentSet =
+          Array.from({ length: item.sets }, (_, i) => i + 1).find((n) => !checkedSets.includes(n)) ??
+          null;
         const goTo = (next: number) => {
           setFocusIndex(next);
           setShowDetails(false);
@@ -801,42 +812,61 @@ export function StudentWorkoutPage() {
         return (
           <section className="foc-enter space-y-4" aria-label="Exercício em foco">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold tabular-nums text-[#4a5058]">
+              <p className="text-xs font-semibold tabular-nums text-ink-secondary">
                 Exercício {focusIndex + 1} de {total} · Treino {activeDay.code}
               </p>
-              <button
-                type="button"
-                onClick={() => setMode('home')}
-                className="min-h-10 rounded-lg px-3 text-xs font-semibold text-[#0E7482] hover:bg-[#e6f7f9]"
-              >
+              <Button type="button" variant="ghost" size="sm" onClick={() => setMode('home')}>
                 Ver lista
-              </button>
+              </Button>
             </div>
-            <ProgressBar value={focusIndex + 1} max={total} label="Progresso do treino" />
-
-            <div>
-              <h2
-                className={`font-display text-2xl font-bold ${
-                  done ? 'text-[#157F4C]' : 'text-[#16181C]'
-                }`}
-              >
-                {ex?.namePt ?? 'Exercício'}
-              </h2>
-              <p className="text-sm text-[#4a5058]">
-                {ex?.muscleGroup} · {ex?.equipment}
+            <div className="space-y-1.5">
+              <ProgressBar value={daySets.done} max={daySets.total} label="Progresso do treino" />
+              <p className="text-xs tabular-nums text-ink-muted">
+                {daySets.done} de {daySets.total} séries do treino
               </p>
             </div>
 
-            {ex && <ExerciseMediaPlayer exercise={ex} large />}
+            {ex && (
+              <div className="relative">
+                <ExerciseMediaPlayer exercise={ex} large />
+                <div className="pointer-events-none absolute left-3 top-3 flex flex-wrap gap-1.5">
+                  <span className="inline-flex items-center rounded-full bg-ink/80 px-2.5 py-1 text-xs font-semibold tabular-nums text-canvas backdrop-blur-sm">
+                    {item.sets} × {item.reps}
+                  </span>
+                  {item.restSeconds > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-ink/80 px-2.5 py-1 text-xs font-semibold tabular-nums text-canvas backdrop-blur-sm">
+                      <Clock className="h-3 w-3" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                      {item.restSeconds}s
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
 
-            <Card className="space-y-4 p-4">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <p className="font-display text-xl font-bold tabular-nums text-[#16181C]">
-                  {item.sets} séries × {item.reps}
-                </p>
-                <label className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#dce1de] bg-white px-3 text-sm text-[#16181C]">
-                  <span className="text-[#4a5058]">Carga:</span>
-                  <input
+            <div>
+              <h2 className={`text-2xl font-extrabold tracking-tight ${done ? 'text-success' : 'text-ink'}`}>
+                {ex?.namePt ?? 'Exercício'}
+              </h2>
+              <p className="text-sm text-ink-secondary">
+                {ex?.muscleGroup} · {ex?.equipment}
+              </p>
+              <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm tabular-nums text-ink-secondary">
+                {progress.previousLoadKg !== null && (
+                  <span className="inline-flex items-center gap-1 font-medium text-ink">
+                    <TrendingUp className="h-4 w-4 text-ink-faint" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                    Última carga: {progress.previousLoadKg} kg
+                    {progress.deltaKg !== null && progress.deltaKg !== 0 && (
+                      <span className={(progress.deltaKg ?? 0) > 0 ? 'text-success' : 'text-ink-muted'}>
+                        ({progress.deltaKg > 0 ? '+' : ''}
+                        {progress.deltaKg} kg)
+                      </span>
+                    )}
+                  </span>
+                )}
+                {progress.previousLoadKg !== null && <span aria-hidden="true">·</span>}
+                <label className="inline-flex items-center gap-1.5">
+                  <span>Hoje:</span>
+                  <TextInput
                     type="number"
                     min={0}
                     step={0.5}
@@ -845,117 +875,142 @@ export function StudentWorkoutPage() {
                     onChange={(e) =>
                       setLoadDrafts((prev) => ({ ...prev, [item.id]: Number(e.target.value) }))
                     }
-                    className="w-16 bg-transparent font-semibold tabular-nums focus:outline-none"
+                    className="!w-20 !px-2.5 text-center font-semibold tabular-nums"
                   />
-                  <span className="text-[#4a5058]">kg</span>
+                  <span>kg</span>
                 </label>
-              </div>
+              </p>
+            </div>
 
-              <div>
-                <p className="mb-2 text-xs font-medium text-[#4a5058]">
-                  Séries feitas ({checkedSets.length}/{item.sets}) — toque para marcar
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {Array.from({ length: item.sets }, (_, sIdx) => {
-                    const num = sIdx + 1;
-                    const setChecked = checkedSets.includes(num);
-                    return (
+            <div>
+              <p className="mb-2 text-xs font-medium text-ink-secondary">
+                Séries feitas ({checkedSets.length}/{item.sets})
+              </p>
+              <ul className="space-y-2">
+                {Array.from({ length: item.sets }, (_, sIdx) => {
+                  const num = sIdx + 1;
+                  const setChecked = checkedSets.includes(num);
+                  const isCurrent = currentSet === num;
+                  const load = currentLoad > 0 ? ` · ${currentLoad} kg` : '';
+                  return (
+                    <li
+                      key={`${num}-${setChecked}`}
+                      className={`flex items-center gap-2 rounded-card border p-1.5 transition-colors ${
+                        setChecked
+                          ? 'foc-pop border-success-line bg-success-soft'
+                          : isCurrent
+                            ? 'border-brand-line bg-surface shadow-card'
+                            : 'border-line bg-surface'
+                      }`}
+                    >
                       <button
-                        key={`${num}-${setChecked}`}
                         type="button"
-                        onClick={() => handleToggleSet(item, num)}
+                        aria-label={`S${num}`}
                         aria-pressed={setChecked}
-                        className={`inline-flex min-h-12 min-w-14 items-center justify-center gap-1 rounded-full border-2 px-4 text-sm font-bold tabular-nums transition-colors active:scale-95 ${
-                          setChecked
-                            ? 'foc-pop border-[#0E7482] bg-[#0E7482] text-white'
-                            : 'border-[#c3cbc6] bg-white text-[#16181C] hover:border-[#0E7482]'
-                        }`}
+                        title={`Série ${num} · ${item.reps} reps${load}`}
+                        onClick={() => handleToggleSet(item, num)}
+                        className="flex min-h-12 flex-1 items-center gap-3 rounded-control px-2 text-left focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)] active:scale-[0.99]"
                       >
-                        {setChecked && <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />}
-                        S{num}
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums ${
+                            setChecked ? 'bg-success-fill text-white' : 'bg-surface-sunken text-ink'
+                          }`}
+                        >
+                          {setChecked ? (
+                            <Check className="h-5 w-5" strokeWidth={2.5} aria-hidden="true" />
+                          ) : (
+                            num
+                          )}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={`text-sm font-semibold tabular-nums ${
+                            setChecked ? 'text-success' : 'text-ink'
+                          }`}
+                        >
+                          Série {num} · {item.reps} reps{load}
+                        </span>
                       </button>
-                    );
-                  })}
-                </div>
-              </div>
+                      {isCurrent && (
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          onClick={() => handleToggleSet(item, num)}
+                        >
+                          Marcar feita
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
 
-              {progress.previousLoadKg !== null && (
-                <p
-                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
-                    (progress.deltaKg ?? 0) > 0
-                      ? 'bg-[#e7f5ee] text-[#157F4C]'
-                      : 'bg-[#eef1f0] text-[#4a5058]'
-                  }`}
-                >
-                  <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  Última: {progress.previousLoadKg} kg
-                  {progress.deltaKg !== null && progress.deltaKg !== 0
-                    ? ` (${progress.deltaKg > 0 ? '+' : ''}${progress.deltaKg} kg)`
-                    : ''}
-                </p>
-              )}
-
+            <Card className="space-y-4 p-4">
               {item.notes && (
-                <p className="text-xs text-[#4a5058]">
-                  <strong className="font-semibold text-[#16181C]">Nota do personal:</strong>{' '}
-                  {item.notes}
+                <p className="text-sm text-ink-secondary">
+                  <strong className="font-semibold text-ink">Nota do personal:</strong> {item.notes}
                 </p>
               )}
 
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setShowDetails((v) => !v)}
                 aria-expanded={showDetails}
-                className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-[#0E7482] hover:bg-[#e6f7f9]"
+                className="text-brand-ink"
               >
                 Detalhes
                 {showDetails ? (
-                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                  <ChevronUp className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                 ) : (
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                  <ChevronDown className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                 )}
-              </button>
+              </Button>
 
               {showDetails && (
-                <div className="space-y-4 border-t border-[#eef1f0] pt-4">
+                <div className="space-y-4 border-t border-line pt-4">
                   <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
-                    <label className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[#dce1de] bg-white px-2.5 py-1 text-[#16181C]">
-                      <span className="text-[#4a5058]">Esforço (RPE):</span>
-                      <select
+                    <label className="inline-flex items-center gap-1.5 text-ink-secondary">
+                      <span>Esforço (RPE):</span>
+                      <SelectInput
                         aria-label={`Esforço RPE para ${ex?.namePt ?? 'exercício'}`}
                         value={currentRpe}
                         onChange={(e) =>
                           setRpeDrafts((prev) => ({ ...prev, [item.id]: Number(e.target.value) }))
                         }
-                        className="bg-transparent font-semibold text-[#16181C] focus:outline-none"
+                        className="!w-auto"
                       >
                         {[6, 7, 8, 9, 10].map((n) => (
                           <option key={n} value={n}>
                             {n}/10
                           </option>
                         ))}
-                      </select>
+                      </SelectInput>
                     </label>
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => startRest(item.restSeconds)}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-md border border-[#b7e6ec] bg-[#e6f7f9] px-2.5 py-1 font-medium text-[#0E7482] hover:bg-[#d4f1f5]"
                     >
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Clock className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                       Descanso {item.restSeconds}s
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Chip
+                      active={done}
                       onClick={() => handleToggleCheckin(item)}
-                      aria-pressed={done}
-                      className="min-h-9 rounded-md border border-[#c3cbc6] bg-white px-3 font-medium text-[#16181C] hover:bg-[#eef1f0]"
+                      className="text-xs"
                     >
                       {done ? 'Desmarcar todas as séries' : 'Marcar todas as séries'}
-                    </button>
+                    </Chip>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
+                    <TextInput
                       type="text"
                       value={currentNote}
                       onChange={(e) =>
@@ -963,27 +1018,26 @@ export function StudentWorkoutPage() {
                       }
                       placeholder="Feedback rápido para o personal (ex.: subi carga, fácil, dor leve)..."
                       aria-label={`Observação do aluno para ${ex?.namePt ?? 'exercício'}`}
-                      className="min-h-9 min-w-[200px] flex-1 rounded-md border border-[#dce1de] bg-white px-3 py-1.5 text-xs text-[#16181C] placeholder:text-[#646c75] focus:border-[#0E7482] focus:outline-none"
+                      className="!min-w-[200px] !flex-1 !w-auto"
                     />
                     {done && (
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => persistExerciseCheckin(item, true)}
-                        className="min-h-9 rounded-md border border-[#c3cbc6] bg-white px-3 text-xs font-medium text-[#16181C] hover:bg-[#eef1f0]"
                       >
                         Atualizar registro
-                      </button>
+                      </Button>
                     )}
                   </div>
 
                   {loadHistory.recentEntries.length > 0 && (
-                    <div className="space-y-2 rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-3">
+                    <div className="space-y-2 rounded-control border border-line bg-surface-subtle p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold text-[#16181C]">
-                          Histórico recente de carga
-                        </span>
+                        <span className="font-semibold text-ink">Histórico recente de carga</span>
                         {loadHistory.bestLoadKg !== null && (
-                          <span className="font-semibold tabular-nums text-[#0E7482]">
+                          <span className="font-semibold tabular-nums text-brand-ink">
                             Recorde pessoal: {loadHistory.bestLoadKg} kg
                           </span>
                         )}
@@ -992,10 +1046,10 @@ export function StudentWorkoutPage() {
                         {loadHistory.recentEntries.map((entry, hIdx) => (
                           <div
                             key={`${entry.date}-${hIdx}`}
-                            className="rounded-md border border-[#eef1f0] bg-white px-2.5 py-1.5 text-[11px] tabular-nums"
+                            className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-[11px] tabular-nums"
                           >
-                            <span className="font-semibold text-[#16181C]">{entry.loadKg} kg</span>{' '}
-                            <span className="text-[#4a5058]">
+                            <span className="font-semibold text-ink">{entry.loadKg} kg</span>{' '}
+                            <span className="text-ink-secondary">
                               ({entry.reps}) · {formatDatePtBr(entry.date)}
                             </span>
                           </div>
@@ -1007,22 +1061,22 @@ export function StudentWorkoutPage() {
                   {ex && (
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#16181C]">
-                          <ListOrdered className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
+                        <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink">
+                          <ListOrdered className="h-4 w-4 text-brand-ink" strokeWidth={ICON_STROKE} aria-hidden="true" />
                           Como executar
                         </h4>
-                        <ol className="list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-[#4a5058]">
+                        <ol className="list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-ink-secondary">
                           {ex.stepsPt.map((step, sIdx) => (
                             <li key={sIdx}>{step}</li>
                           ))}
                         </ol>
                       </div>
                       <div className="space-y-1.5">
-                        <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#9A5B00]">
-                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-warning">
+                          <AlertTriangle className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                           Erros comuns
                         </h4>
-                        <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-[#4a5058]">
+                        <ul className="list-disc space-y-1.5 pl-4 text-xs leading-relaxed text-ink-secondary">
                           {ex.commonMistakesPt.map((mistake, mIdx) => (
                             <li key={mIdx}>{mistake}</li>
                           ))}
@@ -1038,35 +1092,40 @@ export function StudentWorkoutPage() {
               <Button
                 type="button"
                 variant="secondary"
+                size="lg"
                 disabled={focusIndex === 0}
                 onClick={() => goTo(focusIndex - 1)}
-                className="min-h-14 flex-1"
+                className="flex-1"
               >
-                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                <ChevronLeft className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
                 Anterior
               </Button>
-              {isLast ? (
-                <Button
-                  type="button"
-                  variant="primary"
-                  disabled={finishing}
-                  onClick={finishWorkout}
-                  className="min-h-14 flex-1"
-                >
-                  <Flag className="h-5 w-5" aria-hidden="true" />
-                  {finishing ? 'Salvando...' : 'Concluir treino'}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() => goTo(focusIndex + 1)}
-                  className="min-h-14 flex-1"
-                >
-                  Próximo
-                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                </Button>
-              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                disabled={isLast}
+                onClick={() => goTo(focusIndex + 1)}
+                className="flex-1"
+              >
+                Próximo
+                <ChevronRight className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
+              </Button>
+            </div>
+
+            {/* Rodapé fixo: Concluir treino sempre à mão, acima da barra inferior */}
+            <div className="sticky bottom-16 z-20 -mx-4 border-t border-line bg-surface px-4 py-3 shadow-raised md:bottom-0 md:mx-0 md:rounded-card md:border">
+              <Button
+                type="button"
+                variant={daySets.total > 0 && daySets.done >= daySets.total ? 'success' : 'primary'}
+                size="lg"
+                loading={finishing}
+                onClick={finishWorkout}
+                className="w-full"
+              >
+                {!finishing && <Flag className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />}
+                {finishing ? 'Salvando...' : 'Concluir treino'}
+              </Button>
             </div>
           </section>
         );
@@ -1074,24 +1133,24 @@ export function StudentWorkoutPage() {
 
       {/* Treino concluído: resumo + compartilhar */}
       {activeDay && mode === 'done' && (
-        <Card as="section" className="foc-enter space-y-4 p-6 text-center">
-          <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#e6f7f9] text-[#0E7482]">
-            <Trophy className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+        <Card as="section" className="foc-enter space-y-5 p-6 text-center">
+          <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-success-soft text-success">
+            <Trophy className="h-7 w-7" strokeWidth={ICON_STROKE} aria-hidden="true" />
           </span>
-          <h2 className="font-display text-2xl font-bold text-[#16181C]">Treino concluído</h2>
+          <h2 className="text-2xl font-extrabold tracking-tight text-ink">Treino concluído</h2>
           <div className="grid grid-cols-3 gap-2" aria-hidden="true">
             {[
               { n: dayStats.totalSets, l: 'séries' },
               { n: dayStats.completedCount, l: 'exercícios' },
               { n: durationMinutes > 0 ? `${durationMinutes} min` : '-', l: 'duração' },
             ].map((x) => (
-              <div key={x.l} className="rounded-xl bg-[#f7f8f7] px-2 py-3">
-                <p className="font-display text-2xl font-bold tabular-nums text-[#16181C]">{x.n}</p>
-                <p className="text-xs text-[#4a5058]">{x.l}</p>
+              <div key={x.l} className="rounded-card bg-surface-subtle px-2 py-4">
+                <p className="text-3xl font-extrabold tabular-nums leading-none text-ink">{x.n}</p>
+                <p className="mt-1.5 text-xs text-ink-secondary">{x.l}</p>
               </div>
             ))}
           </div>
-          <p className="text-sm tabular-nums text-[#4a5058]">
+          <p className="text-sm tabular-nums text-ink-secondary">
             {dayStats.completedCount}/{dayStats.totalCount} exercícios · {dayStats.totalSets} séries
             {dayStats.totalVolumeKg > 0
               ? ` · ${dayStats.totalVolumeKg.toLocaleString('pt-BR')} kg movidos`
@@ -1099,16 +1158,15 @@ export function StudentWorkoutPage() {
             {durationMinutes > 0 ? ` · ${durationMinutes} min` : ''}
           </p>
           {dayStats.bestHighlight && (
-            <p className="text-sm font-semibold text-[#157F4C]">{dayStats.bestHighlight}</p>
+            <p className="text-sm font-semibold text-success">{dayStats.bestHighlight}</p>
           )}
           <div className="flex flex-wrap justify-center gap-3 pt-1">
             <Button
               type="button"
               variant="dark"
               onClick={() => setShowSharePanel((prev) => !prev)}
-              className="min-h-12 px-5"
             >
-              <Share2 className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+              <Share2 className="h-4 w-4 text-brand" strokeWidth={ICON_STROKE} aria-hidden="true" />
               {showSharePanel ? 'Ocultar card' : 'Compartilhar treino'}
             </Button>
             <Button
@@ -1118,7 +1176,6 @@ export function StudentWorkoutPage() {
                 setShowSharePanel(false);
                 setMode('home');
               }}
-              className="min-h-12 px-5"
             >
               Voltar ao início
             </Button>
@@ -1130,10 +1187,8 @@ export function StudentWorkoutPage() {
       <Card as="section" className="space-y-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-base font-bold text-[#16181C]">
-              Avaliar meu personal trainer
-            </h2>
-            <p className="text-xs text-[#4a5058]">
+            <h2 className="text-base font-bold text-ink">Avaliar meu personal trainer</h2>
+            <p className="text-xs text-ink-secondary">
               Sua avaliação ajuda outros alunos a encontrarem um bom profissional no diretório FOC
               Forma.
             </p>
@@ -1141,10 +1196,10 @@ export function StudentWorkoutPage() {
           <Button
             type="button"
             variant="secondary"
+            size="sm"
             onClick={() => setShowReviewBox((prev) => !prev)}
-            className="min-h-10 text-xs"
           >
-            <Star className="h-3.5 w-3.5 text-[#9A5B00]" aria-hidden="true" />
+            <Star className="h-4 w-4 text-warning" strokeWidth={ICON_STROKE} aria-hidden="true" />
             {showReviewBox ? 'Fechar avaliação' : 'Deixar avaliação'}
           </Button>
         </div>
@@ -1173,7 +1228,7 @@ export function StudentWorkoutPage() {
                 setSavingReview(false);
               }
             }}
-            className="space-y-3 border-t border-[#eef1f0] pt-3"
+            className="space-y-3 border-t border-line pt-3"
           >
             <div className="flex items-center gap-1.5">
               {[1, 2, 3, 4, 5].map((star) => (
@@ -1182,37 +1237,33 @@ export function StudentWorkoutPage() {
                   type="button"
                   onClick={() => setReviewRating(star)}
                   aria-label={`Nota ${star} de 5`}
-                  className={`inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-colors ${
+                  className={`inline-flex h-11 w-11 items-center justify-center rounded-control border transition-colors focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)] ${
                     star <= reviewRating
-                      ? 'border-[#f2d6a6] bg-[#fef4e4] text-[#9A5B00]'
-                      : 'border-[#dce1de] bg-white text-[#9ea6b2]'
+                      ? 'border-warning-line bg-warning-soft text-warning'
+                      : 'border-border bg-surface text-ink-faint'
                   }`}
                 >
                   <Star
                     className={`h-4 w-4 ${star <= reviewRating ? 'fill-current' : ''}`}
+                    strokeWidth={ICON_STROKE}
                     aria-hidden="true"
                   />
                 </button>
               ))}
-              <span className="ml-2 text-xs font-semibold text-[#16181C] tabular-nums">
+              <span className="ml-2 text-xs font-semibold text-ink tabular-nums">
                 {reviewRating}.0 / 5
               </span>
             </div>
 
-            <textarea
+            <TextArea
               rows={2}
               value={reviewComment}
               onChange={(e) => setReviewComment(e.target.value)}
               placeholder="Conte como está sendo o acompanhamento (opcional)..."
-              className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-xs text-[#16181C] focus:border-[#0E7482] focus:outline-none"
+              aria-label="Comentário sobre o personal"
             />
             <div className="flex justify-end">
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={savingReview}
-                className="min-h-10 text-xs"
-              >
+              <Button type="submit" variant="primary" size="sm" loading={savingReview}>
                 {savingReview ? 'Enviando...' : 'Publicar avaliação'}
               </Button>
             </div>

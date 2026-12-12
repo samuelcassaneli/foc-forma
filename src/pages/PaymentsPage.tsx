@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { LinkButton } from '../components/shared/LinkButton';
 import {
   AlertCircle,
   CheckCircle2,
@@ -20,7 +21,7 @@ import type {
   Student,
   StudentPayment,
 } from '../types/domain';
-import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../components/ui';
+import { Card, Button, Field, formatDatePtBr, StatusBadge, TextInput, SelectInput, Chip, EmptyState } from '../components/ui';
 import { currentMonthIsoLocal, todayIsoLocal } from '../lib/dates';
 
 function formatBrl(cents: number): string {
@@ -220,13 +221,13 @@ export function PaymentsPage() {
   if (user?.selfCoached) {
     return (
       <div className="space-y-4">
-        <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
           Meus Pagamentos
         </h1>
-        <p className="rounded-xl border border-[#dce1de] bg-white p-5 text-sm text-[#4a5058]">
+        <Card className="p-5 text-sm text-ink-secondary">
           Sem cobrança: você é o seu próprio personal. Mensalidades aparecem aqui só quando outro
           personal acompanha você.
-        </p>
+        </Card>
       </div>
     );
   }
@@ -235,10 +236,10 @@ export function PaymentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             {isTrainer ? 'Gestão de Pagamentos' : 'Meus Pagamentos'}
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-ink-secondary">
             {isTrainer
               ? 'Controle quem pagou, quem está em dia e quem está inadimplente, com Pix e link para o aluno pagar no app.'
               : 'Acompanhe suas mensalidades, copie a chave Pix ou pague pelo link do seu personal.'}
@@ -278,7 +279,7 @@ export function PaymentsPage() {
       {migrationWarning && (
         <div
           role="alert"
-          className="rounded-xl border border-[#f2d6a6] bg-[#fef4e4] p-4 text-sm text-[#9A5B00]"
+          className="rounded-card border border-warning-line bg-warning-soft p-4 text-sm text-warning"
         >
           <p className="font-semibold">Ação pendente no banco Supabase</p>
           <p className="mt-1 text-xs">{migrationWarning}</p>
@@ -291,33 +292,33 @@ export function PaymentsPage() {
           aria-label="Resumo financeiro"
           className="grid grid-cols-1 gap-3 sm:grid-cols-3 tabular-nums"
         >
-          <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
+          <Card className="p-4">
+            <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
               <span>Recebido (em dia)</span>
-              <CheckCircle2 className="h-4 w-4 text-[#157F4C]" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
             </div>
-            <p className="mt-2 font-display text-2xl font-bold text-[#157F4C]">
+            <p className="mt-2 font-display text-2xl font-bold text-success">
               {formatBrl(summary.paidCents)}
             </p>
-          </div>
-          <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
+          </Card>
+          <Card className="p-4">
+            <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
               <span>A vencer / Aguardando</span>
-              <Clock className="h-4 w-4 text-[#9A5B00]" aria-hidden="true" />
+              <Clock className="h-4 w-4 text-warning" aria-hidden="true" />
             </div>
-            <p className="mt-2 font-display text-2xl font-bold text-[#16181C]">
+            <p className="mt-2 font-display text-2xl font-bold text-ink">
               {formatBrl(summary.openCents)}
             </p>
-          </div>
-          <div className="rounded-xl border border-[#dce1de] bg-white p-4">
-            <div className="flex items-center justify-between text-xs font-medium text-[#4a5058]">
+          </Card>
+          <Card className="p-4">
+            <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
               <span>Inadimplentes ({summary.overdueCount})</span>
-              <AlertCircle className="h-4 w-4 text-[#B92B27]" aria-hidden="true" />
+              <AlertCircle className="h-4 w-4 text-danger" aria-hidden="true" />
             </div>
-            <p className="mt-2 font-display text-2xl font-bold text-[#B92B27]">
+            <p className="mt-2 font-display text-2xl font-bold text-danger">
               {formatBrl(summary.overdueCents)}
             </p>
-          </div>
+          </Card>
         </section>
       )}
 
@@ -331,27 +332,23 @@ export function PaymentsPage() {
 
       {/* Formulário Nova Cobrança (Personal) */}
       {isTrainer && showForm && students.length > 0 && (
-        <form
-          onSubmit={handleCreate}
-          className="rounded-xl border border-[#c3cbc6] bg-white p-6 space-y-4"
-        >
-          <h2 className="font-display text-lg font-bold text-[#16181C]">
+        <Card as="form" onSubmit={handleCreate} className="p-6 space-y-4 border-border-strong!">
+          <h2 className="font-display text-lg font-bold text-ink">
             Lançar mensalidade / cobrança
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Field label="Aluno" htmlFor="pay-student">
-              <select
+              <SelectInput
                 id="pay-student"
                 value={studentId}
                 onChange={(e) => setStudentId(e.target.value)}
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
               >
                 {students.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.fullName}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </Field>
             <Field label="Mês de referência" htmlFor="pay-month">
               <TextInput
@@ -420,7 +417,7 @@ export function PaymentsPage() {
               {saving ? 'Salvando...' : 'Gerar cobrança'}
             </Button>
           </div>
-        </form>
+        </Card>
       )}
 
       {/* Filtros de status */}
@@ -435,18 +432,9 @@ export function PaymentsPage() {
               ['pago', 'Em dia'],
             ] as Array<['todos' | PaymentStatus, string]>
           ).map(([st, label]) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setFilterStatus(st)}
-              className={`min-h-9 rounded-lg border px-3 text-xs font-medium transition-colors ${
-                filterStatus === st
-                  ? 'border-[#16181C] bg-[#16181C] text-white'
-                  : 'border-[#dce1de] bg-white text-[#4a5058] hover:border-[#0E7482]'
-              }`}
-            >
+            <Chip key={st} active={filterStatus === st} onClick={() => setFilterStatus(st)}>
               {label}
-            </button>
+            </Chip>
           ))}
         </div>
       )}
@@ -454,19 +442,15 @@ export function PaymentsPage() {
       {/* Lista de cobranças */}
       {!loading && !migrationWarning && (isTrainer ? students.length > 0 : true) && (
         filteredPayments.length === 0 ? (
-          <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
-            <CreditCard className="mx-auto h-6 w-6 text-[#646c75]" aria-hidden="true" />
-            <p className="mt-2 text-sm font-semibold text-[#16181C]">
-              Nenhuma cobrança encontrada
-            </p>
-            <p className="mt-1 text-xs text-[#4a5058]">
+          <Card className="px-5">
+<EmptyState icon={CreditCard} title={<>Nenhuma cobrança encontrada</>} description={<>
               {isTrainer
                 ? 'Clique em "Nova cobrança" para lançar a mensalidade de um aluno.'
                 : 'Nenhuma mensalidade pendente ou registrada no momento.'}
-            </p>
-          </div>
+            </>} />
+</Card>
         ) : (
-          <div className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+          <Card className="divide-y divide-border">
             {filteredPayments.map((payment) => {
               const meta = STATUS_META[payment.status];
               return (
@@ -476,27 +460,27 @@ export function PaymentsPage() {
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-base font-bold text-[#16181C]">
+                      <h2 className="font-display text-base font-bold text-ink">
                         {isTrainer
                           ? `${studentNameById.get(payment.studentId) ?? 'Aluno'} · ${payment.description}`
                           : payment.description}
                       </h2>
                       <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
                     </div>
-                    <p className="text-sm font-semibold text-[#16181C] tabular-nums">
+                    <p className="text-sm font-semibold text-ink tabular-nums">
                       {formatBrl(payment.amountCents)}{' '}
-                      <span className="text-xs font-normal text-[#4a5058]">
+                      <span className="text-xs font-normal text-ink-secondary">
                         · Vencimento: {formatDatePtBr(payment.dueDate)} · Ref. {payment.referenceMonth}
                       </span>
                     </p>
                     {payment.paidAt && (
-                      <p className="text-xs text-[#157F4C]">
+                      <p className="text-xs text-success">
                         Confirmado em {formatDatePtBr(payment.paidAt)}
                         {payment.paymentMethod ? ` (${payment.paymentMethod.toUpperCase()})` : ''}
                       </p>
                     )}
                     {payment.receiptNote && (
-                      <p className="text-xs text-[#4a5058] italic">
+                      <p className="text-xs text-ink-secondary italic">
                         Comprovante / nota: {payment.receiptNote}
                       </p>
                     )}
@@ -528,20 +512,15 @@ export function PaymentsPage() {
                             onClick={() => handleCopyPix(payment.pixKey!)}
                             className="min-h-10 px-3 text-xs"
                           >
-                            <Copy className="h-3.5 w-3.5 text-[#35C8D8]" aria-hidden="true" />
+                            <Copy className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
                             Copiar chave Pix
                           </Button>
                         )}
                         {payment.checkoutUrl && (
-                          <a
-                            href={payment.checkoutUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#0E7482] px-3.5 text-xs font-medium text-white hover:bg-[#0b616d]"
-                          >
+                          <LinkButton variant="primary" href={payment.checkoutUrl} target="_blank" rel="noreferrer">
                             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                             Pagar pelo link
-                          </a>
+                          </LinkButton>
                         )}
                       </div>
 
@@ -558,7 +537,7 @@ export function PaymentsPage() {
                             }
                             placeholder="Ex.: Pix enviado às 14h (opcional)"
                             aria-label="Observação do pagamento"
-                            className="min-h-9 rounded-md border border-[#c3cbc6] bg-white px-2.5 py-1 text-xs text-[#16181C]"
+                            className="min-h-9 rounded-control border border-border-strong bg-surface px-2.5 py-1 text-xs text-ink"
                           />
                           <Button
                             type="button"
@@ -577,7 +556,7 @@ export function PaymentsPage() {
                 </article>
               );
             })}
-          </div>
+          </Card>
         )
       )}
     </div>

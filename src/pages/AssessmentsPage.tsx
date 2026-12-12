@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   Camera,
   CheckCircle2,
+  ClipboardCheck,
   FileDown,
   Lock,
   Plus,
@@ -30,7 +31,18 @@ import type {
   Skinfolds,
   Student,
 } from '../types/domain';
-import { Button, Field, formatDatePtBr, StatusBadge, TextInput } from '../components/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  formatDatePtBr,
+  ICON_STROKE,
+  SelectInput,
+  StatusBadge,
+  TextArea,
+  TextInput,
+} from '../components/ui';
 import { todayIsoLocal } from '../lib/dates';
 
 export function AssessmentsPage() {
@@ -218,10 +230,10 @@ export function AssessmentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold text-ink sm:text-3xl">
             {isTrainer ? 'Avaliação Física Completa' : 'Minhas Avaliações Físicas'}
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-ink-secondary">
             {isTrainer
               ? 'Anamnese, circunferências, protocolo Jackson & Pollock (3 ou 7 dobras), fotos autorizadas e relatório PDF.'
               : 'Resultados da sua composição corporal, comparação histórica e relatório PDF para download.'}
@@ -231,17 +243,17 @@ export function AssessmentsPage() {
         {isTrainer && (
           <Button
             type="button"
-            variant={showForm ? 'secondary' : 'dark'}
+            variant={showForm ? 'secondary' : 'primary'}
             onClick={handleToggleNewAssessment}
           >
             {showForm ? (
               <>
-                <X className="h-4 w-4" aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                 Fechar formulário
               </>
             ) : (
               <>
-                <Plus className="h-4 w-4" aria-hidden="true" />
+                <Plus className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                 Nova avaliação
               </>
             )}
@@ -262,21 +274,20 @@ export function AssessmentsPage() {
       {isTrainer && students.length > 0 && (
         <div className="max-w-md">
           <Field label="Selecionar aluno" htmlFor="ass-student">
-            <select
+            <SelectInput
               id="ass-student"
               value={selectedStudentId}
               onChange={(e) => {
                 setSelectedStudentId(e.target.value);
                 setSearchParams({ aluno: e.target.value });
               }}
-              className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
             >
               {students.map((st) => (
                 <option key={st.id} value={st.id}>
                   {st.fullName} ({st.sex === 'F' ? 'Feminino' : 'Masculino'})
                 </option>
               ))}
-            </select>
+            </SelectInput>
           </Field>
         </div>
       )}
@@ -284,7 +295,7 @@ export function AssessmentsPage() {
       {feedback && (
         <div
           role="status"
-          className="inline-flex w-full items-center gap-2 rounded-lg border border-[#bde4d0] bg-[#e7f5ee] px-4 py-3 text-sm text-[#157F4C]"
+          className="inline-flex w-full items-center gap-2 rounded-control border border-success-line bg-success-soft px-4 py-3 text-sm text-success"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {feedback}
@@ -295,18 +306,18 @@ export function AssessmentsPage() {
       {isTrainer && showForm && selectedStudent && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-xl border border-[#c3cbc6] bg-white p-6 space-y-6"
+          className="foc-enter space-y-6 rounded-card border border-line bg-surface p-5 shadow-card sm:p-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef1f0] pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
             <div>
-              <h2 className="font-display text-lg font-bold text-[#16181C]">
+              <h2 className="font-display text-lg font-bold text-ink">
                 Nova avaliação — {selectedStudent.fullName}
               </h2>
-              <p className="text-xs text-[#4a5058]">
+              <p className="text-xs text-ink-secondary">
                 {formatAgeSex(selectedStudent.birthDate, selectedStudent.sex, assessedAt)}
               </p>
               {missingBirthSex && (
-                <p role="alert" className="mt-2 rounded-lg bg-[#fef4e4] p-2 text-xs text-[#9A5B00]">
+                <p role="alert" className="mt-2 rounded-control bg-warning-soft p-2 text-xs text-warning">
                   Falta a data de nascimento ou o sexo (ou a data está incorreta). O aluno informa no
                   onboarding dele; sem
                   esses dados não dá para calcular a composição corporal.
@@ -332,15 +343,14 @@ export function AssessmentsPage() {
               />
             </Field>
             <Field label="Protocolo de dobras" htmlFor="ass-protocol">
-              <select
+              <SelectInput
                 id="ass-protocol"
                 value={protocol}
                 onChange={(e) => setProtocol(e.target.value as AssessmentProtocol)}
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
               >
                 <option value="pollock_3">Jackson &amp; Pollock 3 dobras</option>
                 <option value="pollock_7">Jackson &amp; Pollock 7 dobras</option>
-              </select>
+              </SelectInput>
             </Field>
             <Field label="Peso (kg)" htmlFor="ass-weight">
               <TextInput
@@ -369,8 +379,8 @@ export function AssessmentsPage() {
           </div>
 
           {/* 2. Anamnese */}
-          <div className="space-y-3 border-t border-[#eef1f0] pt-4">
-            <h3 className="font-display text-sm font-bold text-[#16181C]">Anamnese</h3>
+          <div className="space-y-3 border-t border-line pt-4">
+            <h3 className="font-display text-sm font-bold text-ink">Anamnese</h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Objetivos" htmlFor="an-goals">
                 <TextInput id="an-goals" value={goals} onChange={(e) => setGoals(e.target.value)} />
@@ -390,7 +400,7 @@ export function AssessmentsPage() {
                 />
               </Field>
               <Field label="Nível atual de atividade" htmlFor="an-lvl">
-                <select
+                <SelectInput
                   id="an-lvl"
                   value={activityLevel}
                   onChange={(e) =>
@@ -398,13 +408,12 @@ export function AssessmentsPage() {
                       e.target.value as PhysicalAssessment['anamnesis']['activityLevel']
                     )
                   }
-                  className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
                 >
                   <option value="Sedentário">Sedentário</option>
                   <option value="Iniciante">Iniciante</option>
                   <option value="Intermediário">Intermediário</option>
                   <option value="Avançado">Avançado</option>
-                </select>
+                </SelectInput>
               </Field>
               <Field label="Horas médias de sono" htmlFor="an-sleep">
                 <TextInput
@@ -418,12 +427,12 @@ export function AssessmentsPage() {
                 />
               </Field>
               <div className="flex items-end pb-2">
-                <label className="inline-flex items-center gap-2 text-sm text-[#16181C]">
+                <label className="inline-flex items-center gap-2 text-sm text-ink">
                   <input
                     type="checkbox"
                     checked={parqCleared}
                     onChange={(e) => setParqCleared(e.target.checked)}
-                    className="h-4 w-4 accent-[#0E7482]"
+                    className="h-4 w-4 accent-brand-ink"
                   />
                   PAR-Q sem restrição para exercício
                 </label>
@@ -432,8 +441,8 @@ export function AssessmentsPage() {
           </div>
 
           {/* 3. Dobras Cutâneas (dinâmicas por protocolo + sexo) */}
-          <div className="space-y-3 border-t border-[#eef1f0] pt-4">
-            <h3 className="font-display text-sm font-bold text-[#16181C]">
+          <div className="space-y-3 border-t border-line pt-4">
+            <h3 className="font-display text-sm font-bold text-ink">
               Dobras Cutâneas ({protocol === 'pollock_7' ? '7 dobras' : '3 dobras'})
             </h3>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -460,8 +469,8 @@ export function AssessmentsPage() {
           </div>
 
           {/* 4. Circunferências */}
-          <div className="space-y-3 border-t border-[#eef1f0] pt-4">
-            <h3 className="font-display text-sm font-bold text-[#16181C]">Circunferências (cm)</h3>
+          <div className="space-y-3 border-t border-line pt-4">
+            <h3 className="font-display text-sm font-bold text-ink">Circunferências (cm)</h3>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {(
                 [
@@ -498,36 +507,36 @@ export function AssessmentsPage() {
 
           {/* Prévia em Tempo Real da Composição Corporal */}
           {livePreview && (
-            <div className="rounded-xl bg-[#16181C] p-4 text-[#f7f8f7]">
-              <p className="text-xs font-medium text-[#35C8D8]">
+            <div className="rounded-card bg-ink p-4 text-canvas">
+              <p className="text-xs font-medium text-brand">
                 Prévia calculada em tempo real (Siri + Jackson &amp; Pollock)
               </p>
               <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4 tabular-nums">
                 <div>
-                  <p className="text-xs text-[#9ea6b2]">IMC</p>
+                  <p className="text-xs text-ink-faint">IMC</p>
                   <p className="font-display text-xl font-bold">{livePreview.bmi}</p>
-                  <p className="text-[11px] text-[#c9cfd8]">{livePreview.bmiClassification}</p>
+                  <p className="text-[11px] text-ink-faint">{livePreview.bmiClassification}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#9ea6b2]">% de Gordura</p>
-                  <p className="font-display text-xl font-bold text-[#35C8D8]">
+                  <p className="text-xs text-ink-faint">% de Gordura</p>
+                  <p className="font-display text-xl font-bold text-brand">
                     {livePreview.bodyFatPercent}%
                   </p>
-                  <p className="text-[11px] text-[#c9cfd8]">{livePreview.bodyFatClassification}</p>
+                  <p className="text-[11px] text-ink-faint">{livePreview.bodyFatClassification}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#9ea6b2]">Massa Magra</p>
+                  <p className="text-xs text-ink-faint">Massa Magra</p>
                   <p className="font-display text-xl font-bold">{livePreview.leanMassKg} kg</p>
-                  <p className="text-[11px] text-[#c9cfd8]">
+                  <p className="text-[11px] text-ink-faint">
                     Gorda: {livePreview.fatMassKg} kg
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-[#9ea6b2]">Relação Cintura/Quadril</p>
+                  <p className="text-xs text-ink-faint">Relação Cintura/Quadril</p>
                   <p className="font-display text-xl font-bold">
                     {livePreview.waistHipRatio ?? '—'}
                   </p>
-                  <p className="text-[11px] text-[#c9cfd8]">
+                  <p className="text-[11px] text-ink-faint">
                     Risco: {livePreview.waistHipRisk ?? '—'}
                   </p>
                 </div>
@@ -536,13 +545,13 @@ export function AssessmentsPage() {
           )}
 
           {/* 5. Fotos de Evolução (Guarda LGPD) */}
-          <div className="space-y-3 border-t border-[#eef1f0] pt-4">
-            <h3 className="flex items-center gap-2 font-display text-sm font-bold text-[#16181C]">
-              <Camera className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+          <div className="space-y-3 border-t border-line pt-4">
+            <h3 className="flex items-center gap-2 font-display text-sm font-bold text-ink">
+              <Camera className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               Fotos de Evolução (LGPD)
             </h3>
             {!selectedStudent.lgpdPhotoConsent ? (
-              <div className="flex items-start gap-3 rounded-lg border border-[#f2d6a6] bg-[#fef4e4] p-4 text-xs text-[#9A5B00]">
+              <div className="flex items-start gap-3 rounded-control border border-warning-line bg-warning-soft p-4 text-xs text-warning">
                 <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">Envio de fotos bloqueado por privacidade (LGPD)</p>
@@ -558,12 +567,12 @@ export function AssessmentsPage() {
                 {(['frente', 'lateral', 'costas'] as PhotoAngle[]).map((angle) => (
                   <label
                     key={angle}
-                    className="flex min-h-14 cursor-pointer flex-col justify-center rounded-lg border border-dashed border-[#c3cbc6] bg-[#f7f8f7] px-3.5 py-2.5 text-xs hover:border-[#0E7482]"
+                    className="flex min-h-14 cursor-pointer flex-col justify-center rounded-control border border-dashed border-border-strong bg-surface-subtle px-3.5 py-2.5 text-xs hover:border-brand-ink"
                   >
-                    <span className="font-semibold capitalize text-[#16181C]">
+                    <span className="font-semibold capitalize text-ink">
                       Foto — {angle}
                     </span>
-                    <span className="truncate text-[#4a5058]">
+                    <span className="truncate text-ink-secondary">
                       {photoFiles[angle]?.name || 'Selecionar imagem (opcional)'}
                     </span>
                     <input
@@ -585,19 +594,18 @@ export function AssessmentsPage() {
 
           {/* 6. Recomendações */}
           <Field label="Recomendações do personal para o relatório PDF" htmlFor="ass-rec">
-            <textarea
+            <TextArea
               id="ass-rec"
               rows={3}
               required
               value={recommendations}
               onChange={(e) => setRecommendations(e.target.value)}
               placeholder="Descreva prioridades de treino, progressão de carga e orientações até a próxima reavaliação..."
-              className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2.5 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
             />
           </Field>
 
           {error && (
-            <p role="alert" className="rounded-lg bg-[#fdecec] px-3.5 py-2.5 text-sm text-[#B92B27]">
+            <p role="alert" className="rounded-control bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
               {error}
             </p>
           )}
@@ -615,16 +623,17 @@ export function AssessmentsPage() {
 
       {/* Histórico de Avaliações */}
       {isTrainer && students.length === 0 ? null : assessments.length === 0 ? (
-        <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
-          <p className="text-sm font-semibold text-[#16181C]">
-            Nenhuma avaliação física registrada ainda.
-          </p>
-          <p className="mt-1 text-xs text-[#4a5058]">
-            {isTrainer
-              ? 'Clique em "Nova avaliação" para registrar anamnese, dobras cutâneas e gerar o primeiro relatório PDF.'
-              : 'Assim que seu personal registrar sua avaliação física, os resultados e o PDF aparecerão aqui.'}
-          </p>
-        </div>
+        <Card className="px-4 py-6">
+          <EmptyState
+            icon={ClipboardCheck}
+            title="Nenhuma avaliação física registrada ainda."
+            description={
+              isTrainer
+                ? 'Clique em "Nova avaliação" para registrar anamnese, dobras cutâneas e gerar o primeiro relatório PDF.'
+                : 'Assim que seu personal registrar sua avaliação física, os resultados e o PDF aparecerão aqui.'
+            }
+          />
+        </Card>
       ) : (
         <div className="space-y-4">
           {assessments.map((assessment, idx) => {
@@ -633,12 +642,12 @@ export function AssessmentsPage() {
             return (
               <article
                 key={assessment.id}
-                className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4"
+                className="space-y-4 rounded-card border border-line bg-surface p-5 shadow-card"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#eef1f0] pb-4">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-lg font-bold text-[#16181C]">
+                      <h2 className="font-display text-lg font-bold text-ink">
                         Avaliação de {formatDatePtBr(assessment.assessedAt)}
                       </h2>
                       <StatusBadge tone="brand">
@@ -646,7 +655,7 @@ export function AssessmentsPage() {
                       </StatusBadge>
                       {idx === 0 && <StatusBadge tone="success">Mais recente</StatusBadge>}
                     </div>
-                    <p className="mt-0.5 text-xs text-[#4a5058]">
+                    <p className="mt-0.5 text-xs text-ink-secondary">
                       Nível: {assessment.anamnesis.activityLevel} · Sono:{' '}
                       {assessment.anamnesis.sleepHours}h · PAR-Q:{' '}
                       {assessment.anamnesis.parqCleared ? 'Liberado' : 'Atenção'}
@@ -666,25 +675,25 @@ export function AssessmentsPage() {
 
                 {/* Indicadores da avaliação com variação vs anterior */}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 tabular-nums">
-                  <div className="rounded-lg bg-[#f7f8f7] p-3 border border-[#eef1f0]">
-                    <p className="text-xs text-[#4a5058]">Peso</p>
-                    <p className="mt-1 font-display text-xl font-bold text-[#16181C]">
+                  <div className="rounded-control border border-line bg-surface-subtle p-3">
+                    <p className="text-xs text-ink-secondary">Peso</p>
+                    <p className="mt-1 font-display text-xl font-bold text-ink">
                       {assessment.weightKg.toFixed(1)} kg
                     </p>
                     {delta && (
-                      <p className="text-xs text-[#0E7482]">
+                      <p className="text-xs text-brand-ink">
                         {delta.weightDeltaKg > 0 ? '+' : ''}
                         {delta.weightDeltaKg} kg vs anterior
                       </p>
                     )}
                   </div>
 
-                  <div className="rounded-lg bg-[#f7f8f7] p-3 border border-[#eef1f0]">
-                    <p className="text-xs text-[#4a5058]">Gordura corporal</p>
-                    <p className="mt-1 font-display text-xl font-bold text-[#16181C]">
+                  <div className="rounded-control border border-line bg-surface-subtle p-3">
+                    <p className="text-xs text-ink-secondary">Gordura corporal</p>
+                    <p className="mt-1 font-display text-xl font-bold text-ink">
                       {assessment.composition.bodyFatPercent.toFixed(1)}%
                     </p>
-                    <p className="text-xs text-[#4a5058]">
+                    <p className="text-xs text-ink-secondary">
                       {assessment.composition.bodyFatClassification}
                       {delta
                         ? ` (${delta.bodyFatDeltaPercent > 0 ? '+' : ''}${delta.bodyFatDeltaPercent} pp)`
@@ -692,34 +701,34 @@ export function AssessmentsPage() {
                     </p>
                   </div>
 
-                  <div className="rounded-lg bg-[#f7f8f7] p-3 border border-[#eef1f0]">
-                    <p className="text-xs text-[#4a5058]">Massa magra</p>
-                    <p className="mt-1 font-display text-xl font-bold text-[#16181C]">
+                  <div className="rounded-control border border-line bg-surface-subtle p-3">
+                    <p className="text-xs text-ink-secondary">Massa magra</p>
+                    <p className="mt-1 font-display text-xl font-bold text-ink">
                       {assessment.composition.leanMassKg.toFixed(1)} kg
                     </p>
                     {delta && (
-                      <p className="text-xs text-[#157F4C]">
+                      <p className="text-xs text-success">
                         {delta.leanMassDeltaKg > 0 ? '+' : ''}
                         {delta.leanMassDeltaKg} kg vs anterior
                       </p>
                     )}
                   </div>
 
-                  <div className="rounded-lg bg-[#f7f8f7] p-3 border border-[#eef1f0]">
-                    <p className="text-xs text-[#4a5058]">IMC / Cintura</p>
-                    <p className="mt-1 font-display text-xl font-bold text-[#16181C]">
+                  <div className="rounded-control border border-line bg-surface-subtle p-3">
+                    <p className="text-xs text-ink-secondary">IMC / Cintura</p>
+                    <p className="mt-1 font-display text-xl font-bold text-ink">
                       {assessment.composition.bmi.toFixed(1)}
                     </p>
-                    <p className="text-xs text-[#4a5058]">
+                    <p className="text-xs text-ink-secondary">
                       Cintura: {assessment.circumferences.waistCm ?? '—'} cm
                     </p>
                   </div>
                 </div>
 
                 {/* Recomendações do personal */}
-                <div className="rounded-lg bg-[#f7f8f7] p-3.5 text-xs text-[#16181C] border border-[#eef1f0]">
+                <div className="rounded-control bg-surface-subtle p-3.5 text-xs text-ink border border-line">
                   <p className="font-semibold">Recomendações do personal:</p>
-                  <p className="mt-1 leading-relaxed text-[#4a5058]">
+                  <p className="mt-1 leading-relaxed text-ink-secondary">
                     {assessment.recommendations}
                   </p>
                 </div>
@@ -727,22 +736,22 @@ export function AssessmentsPage() {
                 {/* Fotos se houver e com consentimento ativo */}
                 {assessment.photos.length > 0 && selectedStudent?.lgpdPhotoConsent && (
                   <div className="space-y-2">
-                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4a5058]">
-                      <Lock className="h-3.5 w-3.5 text-[#0E7482]" aria-hidden="true" />
+                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
+                      <Lock className="h-3.5 w-3.5 text-brand-ink" aria-hidden="true" />
                       Fotos privadas desta avaliação (consentimento LGPD verificado)
                     </p>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                       {assessment.photos.map((photo) => (
                         <figure
                           key={photo.id}
-                          className="overflow-hidden rounded-lg border border-[#dce1de] bg-[#16181C]"
+                          className="overflow-hidden rounded-control border border-border bg-ink"
                         >
                           <img
                             src={photo.url}
                             alt={`Foto de evolução (${photo.angle}) em ${formatDatePtBr(photo.takenAt)}`}
-                            className="h-56 w-full object-contain bg-[#16181C]"
+                            className="h-56 w-full object-contain bg-ink"
                           />
-                          <figcaption className="px-3 py-1.5 text-xs capitalize text-[#c9cfd8]">
+                          <figcaption className="px-3 py-1.5 text-xs capitalize text-ink-faint">
                             {photo.angle} · {formatDatePtBr(photo.takenAt)}
                           </figcaption>
                         </figure>

@@ -23,49 +23,45 @@ export function AccessModeChooser() {
   };
 
   const optionClass =
-    'flex w-full min-h-20 items-center gap-4 p-4 text-left transition-colors hover:border-[#35C8D8] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0E7482]';
+    'flex min-h-20 w-full items-center gap-4 rounded-sheet p-4 text-left focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)] focus-visible:ring-1 focus-visible:ring-brand-ink';
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] px-4 py-10">
+    <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-10">
       <section aria-labelledby="modo-titulo" className="w-full max-w-md space-y-6">
         <BrandMark />
         <div>
-          <h1 id="modo-titulo" className="font-display text-2xl font-bold text-[#16181C]">
+          <h1 id="modo-titulo" className="font-display text-2xl font-bold text-ink">
             Como você quer entrar?
           </h1>
-          <p className="mt-1 text-sm text-[#4a5058]">
+          <p className="mt-1 text-sm text-ink-secondary">
             Olá, {realUser.fullName}. Sua conta é de {isAdmin ? 'dono' : 'personal'} e também de
             aluno. Você troca a qualquer momento no menu, sem sair da conta.
           </p>
         </div>
         <div className="space-y-3">
-          <Card
-            interactive
-            as="div"
-            className="rounded-2xl"
-          >
+          <Card interactive className="rounded-sheet">
           <button type="button" className={optionClass} onClick={() => choose('personal')}>
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e6f7f9]">
-              <LayoutDashboard className="h-6 w-6 text-[#0E7482]" aria-hidden="true" />
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-brand-soft">
+              <LayoutDashboard className="h-6 w-6 text-brand-ink" aria-hidden="true" />
             </span>
             <span>
-              <span className="block font-semibold text-[#16181C]">
+              <span className="block font-semibold text-ink">
                 {isAdmin ? 'Entrar como Admin' : 'Entrar como Personal'}
               </span>
-              <span className="block text-xs text-[#4a5058]">
+              <span className="block text-xs text-ink-secondary">
                 {isAdmin ? 'Painel do dono.' : 'Seus alunos, treinos, avaliações e consultorias.'}
               </span>
             </span>
           </button>
           </Card>
-          <Card interactive className="rounded-2xl">
+          <Card interactive className="rounded-sheet">
           <button type="button" className={optionClass} onClick={() => choose('aluno')}>
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e6f7f9]">
-              <Dumbbell className="h-6 w-6 text-[#0E7482]" aria-hidden="true" />
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-brand-soft">
+              <Dumbbell className="h-6 w-6 text-brand-ink" aria-hidden="true" />
             </span>
             <span>
-              <span className="block font-semibold text-[#16181C]">Entrar como Aluno</span>
-              <span className="block text-xs text-[#4a5058]">
+              <span className="block font-semibold text-ink">Entrar como Aluno</span>
+              <span className="block text-xs text-ink-secondary">
                 Seu treino, check-in, avaliações e evolução.
               </span>
             </span>
@@ -106,8 +102,8 @@ export function AccessModeMenuButton({
       }}
       className={
         tone === 'dark'
-          ? 'flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[#35C8D8] hover:bg-[#232831]'
-          : 'flex w-full min-h-11 items-center gap-2 rounded-lg border border-[#b7e6ec] bg-[#e6f7f9] px-3 py-2 text-xs font-semibold text-[#0E7482]'
+          ? 'flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 py-2 text-sm font-semibold text-brand-ink hover:bg-surface-subtle'
+          : 'flex w-full min-h-11 items-center gap-2 rounded-control border border-brand-line bg-brand-soft px-3 py-2 text-xs font-semibold text-brand-ink'
       }
     >
       <Repeat className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />

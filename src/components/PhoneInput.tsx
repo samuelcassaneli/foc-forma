@@ -38,7 +38,7 @@ export function PhoneInput({ value, onChange, onBlur, required, ...rest }: Phone
         aria-describedby={error ? errorId : rest['aria-describedby']}
       />
       {error ? (
-        <p id={errorId} className="text-xs font-medium text-[#B92B27]" role="alert">
+        <p id={errorId} className="text-xs font-medium text-danger" role="alert">
           {error}
         </p>
       ) : null}

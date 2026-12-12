@@ -30,8 +30,13 @@ import { ExerciseMediaPlayer } from "../../components/ExerciseMediaPlayer";
 import {
   Button,
   Card,
+  CardHeader,
+  Chip,
   Field,
   formatDatePtBr,
+  ICON_STROKE,
+  IconButton,
+  SelectInput,
   StatusBadge,
   TextInput,
 } from "../../components/ui";
@@ -501,10 +506,10 @@ export function WorkoutsBuilderPage() {
     <div className="foc-enter space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-bold text-[#16181C] sm:text-4xl">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
             Montador de Treinos
           </h1>
-          <p className="mt-1 text-sm text-[#646c75]">
+          <p className="mt-1 max-w-xl text-sm text-ink-secondary">
             Monte fichas por aluno, consulte a última carga executada e
             reutilize modelos prontos em minutos.
           </p>
@@ -518,7 +523,7 @@ export function WorkoutsBuilderPage() {
             disabled={saving || !plan}
             onClick={handleSave}
           >
-            <Save className="h-4 w-4" aria-hidden="true" />
+            <Save className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
             {saving ? "Salvando ficha..." : "Salvar ficha do aluno"}
           </Button>
         </div>
@@ -526,13 +531,10 @@ export function WorkoutsBuilderPage() {
       </div>
 
       {plan && (
-        <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">
+        <Card as="section" className="space-y-4 p-5 sm:p-6">
           <div>
-            <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#16181C]">
-              <Sparkles className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
-              Começar de um modelo pronto
-            </h2>
-            <p className="text-xs text-[#4a5058]">
+            <CardHeader icon={Sparkles} title="Começar de um modelo pronto" />
+            <p className="mt-1.5 text-sm text-ink-secondary">
               Aplique em 1 toque e ajuste depois. Nada é salvo até você clicar
               em &quot;Salvar ficha do aluno&quot;.
             </p>
@@ -543,23 +545,23 @@ export function WorkoutsBuilderPage() {
                 as="article"
                 interactive
                 key={tpl.key}
-                className="flex flex-col justify-between gap-3 bg-[#f7f8f7] p-4"
+                className="flex flex-col justify-between gap-3 bg-surface-subtle p-4 shadow-none"
               >
                 <div>
-                  <span className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#e6f7f9] text-[#0E7482]">
-                    <Dumbbell className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                  <span className="mb-2 inline-flex h-9 w-9 items-center justify-center rounded-control bg-brand-soft text-brand-ink">
+                    <Dumbbell className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                   </span>
-                  <h3 className="font-display text-sm font-bold text-[#16181C]">
+                  <h3 className="font-display text-sm font-bold text-ink">
                     {tpl.title}
                   </h3>
-                  <p className="mt-1 text-xs text-[#4a5058]">{tpl.summary}</p>
+                  <p className="mt-1 text-xs text-ink-secondary">{tpl.summary}</p>
                 </div>
                 <Button
                   type="button"
-                  variant="dark"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => handleApplyReadyTemplate(tpl)}
                   aria-label={`Aplicar modelo ${tpl.title}`}
-                  className="min-h-11 px-3 text-xs"
                 >
                   Aplicar modelo
                 </Button>
@@ -567,17 +569,16 @@ export function WorkoutsBuilderPage() {
             ))}
           </div>
           {otherPlans.length > 0 && (
-            <div className="flex flex-wrap items-end gap-3 border-t border-[#eef1f0] pt-4">
+            <div className="flex flex-wrap items-end gap-3 border-t border-line pt-4">
               <div className="min-w-[220px] flex-1">
                 <Field
                   label="Copiar ficha de outro aluno"
                   htmlFor="wb-copy-from"
                 >
-                  <select
+                  <SelectInput
                     id="wb-copy-from"
                     value={copyFromId}
                     onChange={(e) => setCopyFromId(e.target.value)}
-                    className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
                   >
                     <option value="">Escolha um aluno</option>
                     {otherPlans.map((o) => (
@@ -585,7 +586,7 @@ export function WorkoutsBuilderPage() {
                         {o.student.fullName} — {o.plan.title}
                       </option>
                     ))}
-                  </select>
+                  </SelectInput>
                 </Field>
               </div>
               <Button
@@ -599,8 +600,8 @@ export function WorkoutsBuilderPage() {
               </Button>
             </div>
           )}
-          <details className="rounded-lg border border-[#eef1f0] bg-[#f7f8f7] px-4 py-3">
-            <summary className="cursor-pointer text-sm font-semibold text-[#16181C]">
+          <details className="rounded-control border border-line bg-surface-subtle px-4 py-3">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">
               Mais opções
             </summary>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -624,29 +625,27 @@ export function WorkoutsBuilderPage() {
                 </Button>
               )}
             </div>
-            <p className="mt-2 text-xs text-[#4a5058]">
+            <p className="mt-2 text-xs text-ink-secondary">
               Salve esta ficha como modelo seu ou aplique modelos salvos em
               vários alunos de uma vez.
             </p>
           </details>
-        </section>
+        </Card>
       )}
 
       {/* Painel de Modelos de Treino Reutilizáveis */}
       {showTemplates && (
-        <section className="rounded-xl border border-[#b7e6ec] bg-white p-5 space-y-4">
+        <Card as="section" className="space-y-4 border-brand-line p-5 sm:p-6">
           <div>
-            <h2 className="font-display text-lg font-bold text-[#16181C]">
-              Modelos de Treino Reutilizáveis
-            </h2>
-            <p className="text-xs text-[#4a5058]">
+            <CardHeader icon={Layers} title="Modelos de Treino Reutilizáveis" />
+            <p className="mt-1.5 text-sm text-ink-secondary">
               Carregue um modelo no aluno atual ou marque vários alunos abaixo
               para prescrever em lote.
             </p>
           </div>
 
           {templates.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-[#c3cbc6] p-5 text-center text-xs text-[#4a5058]">
+            <p className="rounded-control border border-dashed border-border-strong bg-surface-subtle p-5 text-center text-xs text-ink-secondary">
               Nenhum modelo salvo ainda. Monte uma ficha abaixo e clique em
               &quot;Salvar como modelo&quot; para reutilizá-la com outros
               alunos.
@@ -654,8 +653,8 @@ export function WorkoutsBuilderPage() {
           ) : (
             <>
               {students.length > 0 && (
-                <div className="rounded-lg bg-[#f7f8f7] p-3 border border-[#eef1f0] space-y-2">
-                  <p className="text-xs font-semibold text-[#16181C]">
+                <div className="rounded-control bg-surface-subtle p-3 border border-line space-y-2">
+                  <p className="text-xs font-semibold text-ink">
                     Aplicação rápida em lote (selecione os alunos):
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -666,10 +665,10 @@ export function WorkoutsBuilderPage() {
                         return (
                           <label
                             key={st.id}
-                            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs ${
+                            className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs ${
                               checked
-                                ? "border-[#0E7482] bg-[#e6f7f9] font-semibold text-[#0E7482]"
-                                : "border-[#dce1de] bg-white text-[#4a5058]"
+                                ? "border-brand-ink bg-brand-soft font-semibold text-brand-ink"
+                                : "border-border bg-surface text-ink-secondary"
                             }`}
                           >
                             <input
@@ -682,7 +681,7 @@ export function WorkoutsBuilderPage() {
                                     : [...prev, st.id],
                                 )
                               }
-                              className="h-3.5 w-3.5 accent-[#0E7482]"
+                              className="h-3.5 w-3.5 accent-brand-ink"
                             />
                             {st.fullName}
                           </label>
@@ -696,26 +695,24 @@ export function WorkoutsBuilderPage() {
                 {templates.map((tpl) => (
                   <article
                     key={tpl.id}
-                    className="rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-4 space-y-3"
+                    className="rounded-card border border-line bg-surface-subtle p-4 space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-display text-sm font-bold text-[#16181C]">
+                        <h3 className="font-display text-sm font-bold text-ink">
                           {tpl.title}
                         </h3>
-                        <p className="text-xs text-[#4a5058]">
+                        <p className="text-xs text-ink-secondary">
                           {tpl.objective || "Sem objetivo"} · {tpl.days.length}{" "}
                           divisão(ões)
                         </p>
                       </div>
-                      <button
-                        type="button"
+                      <IconButton
+                        icon={Trash2}
+                        label={`Excluir modelo ${tpl.title}`}
                         onClick={() => handleDeleteTemplate(tpl.id)}
-                        aria-label={`Excluir modelo ${tpl.title}`}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#B92B27] hover:bg-[#fdecec]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
+                        className="text-danger hover:bg-danger-soft hover:text-danger"
+                      />
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {plan && (
@@ -723,7 +720,7 @@ export function WorkoutsBuilderPage() {
                           type="button"
                           variant="secondary"
                           onClick={() => handleLoadTemplateIntoCurrent(tpl)}
-                          className="min-h-9 px-3 text-xs"
+                          size="sm"
                         >
                           Carregar na ficha atual
                         </Button>
@@ -731,13 +728,14 @@ export function WorkoutsBuilderPage() {
                       {students.length > 0 && (
                         <Button
                           type="button"
-                          variant="dark"
+                          variant="primary"
                           disabled={applyingTemplateId === tpl.id}
                           onClick={() => handleBatchApplyTemplate(tpl)}
-                          className="min-h-9 px-3 text-xs"
+                          size="sm"
                         >
                           <CopyPlus
-                            className="h-3.5 w-3.5"
+                            className="h-4 w-4"
+                            strokeWidth={ICON_STROKE}
                             aria-hidden="true"
                           />
                           {applyingTemplateId === tpl.id
@@ -751,13 +749,13 @@ export function WorkoutsBuilderPage() {
               </div>
             </>
           )}
-        </section>
+        </Card>
       )}
 
       {savedMsg && (
         <div
           role="status"
-          className="inline-flex w-full items-center gap-2 rounded-lg border border-[#bde4d0] bg-[#e7f5ee] px-4 py-3 text-sm text-[#157F4C]"
+          className="inline-flex w-full items-center gap-2 rounded-control border border-success-line bg-success-soft px-4 py-3 text-sm text-success"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           {savedMsg}
@@ -769,21 +767,20 @@ export function WorkoutsBuilderPage() {
         <ReadyTemplatesPreview />
       ) : (
         /* Seleção do Aluno e Cabeçalho da Ficha */
-        <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-4">
+        <Card as="section" className="space-y-4 p-5 sm:p-6">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Field label="Aluno" htmlFor="wb-student">
-              <select
+              <SelectInput
                 id="wb-student"
                 value={selectedStudentId}
                 onChange={(e) => handleSelectStudent(e.target.value)}
-                className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
               >
                 {students.map((st) => (
                   <option key={st.id} value={st.id}>
                     {st.fullName} ({st.status})
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </Field>
 
             {plan && (
@@ -809,34 +806,29 @@ export function WorkoutsBuilderPage() {
               </>
             )}
           </div>
-        </section>
+        </Card>
       )}
 
       {plan && (
-        <section className="rounded-xl border border-[#dce1de] bg-white p-5 space-y-5">
+        <Card as="section" className="space-y-5 p-5 sm:p-6">
           {/* Abas das Divisões A/B/C */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-[#eef1f0] pb-4">
+          <div className="flex flex-wrap items-center gap-2 border-b border-line pb-4">
             {plan.days.map((day) => (
-              <button
+              <Chip
                 key={day.id}
-                type="button"
+                active={activeDay?.id === day.id}
                 onClick={() => setActiveDayId(day.id)}
-                className={`min-h-10 rounded-lg border px-3.5 text-sm font-semibold transition-colors ${
-                  activeDay?.id === day.id
-                    ? "border-[#16181C] bg-[#16181C] text-white"
-                    : "border-[#dce1de] bg-[#f7f8f7] text-[#4a5058] hover:text-[#16181C]"
-                }`}
               >
                 Treino {day.code} ({day.exercises.length})
-              </button>
+              </Chip>
             ))}
             <Button
               type="button"
               variant="secondary"
               onClick={addSplitDay}
-              className="min-h-10 px-3 text-xs"
+              size="sm"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <Plus className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
               Nova divisão
             </Button>
             {activeDay && plan.days.length > 1 && (
@@ -844,7 +836,8 @@ export function WorkoutsBuilderPage() {
                 type="button"
                 variant="ghost"
                 onClick={() => removeDay(activeDay.id)}
-                className="min-h-10 px-3 text-xs text-[#B92B27]"
+                size="sm"
+                className="text-danger hover:text-danger"
               >
                 Remover Treino {activeDay.code}
               </Button>
@@ -881,27 +874,26 @@ export function WorkoutsBuilderPage() {
               </div>
 
               {/* Adicionar exercício do catálogo */}
-              <div className="flex flex-wrap items-end gap-3 rounded-lg bg-[#f7f8f7] p-4 border border-[#dce1de]">
+              <div className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface-subtle p-4">
                 <div className="flex-1 min-w-[240px]">
                   <Field
                     label="Adicionar exercício do catálogo pt-BR"
                     htmlFor="add-ex-select"
                   >
-                    <select
+                    <SelectInput
                       id="add-ex-select"
                       value={newExerciseId}
                       onChange={(e) => setNewExerciseId(e.target.value)}
-                      className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
                     >
                       {exercises.map((ex) => (
                         <option key={ex.id} value={ex.id}>
                           {ex.namePt} — {ex.muscleGroup} ({ex.equipment})
                         </option>
                       ))}
-                    </select>
+                    </SelectInput>
                   </Field>
                 </div>
-                <Button type="button" variant="dark" onClick={addExerciseToDay}>
+                <Button type="button" variant="primary" onClick={addExerciseToDay}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Inserir no Treino {activeDay.code}
                 </Button>
@@ -909,15 +901,15 @@ export function WorkoutsBuilderPage() {
 
               {/* Preview rápido de animação quando solicitado */}
               {previewExercise && (
-                <div className="rounded-lg border border-[#b7e6ec] bg-[#f2fafb] p-4 space-y-3">
+                <div className="rounded-control border border-brand-line bg-brand-soft p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-[#16181C]">
+                    <p className="text-sm font-semibold text-ink">
                       Prévia da animação: {previewExercise.namePt}
                     </p>
                     <button
                       type="button"
                       onClick={() => setPreviewExerciseId(null)}
-                      className="text-xs font-medium text-[#0E7482] hover:underline"
+                      className="text-xs font-medium text-brand-ink hover:underline"
                     >
                       Fechar prévia
                     </button>
@@ -930,7 +922,7 @@ export function WorkoutsBuilderPage() {
 
               {/* Lista de exercícios da divisão */}
               {activeDay.exercises.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-[#c3cbc6] p-6 text-center text-sm text-[#4a5058]">
+                <p className="rounded-control border border-dashed border-border-strong bg-surface-subtle p-6 text-center text-sm text-ink-secondary">
                   Nenhum exercício neste treino ainda. Selecione um exercício
                   acima e clique em &quot;Inserir&quot;.
                 </p>
@@ -946,14 +938,14 @@ export function WorkoutsBuilderPage() {
                     return (
                       <div
                         key={item.id}
-                        className="rounded-lg border border-[#dce1de] bg-white p-4 space-y-3"
+                        className="space-y-3 rounded-card border border-line bg-surface p-4 shadow-card"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-[#16181C] text-xs font-bold text-white tabular-nums">
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-control bg-ink text-xs font-bold text-canvas tabular-nums">
                               {index + 1}
                             </span>
-                            <h3 className="font-display text-base font-bold text-[#16181C]">
+                            <h3 className="font-display text-base font-bold text-ink">
                               {ex?.namePt ?? "Exercício"}
                             </h3>
                             {ex && (
@@ -971,30 +963,28 @@ export function WorkoutsBuilderPage() {
                                     previewExerciseId === ex.id ? null : ex.id,
                                   )
                                 }
-                                className="text-xs font-semibold text-[#0E7482] hover:underline"
+                                className="text-xs font-semibold text-brand-ink hover:underline"
                               >
                                 {previewExerciseId === ex.id
                                   ? "Ocultar animação"
                                   : "Ver animação"}
                               </button>
                             )}
-                            <button
-                              type="button"
+                            <IconButton
+                              icon={Trash2}
+                              label={`Remover ${ex?.namePt ?? "exercício"}`}
                               onClick={() => removeExerciseItem(item.id)}
-                              aria-label={`Remover ${ex?.namePt ?? "exercício"}`}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#B92B27] hover:bg-[#fdecec]"
-                            >
-                              <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            </button>
+                              className="text-danger hover:bg-danger-soft hover:text-danger"
+                            />
                           </div>
                         </div>
 
                         {/* Histórico real de carga executada pelo aluno para ajuste do próximo treino */}
                         {loadHist.lastLoadKg !== null && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#b7e6ec] bg-[#f2fafb] px-3 py-2 text-xs tabular-nums">
-                            <span className="inline-flex items-center gap-1.5 text-[#16181C]">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-brand-line bg-brand-soft px-3 py-2 text-xs tabular-nums">
+                            <span className="inline-flex items-center gap-1.5 text-ink">
                               <History
-                                className="h-3.5 w-3.5 text-[#0E7482]"
+                                className="h-3.5 w-3.5 text-brand-ink"
                                 aria-hidden="true"
                               />
                               Última carga executada:{" "}
@@ -1013,7 +1003,7 @@ export function WorkoutsBuilderPage() {
                                     loadKg: loadHist.lastLoadKg!,
                                   })
                                 }
-                                className="font-semibold text-[#0E7482] hover:underline"
+                                className="font-semibold text-brand-ink hover:underline"
                               >
                                 Aplicar {loadHist.lastLoadKg} kg na ficha
                               </button>
@@ -1103,7 +1093,7 @@ export function WorkoutsBuilderPage() {
               )}
             </div>
           )}
-        </section>
+        </Card>
       )}
     </div>
   );

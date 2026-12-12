@@ -1,32 +1,67 @@
 @import "tailwindcss";
 
 @theme {
+  /* =====================================================================
+     FOC Forma — sistema visual (redesign claro premium, 11/dez/2026)
+     Tokens definidos UMA vez aqui; componentes em src/components/ui.tsx usam
+     só estes nomes (bg-surface, text-ink, border-line, rounded-card, shadow-card...).
+     ===================================================================== */
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Space Grotesk", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  /* Paleta FOC Smart */
+  /* Neutros (levemente esverdeados, alinhados ao ciano) */
   --color-canvas: #f7f8f7;
   --color-surface: #ffffff;
-  --color-surface-subtle: #eef1f0;
+  --color-surface-subtle: #f1f4f3;
+  --color-surface-sunken: #e9eeec;
+  --color-chart-muted: #cfd8d5;
   --color-ink: #16181C;
+  --color-ink-hover: #262a31;
+  --color-ink-active: #0f1114;
   --color-ink-secondary: #4a5058;
   --color-ink-muted: #646c75;
+  --color-ink-faint: #8a929c;
+  --color-line: #e3e8e6;
   --color-border: #dce1de;
   --color-border-strong: #c3cbc6;
 
-  /* Destaque FOC Smart (#35C8D8 em fundo escuro; #0E7482 em fundo claro para AA >= 4.5:1) */
+  /* Ciano FOC Smart: só ação principal, estado ativo e destaque
+     (#35C8D8 em fundo escuro/preenchimento; #0E7482 texto/botão em fundo claro, AA) */
   --color-brand: #35C8D8;
   --color-brand-hover: #29b4c4;
   --color-brand-ink: #0E7482;
+  --color-brand-ink-hover: #0b616d;
   --color-brand-soft: #e6f7f9;
+  --color-brand-line: #b7e6ec;
 
-  /* Estados semânticos */
+  /* Semânticos: verde só concluído/positivo, âmbar só atenção, vermelho só erro */
   --color-success: #157F4C;
+  --color-success-fill: #22a065;
+  --color-success-hover: #106a3f;
   --color-success-soft: #e7f5ee;
+  --color-success-line: #bde4d0;
   --color-warning: #9A5B00;
+  --color-warning-fill: #e39b25;
   --color-warning-soft: #fef4e4;
+  --color-warning-line: #f2d6a6;
   --color-danger: #B92B27;
   --color-danger-soft: #fdecec;
+  --color-danger-hover: #99221f;
+  --color-danger-line: #f4c6c5;
+
+  /* Raios */
+  --radius-control: 0.75rem;   /* botões, inputs, chips grandes */
+  --radius-card: 1.125rem;     /* cartões */
+  --radius-sheet: 1.5rem;      /* painéis/modais */
+
+  /* Sombras (profundidade suave, sem brilho) */
+  --shadow-card: 0 1px 2px rgba(22, 24, 28, 0.04), 0 8px 24px -14px rgba(22, 24, 28, 0.14);
+  --shadow-card-hover: 0 1px 2px rgba(22, 24, 28, 0.05), 0 14px 30px -14px rgba(22, 24, 28, 0.2);
+  --shadow-raised: 0 10px 30px -12px rgba(22, 24, 28, 0.25);
+  --shadow-focus: 0 0 0 3px rgba(53, 200, 216, 0.28);
+
+  /* Movimento */
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @layer base {
@@ -49,7 +84,8 @@
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    font-weight: 700;
+    letter-spacing: -0.025em;
     color: var(--color-ink);
     text-wrap: balance;
   }
@@ -95,12 +131,6 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #8f9993;
-}
-
-/* Profundidade sutil dos cartões (borda fina + sombra leve, sem brilho) */
-:root {
-  --shadow-card: 0 1px 2px rgba(22, 24, 28, 0.04), 0 6px 18px -10px rgba(22, 24, 28, 0.12);
-  --shadow-card-hover: 0 1px 2px rgba(22, 24, 28, 0.05), 0 10px 24px -12px rgba(22, 24, 28, 0.18);
 }
 
 /* Entrada de tela/aba: leve e rápida */

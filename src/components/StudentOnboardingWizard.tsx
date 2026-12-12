@@ -10,7 +10,7 @@ import type {
   StudentOnboardingData,
   UserProfile,
 } from '../types/domain';
-import { Button, Card, Field, StatusBadge, TextInput } from './ui';
+import { Avatar, Button, Card, Chip, Field, ICON_STROKE, SelectInput, StatusBadge, TextInput } from './ui';
 import { PwaInstallStep } from './PwaInstallStep';
 import { useToast } from './ToastProvider';
 
@@ -153,50 +153,31 @@ export function StudentOnboardingWizard({
     onCompleted(savedStudent ?? student);
   };
 
-  const choiceClass = (active: boolean) =>
-    `min-h-11 rounded-full border px-4 text-sm font-medium transition-colors active:scale-[0.98] ${
-      active
-        ? 'border-[#0E7482] bg-[#0E7482] text-white shadow-[var(--shadow-card)]'
-        : 'border-[#dce1de] bg-white text-[#4a5058] hover:border-[#0E7482] hover:text-[#16181C]'
-    }`;
-
   return (
     <div className="foc-enter mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+        <h1 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
           Bem-vindo(a), {student.fullName}
         </h1>
-        <p className="mt-1 text-sm text-[#4a5058]">
+        <p className="mt-1 text-sm text-ink-secondary">
           Poucas informações e você já começa a treinar.
         </p>
       </div>
 
       {trainerSummary && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#b7e6ec] bg-[#16181C] text-sm font-bold text-[#35C8D8]">
-              {trainerSummary.avatarUrl ? (
-                <img
-                  src={trainerSummary.avatarUrl}
-                  alt={trainerSummary.fullName}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                trainerSummary.fullName.slice(0, 2).toUpperCase()
-              )}
-            </div>
+        <Card className="flex flex-wrap items-center justify-between gap-3 border-brand-line bg-brand-soft p-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar name={trainerSummary.fullName} src={trainerSummary.avatarUrl} size="md" />
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-[#0E7482]">
+              <p className="text-[11px] font-semibold text-brand-ink">
                 Seu personal trainer no FOC Forma
               </p>
-              <p className="truncate font-display text-sm font-bold text-[#16181C]">
-                {trainerSummary.fullName}
-              </p>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#4a5058]">
+              <p className="truncate text-sm font-bold text-ink">{trainerSummary.fullName}</p>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
                 {trainerSummary.cref && <span>CREF {trainerSummary.cref}</span>}
                 {trainerSummary.city && (
                   <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3 w-3 text-[#0E7482]" aria-hidden="true" />
+                    <MapPin className="h-3 w-3 text-brand-ink" strokeWidth={ICON_STROKE} aria-hidden="true" />
                     {trainerSummary.city}
                   </span>
                 )}
@@ -204,7 +185,7 @@ export function StudentOnboardingWizard({
             </div>
           </div>
           <StatusBadge tone="brand">Vínculo ativo</StatusBadge>
-        </section>
+        </Card>
       )}
 
       <Card className="p-6">
@@ -212,7 +193,7 @@ export function StudentOnboardingWizard({
           <PwaInstallStep audience="aluno" onDone={finishAll} onSkip={finishAll} />
         ) : (
           <form onSubmit={handleSaveOnboarding} className="space-y-5" noValidate>
-            <h2 className="font-display text-lg font-bold text-[#16181C]">Seu perfil de treino</h2>
+            <h2 className="text-lg font-bold text-ink">Seu perfil de treino</h2>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Data de nascimento" htmlFor="ob-birth">
@@ -225,33 +206,31 @@ export function StudentOnboardingWizard({
                 />
               </Field>
               <Field label="Sexo biológico (referência para protocolos)" htmlFor="ob-sex">
-                <select
+                <SelectInput
                   id="ob-sex"
                   value={sex}
                   onChange={(e) => setSex(e.target.value as Sex | '')}
                   required
-                  className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
                 >
                   <option value="">Selecione</option>
                   <option value="F">Feminino</option>
                   <option value="M">Masculino</option>
-                </select>
+                </SelectInput>
               </Field>
             </div>
 
             <div>
-              <p className="mb-2 text-sm font-medium text-[#16181C]">Qual é o seu objetivo?</p>
+              <p className="mb-2 text-sm font-medium text-ink">Qual é o seu objetivo?</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {[...GOAL_OPTIONS, OTHER_GOAL].map((opt) => (
-                  <button
+                  <Chip
                     key={opt}
-                    type="button"
-                    aria-pressed={goalChoice === opt}
+                    active={goalChoice === opt}
                     onClick={() => setGoalChoice(opt)}
-                    className={choiceClass(goalChoice === opt)}
+                    className="justify-center"
                   >
                     {opt}
-                  </button>
+                  </Chip>
                 ))}
               </div>
               {goalChoice === OTHER_GOAL && (
@@ -269,30 +248,28 @@ export function StudentOnboardingWizard({
             </div>
 
             <div>
-              <div className="mb-2 flex items-center gap-2 text-[#0E7482]">
-                <HeartPulse className="h-4 w-4" aria-hidden="true" />
-                <p className="text-sm font-medium text-[#16181C]">
+              <div className="mb-2 flex items-start gap-2 text-brand-ink">
+                <HeartPulse className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                <p className="text-sm font-medium text-ink">
                   Algum médico já disse que você tem problema de coração, pressão, dor no peito ou
                   outra condição que limite exercício?
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  aria-pressed={parqAnswer === 'nao'}
+                <Chip
+                  active={parqAnswer === 'nao'}
                   onClick={() => setParqAnswer('nao')}
-                  className={choiceClass(parqAnswer === 'nao')}
+                  className="justify-center"
                 >
                   Não
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={parqAnswer === 'sim'}
+                </Chip>
+                <Chip
+                  active={parqAnswer === 'sim'}
                   onClick={() => setParqAnswer('sim')}
-                  className={choiceClass(parqAnswer === 'sim')}
+                  className="justify-center"
                 >
                   Sim
-                </button>
+                </Chip>
               </div>
               {parqAnswer === 'sim' && (
                 <div className="mt-3">
@@ -308,23 +285,23 @@ export function StudentOnboardingWizard({
               )}
             </div>
 
-            <details className="rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-3">
-              <summary className="cursor-pointer text-sm font-semibold text-[#16181C]">
+            <details className="rounded-control border border-line bg-surface-subtle p-3">
+              <summary className="cursor-pointer text-sm font-semibold text-ink">
                 Mais detalhes (opcional)
               </summary>
               <div className="mt-4 space-y-4">
                 <div>
-                  <p className="mb-2 text-sm font-medium text-[#16181C]">Experiência com treino</p>
+                  <p className="mb-2 text-sm font-medium text-ink">Experiência com treino</p>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     {(['Iniciante', 'Intermediário', 'Avançado'] as const).map((lvl) => (
-                      <button
+                      <Chip
                         key={lvl}
-                        type="button"
+                        active={experienceLevel === lvl}
                         onClick={() => setExperienceLevel(lvl)}
-                        className={choiceClass(experienceLevel === lvl)}
+                        className="justify-center"
                       >
                         {lvl}
-                      </button>
+                      </Chip>
                     ))}
                   </div>
                 </div>
@@ -368,17 +345,17 @@ export function StudentOnboardingWizard({
               </div>
             </details>
 
-            <div className="space-y-3 rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-4">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#16181C]">
-                <ShieldCheck className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+            <div className="space-y-3 rounded-card border border-brand-line bg-brand-soft p-4">
+              <div className="flex items-center gap-2 text-sm font-bold text-ink">
+                <ShieldCheck className="h-4 w-4 text-brand-ink" strokeWidth={ICON_STROKE} aria-hidden="true" />
                 Termo de Consentimento LGPD — Dados de Saúde
               </div>
-              <label className="flex items-start gap-3 text-xs text-[#16181C]">
+              <label className="flex items-start gap-3 text-xs text-ink">
                 <input
                   type="checkbox"
                   checked={healthConsent}
                   onChange={(e) => setHealthConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#0E7482]"
+                  className="mt-0.5 h-5 w-5 accent-brand-ink"
                 />
                 <span>
                   <strong>Obrigatório:</strong> autorizo o tratamento dos meus dados sensíveis de
@@ -388,16 +365,16 @@ export function StudentOnboardingWizard({
                 </span>
               </label>
 
-              <label className="flex items-start gap-3 text-xs text-[#16181C]">
+              <label className="flex items-start gap-3 text-xs text-ink">
                 <input
                   type="checkbox"
                   checked={photoConsent}
                   onChange={(e) => setPhotoConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-[#0E7482]"
+                  className="mt-0.5 h-5 w-5 accent-brand-ink"
                 />
                 <span className="flex items-start gap-1.5">
                   <Camera
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0E7482]"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink"
                     aria-hidden="true"
                   />
                   <span>
@@ -410,17 +387,17 @@ export function StudentOnboardingWizard({
             </div>
 
             {error && (
-              <p role="alert" className="text-sm font-medium text-[#B92B27]">
+              <p role="alert" className="text-sm font-medium text-danger">
                 {error}
               </p>
             )}
 
             <div className="flex justify-end pt-2">
-              <Button type="submit" variant="primary" disabled={saving}>
+              <Button type="submit" variant="primary" size="lg" loading={saving}>
                 {isPwaStandalone() ? (
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                 ) : (
-                  <Smartphone className="h-4 w-4" aria-hidden="true" />
+                  <Smartphone className="h-5 w-5" aria-hidden="true" />
                 )}
                 {saving ? 'Salvando...' : 'Começar a treinar'}
               </Button>

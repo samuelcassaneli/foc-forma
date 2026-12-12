@@ -78,8 +78,8 @@ export function StudentSignUpPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-[#f7f8f7] lg:grid lg:grid-cols-12">
-      <section className="bg-[#16181C] px-6 py-10 text-[#f7f8f7] lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
+    <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-12">
+      <section className="border-b border-line bg-surface-subtle px-6 py-10 text-ink lg:border-b-0 lg:border-r lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12">
         <div>
           <div className="flex items-center justify-between gap-4">
             <Link to="/" aria-label="Voltar para a página inicial">
@@ -87,7 +87,7 @@ export function StudentSignUpPage() {
             </Link>
             <Link
               to={loginPath}
-              className="inline-flex min-h-11 items-center gap-1 text-xs text-[#c9cfd8] hover:text-white"
+              className="inline-flex min-h-11 items-center gap-1 text-xs text-ink-secondary hover:text-ink"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Já tenho conta
@@ -96,26 +96,26 @@ export function StudentSignUpPage() {
           <h1 className="mt-10 font-display text-3xl font-bold leading-tight">
             Conta de aluno grátis
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-[#c9cfd8]">
+          <p className="mt-3 text-sm leading-relaxed text-ink-secondary">
             Crie seu acesso, encontre um personal perto de você e treine com a ficha, as animações e
             a evolução no celular.
           </p>
-          <ul className="mt-8 space-y-3 text-sm text-[#d6dce5]">
+          <ul className="mt-8 space-y-3 text-sm text-ink-secondary">
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
               <span>Sem custo para o aluno.</span>
             </li>
             <li className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
               <span>Uma conta por pessoa: o CPF evita perfis duplicados.</span>
             </li>
             <li className="flex items-start gap-2.5">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
               <span>CPF e dados de saúde protegidos pela LGPD e nunca exibidos a terceiros.</span>
             </li>
           </ul>
         </div>
-        <p className="mt-10 border-t border-[#282d36] pt-5 text-xs text-[#9ea6b2]">
+        <p className="mt-10 border-t border-border pt-5 text-xs text-ink-muted">
           FOC Forma · Plataforma FOC Smart
         </p>
       </section>
@@ -123,8 +123,8 @@ export function StudentSignUpPage() {
       <section className="flex items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7 lg:px-14">
         <div className="w-full max-w-md space-y-6">
           <div>
-            <h2 className="font-display text-2xl font-bold text-[#16181C]">Criar conta de aluno</h2>
-            <p className="mt-1 text-sm text-[#4a5058]">
+            <h2 className="font-display text-2xl font-bold text-ink">Criar conta de aluno</h2>
+            <p className="mt-1 text-sm text-ink-secondary">
               Recebeu convite do seu personal? Use o link do convite para já entrar vinculado.
             </p>
           </div>
@@ -132,7 +132,7 @@ export function StudentSignUpPage() {
           {confirmationSentTo ? (
             <div
               role="status"
-              className="space-y-3 rounded-xl border border-[#bde4d0] bg-[#e7f5ee] p-5 text-sm text-[#157F4C]"
+              className="space-y-3 rounded-card border border-success-line bg-success-soft p-5 text-sm text-success"
             >
               <div className="flex items-center gap-2 font-semibold">
                 <MailCheck className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -143,7 +143,7 @@ export function StudentSignUpPage() {
                 entrada (ou spam), clique no link e depois entre com sua senha.
               </p>
               <Link to={loginPath}>
-                <Button type="button" variant="dark">
+                <Button type="button" variant="primary">
                   Ir para o login
                 </Button>
               </Link>
@@ -207,18 +207,13 @@ export function StudentSignUpPage() {
               {error && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-[#f4c6c5] bg-[#fdecec] px-3.5 py-2.5 text-sm text-[#B92B27]"
+                  className="rounded-control border border-danger-line bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
                 >
                   {error}
                 </div>
               )}
 
-              <Button
-                type="submit"
-                variant="dark"
-                disabled={submitting}
-                className="min-h-12 w-full"
-              >
+              <Button type="submit" variant="primary" size="lg" loading={submitting} className="w-full">
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
                 <span>{submitting ? 'Criando conta...' : 'Criar conta grátis'}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

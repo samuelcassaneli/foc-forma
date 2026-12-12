@@ -32,14 +32,24 @@ import type {
   TrainingRequest,
 } from "../../types/domain";
 import {
+  Avatar,
   Button,
   Card,
+  Chip,
   EmptyState,
   Field,
   formatDatePtBr,
+  ICON_STROKE,
+  SelectInput,
   StatusBadge,
+  Tabs,
   TextInput,
 } from "../../components/ui";
+import {
+  MenuItemButton,
+  menuItemLinkClass,
+  RowActionsMenu,
+} from "../../components/trainer/students/RowActionsMenu";
 import { isoDateFromToday } from "../../lib/dates";
 import {
   BIRTH_DATE_INVALID_TRAINER_MESSAGE,
@@ -398,10 +408,10 @@ export function StudentsPage() {
     <div className="foc-enter space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-bold text-[#16181C] sm:text-4xl">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
             Alunos
           </h1>
-          <p className="mt-1 text-sm text-[#646c75]">
+          <p className="mt-1 max-w-xl text-sm text-ink-secondary">
             Cadastre seus alunos, aprove solicitações do diretório e acompanhe o
             onboarding.
           </p>
@@ -409,7 +419,7 @@ export function StudentsPage() {
 
         <Button
           type="button"
-          variant={showForm ? "secondary" : "dark"}
+          variant={showForm ? "secondary" : "primary"}
           onClick={() => {
             setShowForm((prev) => !prev);
             setError(null);
@@ -431,40 +441,22 @@ export function StudentsPage() {
 
       {/* Abas: Alunos / Convites pendentes / Solicitações */}
       {(students.length > 0 || requests.length > 0) && (
-        <div
-          role="tablist"
-          aria-label="Seções de gestão de alunos"
-          className="flex flex-wrap gap-2 border-b border-[#dce1de] pb-2"
-        >
-          {(
-            [
-              ["alunos", `Todos os alunos (${students.length})`],
-              ["convites", `Convites pendentes (${pendingInvites.length})`],
-              ["solicitacoes", `Solicitações (${pendingRequests.length})`],
-            ] as Array<[StudentsTab, string]>
-          ).map(([tabId, label]) => (
-            <button
-              key={tabId}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tabId}
-              onClick={() => setActiveTab(tabId)}
-              className={`min-h-10 rounded-lg px-4 text-xs sm:text-sm font-medium transition-colors ${
-                activeTab === tabId
-                  ? "bg-[#16181C] text-white"
-                  : "bg-white text-[#4a5058] border border-[#dce1de] hover:text-[#16181C]"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs<StudentsTab>
+          label="Seções de gestão de alunos"
+          value={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { key: "alunos", label: `Todos os alunos (${students.length})` },
+            { key: "convites", label: `Convites pendentes (${pendingInvites.length})` },
+            { key: "solicitacoes", label: `Solicitações (${pendingRequests.length})` },
+          ]}
+        />
       )}
 
       {feedback && (
         <div
           role="status"
-          className="rounded-lg border border-[#bde4d0] bg-[#e7f5ee] px-4 py-3 text-sm text-[#157F4C]"
+          className="rounded-control border border-success-line bg-success-soft px-4 py-3 text-sm text-success"
         >
           {feedback}
         </div>
@@ -488,10 +480,10 @@ export function StudentsPage() {
         <form onSubmit={handleCreate} aria-label="Novo aluno">
           <Card className="foc-enter space-y-5 p-6">
             <div>
-              <h2 className="font-display text-lg font-bold text-[#16181C]">
+              <h2 className="font-display text-lg font-bold text-ink">
                 Novo aluno
               </h2>
-              <p className="text-xs text-[#4a5058]">
+              <p className="text-xs text-ink-secondary">
                 Só nome e WhatsApp. O resto é opcional e dá para completar
                 depois.
               </p>
@@ -518,8 +510,8 @@ export function StudentsPage() {
               </Field>
             </div>
 
-            <details className="rounded-lg border border-[#dce1de] bg-[#f7f8f7] px-4 py-3">
-              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-[#16181C]">
+            <details className="rounded-control border border-border bg-surface-subtle px-4 py-3">
+              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-ink">
                 Detalhes (opcional)
               </summary>
               <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -534,7 +526,7 @@ export function StudentsPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Ex.: bruno@exemplo.com"
-                    className="placeholder:text-[#8a929c]"
+                    className="placeholder:text-ink-faint"
                   />
                 </Field>
                 <Field
@@ -554,7 +546,7 @@ export function StudentsPage() {
                       setTouched((t) => ({ ...t, goal: true }));
                     }}
                     placeholder="Ex.: hipertrofia, emagrecimento, mobilidade"
-                    className={`placeholder:text-[#8a929c] ${!touched.goal ? "text-[#646c75]" : ""}`}
+                    className={`placeholder:text-ink-faint ${!touched.goal ? "text-ink-muted" : ""}`}
                   />
                 </Field>
                 <Field
@@ -574,7 +566,7 @@ export function StudentsPage() {
                       setTouched((t) => ({ ...t, plan: true }));
                     }}
                     placeholder="Ex.: presencial 3x/semana ou consultoria"
-                    className={`placeholder:text-[#8a929c] ${!touched.plan ? "text-[#646c75]" : ""}`}
+                    className={`placeholder:text-ink-faint ${!touched.plan ? "text-ink-muted" : ""}`}
                   />
                 </Field>
                 <Field
@@ -596,14 +588,14 @@ export function StudentsPage() {
                       setFrequencyPerWeek(Number(e.target.value));
                       setTouched((t) => ({ ...t, freq: true }));
                     }}
-                    className={!touched.freq ? "text-[#646c75]" : ""}
+                    className={!touched.freq ? "text-ink-muted" : ""}
                   />
                 </Field>
                 <fieldset className="space-y-2">
-                  <legend className="text-sm font-medium text-[#16181C]">
+                  <legend className="text-sm font-medium text-ink">
                     Data de nascimento
                   </legend>
-                  <div className="flex flex-col gap-1.5 text-sm text-[#16181C]">
+                  <div className="flex flex-col gap-1.5 text-sm text-ink">
                     <label className="flex min-h-11 items-center gap-2">
                       <input
                         type="radio"
@@ -636,16 +628,15 @@ export function StudentsPage() {
                   />
                 </fieldset>
                 <Field label="Sexo biológico (opcional)" htmlFor="st-sex">
-                  <select
+                  <SelectInput
                     id="st-sex"
                     value={sex}
                     onChange={(e) => setSex(e.target.value as Sex | "")}
-                    className="min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]"
                   >
                     <option value="">Não informado (o aluno preenche)</option>
                     <option value="F">Feminino</option>
                     <option value="M">Masculino</option>
-                  </select>
+                  </SelectInput>
                 </Field>
                 <Field label="Previsão da 1ª avaliação" htmlFor="st-due">
                   <TextInput
@@ -661,28 +652,28 @@ export function StudentsPage() {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Ex.: Restrição leve no joelho esquerdo; treina às 19h."
-                    className="placeholder:text-[#8a929c]"
+                    className="placeholder:text-ink-faint"
                   />
                 </Field>
               </div>
-              <label className="mt-3 flex min-h-11 items-center gap-2.5 text-sm text-[#16181C]">
+              <label className="mt-3 flex min-h-11 items-center gap-2.5 text-sm text-ink">
                 <input
                   type="checkbox"
                   checked={sendInviteOnCreate}
                   onChange={(e) => setSendInviteOnCreate(e.target.checked)}
-                  className="h-4 w-4 accent-[#0E7482]"
+                  className="h-4 w-4 accent-brand-ink"
                 />
                 Se tiver e-mail, enviar o convite por e-mail ao salvar
               </label>
             </details>
 
             {error && (
-              <p role="alert" className="text-sm font-medium text-[#B92B27]">
+              <p role="alert" className="text-sm font-medium text-danger">
                 {error}
               </p>
             )}
 
-            <div className="sticky bottom-16 z-10 -mx-6 -mb-6 flex justify-end gap-2 rounded-b-2xl border-t border-[#dce1de] bg-white px-6 py-3 md:bottom-0">
+            <div className="sticky bottom-16 z-10 -mx-6 -mb-6 flex justify-end gap-2 rounded-b-card border-t border-line bg-surface px-6 py-3 md:bottom-0">
               <Button
                 type="button"
                 variant="secondary"
@@ -703,9 +694,9 @@ export function StudentsPage() {
         <section
           role="status"
           aria-label="Aluno cadastrado"
-          className="rounded-xl border border-[#bde4d0] bg-[#e7f5ee] p-5 space-y-3"
+          className="rounded-card border border-success-line bg-success-soft p-5 space-y-3"
         >
-          <p className="text-sm font-semibold text-[#157F4C]">
+          <p className="text-sm font-semibold text-success">
             {justCreated.fullName} cadastrado.
           </p>
           <div className="flex flex-wrap gap-2">
@@ -748,36 +739,35 @@ export function StudentsPage() {
           className="space-y-4"
         >
           {requests.length === 0 ? (
-            <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center space-y-2">
-              <Inbox
-                className="mx-auto h-7 w-7 text-[#0E7482]"
-                aria-hidden="true"
+            <Card className="px-4 py-6">
+              <EmptyState
+                icon={Inbox}
+                title="Nenhuma solicitação recebida ainda"
+                description={
+                  <>
+                    Ative seu Perfil Público e a visibilidade na busca em{" "}
+                    <Link
+                      to="/app/personal/perfil-publico"
+                      className="font-semibold text-brand-ink underline"
+                    >
+                      Perfil Público
+                    </Link>{" "}
+                    para receber pedidos de alunos pelo botão &quot;Quero
+                    treinar com ele&quot;.
+                  </>
+                }
               />
-              <p className="text-sm font-semibold text-[#16181C]">
-                Nenhuma solicitação recebida ainda
-              </p>
-              <p className="mx-auto max-w-md text-xs text-[#4a5058]">
-                Ative seu Perfil Público e a visibilidade na busca em{" "}
-                <Link
-                  to="/app/personal/perfil-publico"
-                  className="font-semibold text-[#0E7482] underline"
-                >
-                  Perfil Público
-                </Link>{" "}
-                para receber pedidos de alunos pelo botão &quot;Quero treinar
-                com ele&quot;.
-              </p>
-            </div>
+            </Card>
           ) : (
-            <div className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+            <Card className="divide-y divide-line overflow-hidden">
               {requests.map((req) => (
                 <article
                   key={req.id}
-                  className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between"
+                  className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-base font-bold text-[#16181C]">
+                      <h2 className="font-display text-base font-bold text-ink">
                         {req.requesterName}
                       </h2>
                       <StatusBadge
@@ -796,10 +786,10 @@ export function StudentsPage() {
                             : "Recusada"}
                       </StatusBadge>
                     </div>
-                    <p className="text-sm text-[#16181C]">
+                    <p className="text-sm text-ink">
                       Objetivo: {req.goal}
                     </p>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#4a5058]">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-secondary">
                       <span>{req.requesterEmail}</span>
                       <span>{req.requesterPhone}</span>
                       {req.availability && (
@@ -808,7 +798,7 @@ export function StudentsPage() {
                       <span>Recebida em {formatDatePtBr(req.createdAt)}</span>
                     </div>
                     {req.message && (
-                      <p className="rounded-lg bg-[#f7f8f7] px-3 py-2 text-xs text-[#4a5058]">
+                      <p className="rounded-control bg-surface-subtle px-3 py-2 text-xs text-ink-secondary">
                         &ldquo;{req.message}&rdquo;
                       </p>
                     )}
@@ -821,9 +811,9 @@ export function StudentsPage() {
                         variant="primary"
                         disabled={processingReqId === req.id}
                         onClick={() => handleApproveRequest(req)}
-                        className="min-h-10 px-3.5 text-xs"
+                        size="sm"
                       >
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Check className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                         {processingReqId === req.id
                           ? "Aprovando..."
                           : "Aprovar e convidar"}
@@ -833,16 +823,16 @@ export function StudentsPage() {
                         variant="secondary"
                         disabled={processingReqId === req.id}
                         onClick={() => handleRejectRequest(req)}
-                        className="min-h-10 px-3 text-xs"
+                        size="sm"
                       >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        <X className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                         Recusar
                       </Button>
                     </div>
                   )}
                 </article>
               ))}
-            </div>
+            </Card>
           )}
         </section>
       )}
@@ -854,93 +844,99 @@ export function StudentsPage() {
           className="space-y-4"
         >
           {pendingInvites.length === 0 ? (
-            <div className="rounded-xl border border-[#dce1de] bg-white p-8 text-center">
-              <p className="text-sm font-semibold text-[#16181C]">
-                Nenhum convite pendente
-              </p>
-              <p className="mt-1 text-xs text-[#4a5058]">
-                Todos os alunos convidados já aceitaram o acesso ou você ainda
-                não enviou convites.
-              </p>
-            </div>
+            <Card className="px-4 py-6">
+              <EmptyState
+                icon={Mail}
+                title="Nenhum convite pendente"
+                description="Todos os alunos convidados já aceitaram o acesso ou você ainda não enviou convites."
+              />
+            </Card>
           ) : (
-            <div className="divide-y divide-[#dce1de] rounded-xl border border-[#dce1de] bg-white">
+            <Card className="divide-y divide-line overflow-hidden">
               {pendingInvites.map((student) => (
                 <article
                   key={student.id}
-                  className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between"
+                  className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between"
                 >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-base font-bold text-[#16181C]">
-                        <Link
-                          to={`/app/personal/alunos/${student.id}`}
-                          className="underline-offset-2 hover:text-[#0E7482] hover:underline"
-                        >
-                          {student.fullName}
-                        </Link>
-                      </h2>
-                      <StatusBadge tone="warning">Convite pendente</StatusBadge>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <Avatar name={student.fullName} />
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="font-display text-base font-bold text-ink">
+                          <Link
+                            to={`/app/personal/alunos/${student.id}`}
+                            className="underline-offset-2 hover:text-brand-ink hover:underline"
+                          >
+                            {student.fullName}
+                          </Link>
+                        </h2>
+                        <StatusBadge tone="warning">Convite pendente</StatusBadge>
+                      </div>
+                      <p className="text-xs text-ink-secondary">
+                        {student.email} · {student.phone} · {student.planName}
+                      </p>
+                      <p className="text-xs text-ink-muted">
+                        Convidado em{" "}
+                        {formatDatePtBr(student.invitedAt || student.createdAt)} ·
+                        Objetivo: {student.goal}
+                      </p>
                     </div>
-                    <p className="text-xs text-[#4a5058]">
-                      {student.email} · {student.phone} · {student.planName}
-                    </p>
-                    <p className="text-xs text-[#4a5058]">
-                      Convidado em{" "}
-                      {formatDatePtBr(student.invitedAt || student.createdAt)} ·
-                      Objetivo: {student.goal}
-                    </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <Button
                       type="button"
-                      variant="dark"
+                      variant="primary"
+                      size="sm"
                       onClick={() => setQrStudent(student)}
-                      className="min-h-10 px-3 text-xs"
                     >
-                      <QrCode
-                        className="h-3.5 w-3.5 text-[#35C8D8]"
-                        aria-hidden="true"
-                      />
+                      <QrCode className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                       Link / QR WhatsApp
                     </Button>
                     <Button
                       type="button"
-                      variant="primary"
+                      variant="secondary"
+                      size="sm"
                       disabled={sendingInviteId === student.id}
                       onClick={() => handleSendInviteEmail(student)}
-                      className="min-h-10 px-3 text-xs"
                     >
-                      <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Mail className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                       {sendingInviteId === student.id
                         ? "Enviando..."
                         : "Reenviar e-mail"}
                     </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={renewingId === student.id}
-                      onClick={() => handleRenewInvite(student)}
-                      className="min-h-10 px-3 text-xs"
-                    >
-                      {renewingId === student.id
-                        ? "Gerando..."
-                        : "Gerar novo link"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => handleRemoveStudent(student)}
-                      className="min-h-10 px-3 text-xs text-[#B92B27]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Cancelar convite
-                    </Button>
+                    <RowActionsMenu label={`Mais ações de ${student.fullName}`}>
+                      {(close) => (
+                        <>
+                          <MenuItemButton
+                            icon={QrCode}
+                            disabled={renewingId === student.id}
+                            onClick={() => {
+                              close();
+                              handleRenewInvite(student);
+                            }}
+                          >
+                            {renewingId === student.id
+                              ? "Gerando..."
+                              : "Gerar novo link"}
+                          </MenuItemButton>
+                          <MenuItemButton
+                            icon={Trash2}
+                            danger
+                            onClick={() => {
+                              close();
+                              handleRemoveStudent(student);
+                            }}
+                          >
+                            Cancelar convite
+                          </MenuItemButton>
+                        </>
+                      )}
+                    </RowActionsMenu>
                   </div>
                 </article>
               ))}
-            </div>
+            </Card>
           )}
         </section>
       )}
@@ -952,7 +948,7 @@ export function StudentsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="relative flex-1 min-w-[220px] max-w-md">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#646c75]"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
                   aria-hidden="true"
                 />
                 <TextInput
@@ -964,24 +960,19 @@ export function StudentsPage() {
                 />
               </div>
 
-              <div className="inline-flex rounded-lg border border-[#dce1de] bg-white p-1">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por status">
                 {(["todos", "ativo", "pausado"] as const).map((st) => (
-                  <button
+                  <Chip
                     key={st}
-                    type="button"
+                    active={statusFilter === st}
                     onClick={() => setStatusFilter(st)}
-                    className={`min-h-9 rounded-md px-3 text-xs font-medium capitalize transition-colors ${
-                      statusFilter === st
-                        ? "bg-[#16181C] text-white"
-                        : "text-[#4a5058] hover:text-[#16181C]"
-                    }`}
                   >
                     {st === "todos"
                       ? `Todos (${students.length})`
                       : st === "ativo"
                         ? "Ativos"
                         : "Pausados"}
-                  </button>
+                  </Chip>
                 ))}
               </div>
             </div>
@@ -1026,97 +1017,74 @@ export function StudentsPage() {
                   as="article"
                   interactive
                   key={student.id}
-                  className="flex flex-col gap-4 p-5 lg:flex-row lg:items-start lg:justify-between"
+                  className="flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#eef1f0] text-sm font-semibold text-[#4a5058] sm:inline-flex"
-                  >
-                    {student.fullName
-                      .trim()
-                      .split(/\s+/)
-                      .filter(Boolean)
-                      .slice(0, 2)
-                      .map((w) => w[0]?.toUpperCase() ?? "")
-                      .join("")}
-                  </span>
-                  <div className="space-y-2 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-base font-bold text-[#16181C]">
-                        <Link
-                          to={`/app/personal/alunos/${student.id}`}
-                          className="underline-offset-2 hover:text-[#0E7482] hover:underline"
+                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                    <Avatar name={student.fullName} size="md" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                        <h2 className="font-display text-base font-bold text-ink">
+                          <Link
+                            to={`/app/personal/alunos/${student.id}`}
+                            className="underline-offset-2 hover:text-brand-ink hover:underline"
+                          >
+                            {student.fullName}
+                          </Link>
+                        </h2>
+                        <StatusBadge
+                          tone={student.status === "ativo" ? "success" : "neutral"}
                         >
-                          {student.fullName}
-                        </Link>
-                      </h2>
-                      <StatusBadge
-                        tone={
-                          student.status === "ativo" ? "success" : "neutral"
-                        }
-                      >
-                        {student.status === "ativo" ? "Ativo" : "Pausado"}
-                      </StatusBadge>
-                      {user && student.userId === user.id && (
-                        <StatusBadge tone="brand">
-                          Você (sua ficha de aluno)
+                          {student.status === "ativo" ? "Ativo" : "Pausado"}
                         </StatusBadge>
-                      )}
-                      {!student.userId ? (
-                        <StatusBadge tone="warning">
-                          Convite pendente
+                        {user && student.userId === user.id && (
+                          <StatusBadge tone="brand">
+                            Você (sua ficha de aluno)
+                          </StatusBadge>
+                        )}
+                        {!student.userId ? (
+                          <StatusBadge tone="warning">Convite pendente</StatusBadge>
+                        ) : student.onboardingCompleted ? (
+                          <StatusBadge tone="brand">Onboarding concluído</StatusBadge>
+                        ) : (
+                          <StatusBadge tone="warning">Onboarding pendente</StatusBadge>
+                        )}
+                        <StatusBadge
+                          tone={student.lgpdHealthConsent ? "brand" : "warning"}
+                        >
+                          <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                          {student.lgpdHealthConsent ? "LGPD ok" : "LGPD pendente"}
                         </StatusBadge>
-                      ) : student.onboardingCompleted ? (
-                        <StatusBadge tone="brand">
-                          Onboarding concluído
-                        </StatusBadge>
-                      ) : (
-                        <StatusBadge tone="warning">
-                          Onboarding pendente
-                        </StatusBadge>
-                      )}
-                      <StatusBadge
-                        tone={student.lgpdHealthConsent ? "brand" : "warning"}
-                      >
-                        <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                        {student.lgpdHealthConsent
-                          ? "LGPD ok"
-                          : "LGPD pendente"}
-                      </StatusBadge>
-                      {student.lgpdPhotoConsent && (
-                        <StatusBadge tone="brand">
-                          <Camera className="h-3 w-3" aria-hidden="true" />
-                          Fotos autorizadas
-                        </StatusBadge>
-                      )}
-                    </div>
+                        {student.lgpdPhotoConsent && (
+                          <StatusBadge tone="brand">
+                            <Camera className="h-3 w-3" aria-hidden="true" />
+                            Fotos autorizadas
+                          </StatusBadge>
+                        )}
+                      </div>
 
-                    <p className="text-sm text-[#16181C]">{student.goal}</p>
+                      <p className="text-sm text-ink">{student.goal}</p>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#4a5058]">
-                      <span>
-                        {formatAgeSex(student.birthDate, student.sex)}
-                      </span>
-                      <span>
-                        {student.planName} ({student.frequencyPerWeek}x/sem)
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Phone className="h-3 w-3" aria-hidden="true" />
-                        {student.phone}
-                      </span>
-                      <span>
-                        Próx. avaliação:{" "}
-                        {formatDatePtBr(student.nextAssessmentDue)}
-                      </span>
-                    </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-muted">
+                        <span>{formatAgeSex(student.birthDate, student.sex)}</span>
+                        <span>
+                          {student.planName} ({student.frequencyPerWeek}x/sem)
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Phone className="h-3 w-3" aria-hidden="true" />
+                          {student.phone}
+                        </span>
+                        <span>
+                          Próx. avaliação: {formatDatePtBr(student.nextAssessmentDue)}
+                        </span>
+                      </div>
 
                     {/* Resumo de Onboarding para o personal prescrever o 1º treino e 1ª avaliação */}
                     {student.onboardingCompleted && student.onboardingData && (
-                      <div className="rounded-lg border border-[#b7e6ec] bg-[#f2fafb] p-3 text-xs text-[#16181C] space-y-1">
-                        <p className="font-semibold text-[#0E7482]">
+                      <div className="rounded-control border border-brand-line bg-brand-soft p-3 text-xs text-ink space-y-1">
+                        <p className="font-semibold text-brand-ink">
                           Resumo do Onboarding · Pronto para prescrever
                         </p>
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[#4a5058]">
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-ink-secondary">
                           <span>
                             Nível:{" "}
                             <strong>
@@ -1150,7 +1118,7 @@ export function StudentsPage() {
                         {(student.onboardingData.injuries ||
                           student.onboardingData.medicalRestrictions ||
                           !student.onboardingData.parqCleared) && (
-                          <p className="flex items-start gap-1.5 text-[#9A5B00] font-medium pt-0.5">
+                          <p className="flex items-start gap-1.5 text-warning font-medium pt-0.5">
                             <AlertTriangle
                               className="mt-0.5 h-3.5 w-3.5 shrink-0"
                               aria-hidden="true"
@@ -1173,111 +1141,90 @@ export function StudentsPage() {
                       </div>
                     )}
 
-                    {student.notes && (
-                      <p className="text-xs text-[#4a5058] italic">
-                        Obs.: {student.notes}
-                      </p>
-                    )}
+                      {student.notes && (
+                        <p className="text-xs italic text-ink-secondary">
+                          Obs.: {student.notes}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
                     {!student.userId && (
-                      <>
-                        <Button
-                          type="button"
-                          variant="dark"
-                          onClick={() => setQrStudent(student)}
-                          className="min-h-10 px-3 text-xs"
-                        >
-                          <QrCode
-                            className="h-3.5 w-3.5 text-[#35C8D8]"
-                            aria-hidden="true"
-                          />
-                          Link / QR
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="primary"
-                          disabled={sendingInviteId === student.id}
-                          onClick={() => handleSendInviteEmail(student)}
-                          className="min-h-10 px-3 text-xs"
-                        >
-                          <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                          {sendingInviteId === student.id
-                            ? "Enviando..."
-                            : "Enviar e-mail"}
-                        </Button>
-                      </>
-                    )}
-                    <Link to={`/app/personal/treinos?aluno=${student.id}`}>
                       <Button
                         type="button"
-                        variant="secondary"
-                        className="min-h-10 px-3 text-xs"
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setQrStudent(student)}
                       >
-                        <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" />
+                        <QrCode className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                        Link / QR
+                      </Button>
+                    )}
+                    <Link to={`/app/personal/treinos?aluno=${student.id}`}>
+                      <Button type="button" variant="secondary" size="sm">
+                        <Dumbbell className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
                         Treinos
                       </Button>
                     </Link>
-                    <Link to={`/app/personal/avaliacoes?aluno=${student.id}`}>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="min-h-10 px-3 text-xs"
-                      >
-                        <ClipboardCheck
-                          className="h-3.5 w-3.5"
-                          aria-hidden="true"
-                        />
-                        Avaliação
-                      </Button>
-                    </Link>
-                    <Link to={`/app/personal/evolucao?aluno=${student.id}`}>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="min-h-10 px-3 text-xs"
-                      >
-                        <TrendingUp
-                          className="h-3.5 w-3.5"
-                          aria-hidden="true"
-                        />
-                        Evolução
-                      </Button>
-                    </Link>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => toggleStatus(student)}
-                      className="min-h-10 px-3 text-xs"
-                    >
-                      {student.status === "ativo" ? (
+                    <RowActionsMenu label={`Mais ações de ${student.fullName}`}>
+                      {(close) => (
                         <>
-                          <UserMinus
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                          Pausar
-                        </>
-                      ) : (
-                        <>
-                          <UserCheck
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                          Reativar
+                          {!student.userId && (
+                            <MenuItemButton
+                              icon={Mail}
+                              disabled={sendingInviteId === student.id}
+                              onClick={() => {
+                                close();
+                                handleSendInviteEmail(student);
+                              }}
+                            >
+                              {sendingInviteId === student.id
+                                ? "Enviando..."
+                                : "Enviar e-mail"}
+                            </MenuItemButton>
+                          )}
+                          <Link
+                            role="menuitem"
+                            to={`/app/personal/avaliacoes?aluno=${student.id}`}
+                            className={menuItemLinkClass()}
+                            onClick={close}
+                          >
+                            <ClipboardCheck className="h-4 w-4 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                            Avaliação
+                          </Link>
+                          <Link
+                            role="menuitem"
+                            to={`/app/personal/evolucao?aluno=${student.id}`}
+                            className={menuItemLinkClass()}
+                            onClick={close}
+                          >
+                            <TrendingUp className="h-4 w-4 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                            Evolução
+                          </Link>
+                          <MenuItemButton
+                            icon={student.status === "ativo" ? UserMinus : UserCheck}
+                            onClick={() => {
+                              close();
+                              toggleStatus(student);
+                            }}
+                          >
+                            {student.status === "ativo" ? "Pausar" : "Reativar"}
+                          </MenuItemButton>
+                          <MenuItemButton
+                            icon={Trash2}
+                            danger
+                            aria-label={`Desvincular ${student.fullName}`}
+                            onClick={() => {
+                              close();
+                              handleRemoveStudent(student);
+                            }}
+                          >
+                            Desvincular
+                          </MenuItemButton>
                         </>
                       )}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => handleRemoveStudent(student)}
-                      aria-label={`Desvincular ${student.fullName}`}
-                      className="min-h-10 px-2.5 text-xs text-[#B92B27]"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
+                    </RowActionsMenu>
                   </div>
                 </Card>
               ))}

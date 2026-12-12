@@ -5,10 +5,8 @@ import { useToast } from './ToastProvider';
 import { dataService } from '../services/dataService';
 import { isoToLocalInput, localInputToIso } from '../domain/consultoria';
 import type { ConsultoriaModo, ServiceMode } from '../types/domain';
-import { Button, Field, TextInput } from './ui';
+import { Card, Button, Field, TextInput, SelectInput, TextArea } from './ui';
 
-const SELECT_CLASS =
-  'min-h-11 w-full rounded-lg border border-[#c3cbc6] bg-white px-3 py-2 text-sm text-[#16181C]';
 
 /** Formulário do aluno: data/hora, modo e objetivo. O pedido chega ao personal como pendente. */
 export function ConsultoriaRequestForm({
@@ -75,17 +73,14 @@ export function ConsultoriaRequestForm({
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      aria-label="Agendar consultoria"
-      className="rounded-xl border border-[#b7e6ec] bg-white p-5 space-y-4"
-    >
+    <Card as="form" onSubmit={handleSubmit}
+      aria-label="Agendar consultoria" className="p-5 space-y-4 border-brand-line!">
       <div>
-        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-[#16181C]">
-          <CalendarClock className="h-5 w-5 text-[#0E7482]" aria-hidden="true" />
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
+          <CalendarClock className="h-5 w-5 text-brand-ink" aria-hidden="true" />
           Agendar consultoria com {personalNome}
         </h2>
-        <p className="mt-1 text-xs text-[#4a5058]">
+        <p className="mt-1 text-xs text-ink-secondary">
           O pedido chega ao personal, que confirma o horário. O link da sala (online) ou o local
           (presencial) aparece aqui depois da confirmação.
         </p>
@@ -102,30 +97,28 @@ export function ConsultoriaRequestForm({
           />
         </Field>
         <Field label="Modo" htmlFor="cons-modo">
-          <select
+          <SelectInput
             id="cons-modo"
             value={modo}
             onChange={(e) => setModo(e.target.value as ConsultoriaModo)}
-            className={SELECT_CLASS}
           >
             <option value="online">Online (videochamada)</option>
             <option value="presencial">Presencial</option>
-          </select>
+          </SelectInput>
         </Field>
       </div>
       <Field label="Seu objetivo" htmlFor="cons-objetivo" helper="Ex.: hipertrofia, iniciante, 3x por semana.">
-        <textarea
+        <TextArea
           id="cons-objetivo"
           rows={3}
           required
           maxLength={500}
           value={objetivo}
           onChange={(e) => setObjetivo(e.target.value)}
-          className="w-full rounded-lg border border-[#c3cbc6] bg-white px-3.5 py-2.5 text-sm text-[#16181C] focus:border-[#0E7482] focus:outline-none"
         />
       </Field>
       {error && (
-        <p role="alert" className="text-sm font-medium text-[#B92B27]">
+        <p role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}
@@ -139,6 +132,6 @@ export function ConsultoriaRequestForm({
           {saving ? 'Enviando...' : 'Pedir consultoria'}
         </Button>
       </div>
-    </form>
+    </Card>
   );
 }

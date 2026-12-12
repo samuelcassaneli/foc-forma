@@ -25,7 +25,7 @@ import {
 import { BillingAlertsBanner } from './BillingAlertsBanner';
 import { AccessModeMenuButton } from './AccessModeSwitch';
 import { useAuth } from '../context/AuthContext';
-import { BrandMark } from './ui';
+import { Avatar, BrandMark, ICON_STROKE } from './ui';
 
 interface NavItem {
   to: string;
@@ -51,12 +51,7 @@ const TRAINER_NAV: NavItem[] = [
 ];
 
 // Simplificação (11/dez): só o essencial à vista; o resto fica em "Mais" (nada removido)
-const TRAINER_PRIMARY = [
-  '/app/personal',
-  '/app/personal/alunos',
-  '/app/personal/treinos',
-  '/app/personal/consultorias',
-];
+const TRAINER_PRIMARY = ['/app/personal', '/app/personal/alunos', '/app/personal/treinos'];
 
 const STUDENT_NAV: NavItem[] = [
   { to: '/app/aluno', label: 'Meu Treino', shortLabel: 'Treino', icon: Dumbbell },
@@ -74,6 +69,7 @@ const STUDENT_PRIMARY = ['/app/aluno', '/app/aluno/evolucao', '/app/aluno/consul
 
 // Menu "Mais" em seções curtas (nada removido; itens sem grupo caem em "Outros")
 const MORE_GROUPS: Array<{ title: string; paths: string[] }> = [
+  { title: 'Agenda', paths: ['/app/personal/consultorias'] },
   {
     title: 'Meu negócio',
     paths: ['/app/personal/pagamentos', '/app/personal/perfil-publico', '/app/personal/assinatura'],
@@ -116,6 +112,11 @@ function groupMoreItems(items: NavItem[]): Array<{ title: string; items: NavItem
   return rest.length > 0 ? [...groups, { title: 'Outros', items: rest }] : groups;
 }
 
+const SIDE_ITEM =
+  'flex min-h-11 items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:shadow-[var(--shadow-focus)]';
+const SIDE_ACTIVE = 'bg-brand-soft text-brand-ink';
+const SIDE_IDLE = 'text-ink-secondary hover:bg-surface-subtle hover:text-ink';
+
 const ADMIN_NAV: NavItem[] = [
   { to: '/app/admin', label: 'Painel Admin', shortLabel: 'Admin', icon: ShieldCheck },
   { to: '/app/admin/senha', label: 'Alterar senha', shortLabel: 'Senha', icon: KeyRound },
@@ -154,34 +155,33 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-dvh bg-[#f7f8f7] text-[#16181C] md:flex">
+    <div className="min-h-dvh bg-canvas text-ink md:flex">
       {/* Sidebar Desktop */}
-      <aside className="hidden md:flex md:w-64 md:shrink-0 md:flex-col bg-[#16181C] text-[#f7f8f7] border-r border-[#272b33]">
-        <div className="flex h-16 items-center px-5 border-b border-[#272b33]">
+      <aside className="hidden border-r border-line bg-surface md:flex md:w-64 md:shrink-0 md:flex-col">
+        <div className="flex h-16 items-center border-b border-line px-5">
           <BrandMark />
         </div>
 
-        <div className="px-4 pt-4 pb-2">
-          <div className="rounded-lg bg-[#20242b] px-3 py-2.5 border border-[#2c313b]">
-            <p className="text-xs text-[#9ea6b2]">
-              {isAdmin
-                ? 'Área do Dono · Admin'
-                : isTrainer
-                  ? 'Área do Personal Trainer'
-                  : user.accountRole
-                    ? 'Área do Aluno · sua conta de personal'
-                    : 'Área do Aluno'}
-            </p>
-            <p className="truncate text-sm font-semibold text-[#f7f8f7] mt-0.5">
-              {user.fullName}
-            </p>
-            {user.cref && (
-              <p className="text-xs text-[#35C8D8] mt-0.5 tabular-nums">CREF {user.cref}</p>
-            )}
+        <div className="px-4 pb-2 pt-4">
+          <div className="flex items-center gap-3 rounded-card border border-line bg-surface-subtle px-3 py-2.5">
+            <Avatar name={user.fullName} src={user.avatarUrl} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">{user.fullName}</p>
+              <p className="truncate text-xs text-ink-muted">
+                {isAdmin
+                  ? 'Área do Dono · Admin'
+                  : isTrainer
+                    ? 'Área do Personal Trainer'
+                    : user.accountRole
+                      ? 'Área do Aluno · sua conta de personal'
+                      : 'Área do Aluno'}
+              </p>
+              {user.cref && <p className="text-xs tabular-nums text-brand-ink">CREF {user.cref}</p>}
+            </div>
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-3" aria-label="Navegação principal">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3" aria-label="Navegação principal">
           {primaryItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -189,15 +189,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 end={item.to === '/app/personal' || item.to === '/app/aluno' || item.to === '/app/admin'}
-                className={({ isActive }) =>
-                  `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-[#232831] text-[#35C8D8]'
-                      : 'text-[#c9cfd8] hover:bg-[#1f232a] hover:text-[#f7f8f7]'
-                  }`
-                }
+                className={({ isActive }) => `${SIDE_ITEM} ${isActive ? SIDE_ACTIVE : SIDE_IDLE}`}
               >
-                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <Icon className="h-5 w-5 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
                 <span>{item.label}</span>
               </NavLink>
             );
@@ -207,16 +201,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               aria-expanded={moreOpen}
               onClick={() => setMoreOpen((v) => !v)}
-              className="flex w-full min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#c9cfd8] hover:bg-[#1f232a] hover:text-[#f7f8f7]"
+              className={`${SIDE_ITEM} w-full ${SIDE_IDLE}`}
             >
-              <MoreHorizontal className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <MoreHorizontal className="h-5 w-5 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
               <span>{moreOpen ? 'Menos' : 'Mais'}</span>
             </button>
           )}
           {showMoreInSidebar &&
             moreGroups.map((group) => (
               <div key={group.title} className="pt-3">
-                <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[#7d8693]">
+                <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                   {group.title}
                 </p>
                 {group.items.map((item) => {
@@ -225,15 +219,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <NavLink
                       key={item.to}
                       to={item.to}
-                      className={({ isActive }) =>
-                        `flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                          isActive
-                            ? 'bg-[#232831] text-[#35C8D8]'
-                            : 'text-[#c9cfd8] hover:bg-[#1f232a] hover:text-[#f7f8f7]'
-                        }`
-                      }
+                      className={({ isActive }) => `${SIDE_ITEM} ${isActive ? SIDE_ACTIVE : SIDE_IDLE}`}
                     >
-                      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                      <Icon className="h-5 w-5 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
                       <span>{item.label}</span>
                     </NavLink>
                   );
@@ -242,14 +230,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
         </nav>
 
-        <div className="border-t border-[#272b33] p-3 space-y-1">
-          <AccessModeMenuButton />
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full min-h-11 items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[#c9cfd8] hover:bg-[#232831] hover:text-white"
-          >
-            <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+        <div className="space-y-1 border-t border-line p-3">
+          <AccessModeMenuButton tone="light" />
+          <button type="button" onClick={handleLogout} className={`${SIDE_ITEM} w-full ${SIDE_IDLE}`}>
+            <LogOut className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
             <span>Sair da conta</span>
           </button>
         </div>
@@ -258,10 +242,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Conteúdo Principal */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar Mobile */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#dce1de] bg-white/95 px-4 backdrop-blur-sm md:hidden">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 backdrop-blur-sm md:hidden">
           <div className="flex items-center gap-2">
             <BrandMark compact />
-            <span className="font-display text-base font-bold text-[#16181C]">FOC Forma</span>
+            <span className="font-display text-base font-bold text-ink">FOC Forma</span>
           </div>
           <div className="flex items-center gap-1">
             <button
@@ -269,22 +253,23 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu completo'}
               aria-expanded={mobileMenuOpen}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#4a5058] hover:bg-[#eef1f0]"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-subtle"
             >
               {mobileMenuOpen ? (
-                <X className="h-5 w-5" strokeWidth={1.75} />
+                <X className="h-5 w-5" strokeWidth={ICON_STROKE} />
               ) : (
-                <Menu className="h-5 w-5" strokeWidth={1.75} />
+                <Menu className="h-5 w-5" strokeWidth={ICON_STROKE} />
               )}
             </button>
             <button
               type="button"
               onClick={handleLogout}
               aria-label="Sair da conta"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[#4a5058] hover:bg-[#eef1f0]"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-subtle"
             >
-              <LogOut className="h-4 w-4" strokeWidth={1.75} />
+              <LogOut className="h-5 w-5" strokeWidth={ICON_STROKE} />
             </button>
+            <Avatar name={user.fullName} src={user.avatarUrl} size="sm" />
           </div>
         </header>
 
@@ -292,7 +277,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {mobileMenuOpen && (
           <nav
             aria-label="Menu completo"
-            className="border-b border-[#dce1de] bg-white px-4 py-3 shadow-sm md:hidden"
+            className="border-b border-line bg-surface px-4 py-3 shadow-card md:hidden"
           >
             <div className="mb-2">
               <AccessModeMenuButton tone="light" onDone={() => setMobileMenuOpen(false)} />
@@ -300,7 +285,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="space-y-3">
               {moreGroups.map((group) => (
                 <section key={group.title} aria-label={group.title}>
-                  <h2 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[#646c75]">
+                  <h2 className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                     {group.title}
                   </h2>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -312,14 +297,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                           to={item.to}
                           onClick={() => setMobileMenuOpen(false)}
                           className={({ isActive }) =>
-                            `flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                            `flex min-h-11 items-center gap-2 rounded-control px-3 py-2 text-xs font-medium transition-colors ${
                               isActive
-                                ? 'bg-[#e6f7f9] text-[#0E7482]'
-                                : 'text-[#16181C] hover:bg-[#f2f4f3]'
+                                ? 'bg-brand-soft text-brand-ink'
+                                : 'text-ink hover:bg-surface-subtle'
                             }`
                           }
                         >
-                          <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <Icon className="h-4 w-4 shrink-0" strokeWidth={ICON_STROKE} aria-hidden="true" />
                           <span className="truncate">{item.label}</span>
                         </NavLink>
                       );
@@ -333,7 +318,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Faixa de status offline (útil na academia com sinal ruim) */}
         {!isOnline && (
-          <div className="border-b border-[#f2d6a6] bg-[#fef4e4] px-4 py-2 text-xs text-[#9A5B00] md:px-8">
+          <div className="border-b border-warning-line bg-warning-soft px-4 py-2 text-xs text-warning md:px-8">
             <div className="mx-auto flex max-w-6xl items-center gap-1.5 font-medium">
               <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Sem conexão — exibindo conteúdo em cache offline</span>
@@ -344,9 +329,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         {viewAs && (
           <div
             role="status"
-            className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#9A5B00] bg-[#fef4e4] px-4 py-3 md:top-0 md:px-8"
+            className="sticky top-14 z-20 flex flex-wrap items-center justify-between gap-3 border-b-2 border-warning bg-warning-soft px-4 py-3 md:top-0 md:px-8"
           >
-            <p className="flex items-start gap-2 text-sm text-[#5c3700]">
+            <p className="flex items-start gap-2 text-sm text-ink">
               <Eye className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
                 <strong>
@@ -362,7 +347,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 stopViewAs();
                 navigate('/app/admin', { replace: true });
               }}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#16181C] px-4 text-sm font-semibold text-white hover:bg-[#262a31]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-sm font-semibold text-canvas hover:bg-ink-hover"
             >
               Sair e voltar ao admin
             </button>
@@ -381,7 +366,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Bottom Navigation Mobile (<= 5 itens, alvos >= 44px) */}
       <nav
         aria-label="Navegação inferior"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e1e5e3] bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-10px_rgba(22,24,28,0.15)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-10px_rgba(22,24,28,0.15)] backdrop-blur md:hidden"
       >
         <div className="mx-auto flex max-w-lg items-center justify-around">
           {primaryItems.map((item) => {
@@ -393,7 +378,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 end={item.to === '/app/personal' || item.to === '/app/aluno' || item.to === '/app/admin'}
                 className={({ isActive }) =>
                   `group flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition-colors ${
-                    isActive ? 'text-[#0E7482]' : 'text-[#4a5058]'
+                    isActive ? 'text-brand-ink' : 'text-ink-secondary'
                   }`
                 }
               >
@@ -402,7 +387,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     {/* Pílula ciano suave atrás do ícone ativo (acento pontual) */}
                     <span
                       className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
-                        isActive ? 'bg-[#e6f7f9]' : 'group-active:bg-[#eef1f0]'
+                        isActive ? 'bg-brand-soft' : 'group-active:bg-surface-subtle'
                       }`}
                     >
                       <Icon className="h-5 w-5" strokeWidth={isActive ? 2.1 : 1.75} aria-hidden="true" />
@@ -422,15 +407,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               }}
               aria-expanded={mobileMenuOpen}
               className={`flex min-h-14 min-w-14 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium ${
-                mobileMenuOpen || moreActive ? 'text-[#0E7482]' : 'text-[#4a5058]'
+                mobileMenuOpen || moreActive ? 'text-brand-ink' : 'text-ink-secondary'
               }`}
             >
               <span
                 className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
-                  mobileMenuOpen || moreActive ? 'bg-[#e6f7f9]' : ''
+                  mobileMenuOpen || moreActive ? 'bg-brand-soft' : ''
                 }`}
               >
-                <MoreHorizontal className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                <MoreHorizontal className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
               </span>
               <span>Mais</span>
             </button>

@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { BILLING_CONFIG, formatBrlFromCents } from '../lib/billingConfig';
 import { appPath } from '../lib/appBase';
-import { BrandMark, Button } from '../components/ui';
+import { BrandMark, Card } from '../components/ui';
+import { linkButtonClass } from '../components/public/linkStyles';
 
 const BENEFITS = [
   {
@@ -77,23 +78,23 @@ export function LandingPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#f7f8f7] text-[#16181C]">
+    <div className="min-h-dvh bg-canvas text-ink">
       {/* Header fixo limpo */}
-      <header className="sticky top-0 z-30 border-b border-[#272b33] bg-[#16181C]/95 text-[#f7f8f7] backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-border bg-surface/95 text-ink backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-8">
           <BrandMark />
 
-          <nav aria-label="Navegação da página" className="hidden items-center gap-6 text-sm text-[#c9cfd8] md:flex">
-            <a href="#beneficios" className="hover:text-white transition-colors">
+          <nav aria-label="Navegação da página" className="hidden items-center gap-6 text-sm text-ink-secondary md:flex">
+            <a href="#beneficios" className="hover:text-ink transition-colors">
               Benefícios
             </a>
-            <a href="#como-funciona" className="hover:text-white transition-colors">
+            <a href="#como-funciona" className="hover:text-ink transition-colors">
               Como funciona
             </a>
-            <a href="#plano" className="hover:text-white transition-colors">
+            <a href="#plano" className="hover:text-ink transition-colors">
               Plano
             </a>
-            <Link to={appPath('/personais')} className="hover:text-white transition-colors">
+            <Link to={appPath('/personais')} className="hover:text-ink transition-colors">
               Encontre seu personal
             </Link>
           </nav>
@@ -101,13 +102,13 @@ export function LandingPage() {
           <div className="flex items-center gap-2">
             <Link
               to={appPath('/entrar')}
-              className="inline-flex min-h-10 items-center rounded-lg border border-[#323844] px-3.5 text-xs font-semibold text-[#f7f8f7] transition-colors hover:bg-[#232831]"
+              className={linkButtonClass('secondary', 'md', 'text-sm')}
             >
               Entrar
             </Link>
             <Link
               to="/assinar"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#35C8D8] px-3.5 text-xs font-bold text-[#16181C] transition-colors hover:bg-[#2ab7c7]"
+              className={linkButtonClass('primary', 'md', 'text-sm')}
             >
               Assinar
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -117,13 +118,13 @@ export function LandingPage() {
       </header>
 
       {/* Hero */}
-      <section className="bg-[#16181C] text-[#f7f8f7]">
+      <section className="border-b border-line bg-canvas">
         <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 py-16 sm:px-8 lg:grid-cols-12 lg:py-24">
           <div className="space-y-6 lg:col-span-7">
-            <h1 className="font-display text-3xl font-bold leading-tight text-[#f7f8f7] sm:text-5xl">
+            <h1 className="font-display text-3xl font-bold leading-tight text-ink sm:text-5xl">
               Prescreva treinos, avalie com PDF e gerencie alunos ilimitados em um só app.
             </h1>
-            <p className="max-w-xl text-base leading-relaxed text-[#c9cfd8]">
+            <p className="max-w-xl text-base leading-relaxed text-ink-secondary">
               O FOC Forma é a plataforma completa para personal trainers: seus alunos acessam o
               treino com animações no celular mesmo offline na academia, enquanto você acompanha
               cargas, check-ins, evolução e mensalidades em tempo real.
@@ -132,30 +133,30 @@ export function LandingPage() {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
                 to="/assinar"
-                className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#35C8D8] px-6 text-sm font-bold text-[#16181C] transition-colors hover:bg-[#2ab7c7]"
+                className={linkButtonClass('primary', 'lg')}
               >
                 Assinar plano Personal · {priceLabel}/mês
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 to={appPath('/entrar')}
-                className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#323844] bg-[#20242b] px-5 text-sm font-semibold text-[#f7f8f7] transition-colors hover:bg-[#292f39]"
+                className={linkButtonClass('secondary', 'lg')}
               >
                 Já sou assinante ou aluno · Entrar
               </Link>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-[#9ea6b2]">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs text-ink-muted">
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4 text-brand-ink" aria-hidden="true" />
                 Alunos ilimitados inclusos
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Smartphone className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+                <Smartphone className="h-4 w-4 text-brand-ink" aria-hidden="true" />
                 PWA offline-first (Android, iOS e Desktop)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-brand-ink" aria-hidden="true" />
                 Conformidade LGPD e dados protegidos
               </span>
             </div>
@@ -163,54 +164,54 @@ export function LandingPage() {
 
           {/* Cartão resumo visual técnico */}
           <div className="lg:col-span-5">
-            <div className="rounded-2xl border border-[#2c313b] bg-[#20242b] p-6 space-y-5">
-              <div className="flex items-center justify-between border-b border-[#2c313b] pb-4">
+            <Card className="space-y-5 rounded-sheet p-6">
+              <div className="flex items-center justify-between border-b border-line pb-4">
                 <div>
-                  <p className="text-xs font-medium text-[#9ea6b2]">Fluxo do Personal</p>
-                  <p className="font-display text-lg font-bold text-[#f7f8f7]">
+                  <p className="text-xs font-medium text-ink-muted">Fluxo do Personal</p>
+                  <p className="font-display text-lg font-bold text-ink">
                     Operação completa no bolso
                   </p>
                 </div>
-                <span className="rounded-md bg-[#16181C] px-2.5 py-1 text-xs font-semibold text-[#35C8D8] tabular-nums">
+                <span className="rounded-full border border-brand-line bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-ink tabular-nums">
                   100% PWA
                 </span>
               </div>
 
-              <ul className="space-y-3 text-sm text-[#d6dce5]">
+              <ul className="space-y-3 text-sm text-ink-secondary">
                 <li className="flex items-start gap-3">
-                  <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
+                  <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
                   <span>Convite exclusivo com link e QR Code para cada aluno no WhatsApp.</span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
+                  <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
                   <span>Modelos reutilizáveis para prescrever treinos para vários alunos em minutos.</span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
+                  <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
                   <span>Avaliação Pollock 3/7 dobras com cálculo automático e relatório PDF.</span>
                 </li>
                 <li className="flex items-start gap-3">
-                  <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-[#35C8D8]" aria-hidden="true" />
+                  <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
                   <span>Histórico de carga por exercício e feed de check-ins em tempo real.</span>
                 </li>
               </ul>
 
-              <div className="rounded-xl border border-[#2c313b] bg-[#16181C] p-4 flex items-center justify-between">
+              <div className="rounded-card border border-border bg-surface-subtle p-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-[#9ea6b2]">Procurando um personal trainer?</p>
-                  <p className="text-sm font-semibold text-[#f7f8f7]">
+                  <p className="text-xs text-ink-muted">Procurando um personal trainer?</p>
+                  <p className="text-sm font-semibold text-ink">
                     Busque por cidade, online ou especialidade
                   </p>
                 </div>
                 <Link
                   to={appPath('/personais')}
-                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-[#323844] px-3 text-xs font-semibold text-[#35C8D8] hover:bg-[#232831]"
+                  className={linkButtonClass('secondary', 'md', 'shrink-0 text-sm')}
                 >
                   <Compass className="h-3.5 w-3.5" aria-hidden="true" />
                   Diretório
                 </Link>
               </div>
-            </div>
+            </Card>
           </div>
         </div>
       </section>
@@ -218,10 +219,10 @@ export function LandingPage() {
       {/* Benefícios */}
       <section id="beneficios" className="mx-auto max-w-6xl px-4 py-16 sm:px-8">
         <div className="max-w-2xl">
-          <h2 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          <h2 className="font-display text-2xl font-bold text-ink sm:text-3xl">
             Tudo que um personal precisa para escalar o atendimento com qualidade
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#4a5058]">
+          <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
             Feito para o dia a dia real na academia e na consultoria online, sem travas por número
             de alunos e sem depender de aprovação em lojas de aplicativos.
           </p>
@@ -231,25 +232,22 @@ export function LandingPage() {
           {BENEFITS.map((item) => {
             const Icon = item.icon;
             return (
-              <article
-                key={item.title}
-                className="rounded-xl border border-[#dce1de] bg-white p-6 space-y-3"
-              >
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#e6f7f9] text-[#0E7482]">
+              <Card as="article" key={item.title} className="space-y-3 p-6">
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-control bg-brand-soft text-brand-ink">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
-                <h3 className="font-display text-base font-bold text-[#16181C]">{item.title}</h3>
-                <p className="text-sm leading-relaxed text-[#4a5058]">{item.desc}</p>
-              </article>
+                <h3 className="font-display text-base font-bold text-ink">{item.title}</h3>
+                <p className="text-sm leading-relaxed text-ink-secondary">{item.desc}</p>
+              </Card>
             );
           })}
         </div>
       </section>
 
       {/* Como funciona */}
-      <section id="como-funciona" className="border-y border-[#dce1de] bg-white">
+      <section id="como-funciona" className="border-y border-border bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-16 sm:px-8">
-          <h2 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+          <h2 className="font-display text-2xl font-bold text-ink sm:text-3xl">
             Comece a atender no FOC Forma em 3 passos
           </h2>
 
@@ -271,16 +269,13 @@ export function LandingPage() {
                 desc: 'Monte fichas em minutos, acompanhe os check-ins em tempo real, ajuste cargas pelo histórico e entregue avaliações físicas em PDF.',
               },
             ].map((step) => (
-              <div
-                key={step.num}
-                className="rounded-xl border border-[#dce1de] bg-[#f7f8f7] p-6 space-y-2.5"
-              >
-                <span className="font-display text-2xl font-bold text-[#0E7482] tabular-nums">
+              <Card key={step.num} className="space-y-2.5 bg-canvas p-6 shadow-none">
+                <span className="font-display text-2xl font-bold text-brand-ink tabular-nums">
                   {step.num}
                 </span>
-                <h3 className="font-display text-base font-bold text-[#16181C]">{step.title}</h3>
-                <p className="text-sm leading-relaxed text-[#4a5058]">{step.desc}</p>
-              </div>
+                <h3 className="font-display text-base font-bold text-ink">{step.title}</h3>
+                <p className="text-sm leading-relaxed text-ink-secondary">{step.desc}</p>
+              </Card>
             ))}
           </div>
         </div>
@@ -288,33 +283,33 @@ export function LandingPage() {
 
       {/* Seção de Preço / Plano Único */}
       <section id="plano" className="mx-auto max-w-4xl px-4 py-16 sm:px-8">
-        <div className="rounded-2xl border border-[#c3cbc6] bg-white p-6 sm:p-10">
-          <div className="flex flex-wrap items-end justify-between gap-6 border-b border-[#eef1f0] pb-6">
+        <Card className="rounded-sheet p-6 shadow-raised sm:p-10">
+          <div className="flex flex-wrap items-end justify-between gap-6 border-b border-line pb-6">
             <div>
-              <h2 className="font-display text-2xl font-bold text-[#16181C] sm:text-3xl">
+              <h2 className="font-display text-2xl font-bold text-ink sm:text-3xl">
                 {BILLING_CONFIG.planName}
               </h2>
-              <p className="mt-1 text-sm text-[#4a5058]">
+              <p className="mt-1 text-sm text-ink-secondary">
                 Preço transparente por personal trainer, com todos os recursos e alunos ilimitados.
               </p>
             </div>
             <div className="text-left sm:text-right">
-              <p className="font-display text-4xl font-bold text-[#16181C] tabular-nums">
+              <p className="font-display text-4xl font-bold text-ink tabular-nums">
                 {priceLabel}
-                <span className="text-base font-normal text-[#4a5058]">/mês</span>
+                <span className="text-base font-normal text-ink-secondary">/mês</span>
               </p>
-              <p className="mt-0.5 text-xs font-semibold text-[#0E7482]">
+              <p className="mt-0.5 text-xs font-semibold text-brand-ink">
                 {BILLING_CONFIG.trialDays} dias grátis · Sem taxa por aluno · Cancele quando quiser
               </p>
               {BILLING_CONFIG.savingsVsCompetitorCents > 0 && (
-                <p className="mt-1 text-xs text-[#4a5058]">
+                <p className="mt-1 text-xs text-ink-secondary">
                   <span className="line-through">
                     {formatBrlFromCents(
                       BILLING_CONFIG.monthlyPriceCents + BILLING_CONFIG.savingsVsCompetitorCents
                     )}
                   </span>{' '}
                   no app mais usado do mercado ·{' '}
-                  <strong className="text-[#16181C]">
+                  <strong className="text-ink">
                     {formatBrlFromCents(BILLING_CONFIG.savingsVsCompetitorCents)} a menos por mês
                   </strong>
                 </p>
@@ -324,9 +319,9 @@ export function LandingPage() {
 
           <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {PLAN_ITEMS.map((feature) => (
-              <li key={feature} className="flex items-start gap-2.5 text-sm text-[#16181C]">
+              <li key={feature} className="flex items-start gap-2.5 text-sm text-ink">
                 <CheckCircle2
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#0E7482]"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink"
                   aria-hidden="true"
                 />
                 <span>{feature}</span>
@@ -334,35 +329,33 @@ export function LandingPage() {
             ))}
           </ul>
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[#eef1f0] pt-6">
-            <p className="text-xs text-[#4a5058]">
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
+            <p className="text-xs text-ink-secondary">
               Pagamento seguro pelo Mercado Pago. Acesso liberado automaticamente após a confirmação.
             </p>
-            <Link to="/assinar">
-              <Button variant="dark" className="min-h-12 px-7 text-sm">
-                Testar {BILLING_CONFIG.trialDays} dias grátis
-                <ArrowRight className="h-4 w-4 text-[#35C8D8]" aria-hidden="true" />
-              </Button>
+            <Link to="/assinar" className={linkButtonClass('primary', 'lg', 'px-7')}>
+              Testar {BILLING_CONFIG.trialDays} dias grátis
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
-        </div>
+        </Card>
       </section>
 
       {/* Rodapé */}
-      <footer className="border-t border-[#dce1de] bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-xs text-[#4a5058] sm:px-8">
+      <footer className="border-t border-border bg-surface">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-xs text-ink-secondary sm:px-8">
           <div className="flex items-center gap-3">
             <BrandMark compact />
             <span>FOC Forma · Plataforma FOC Smart</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <Link to={appPath('/entrar')} className="hover:text-[#16181C]">
+            <Link to={appPath('/entrar')} className="hover:text-ink">
               Acessar aplicativo
             </Link>
-            <Link to={appPath('/personais')} className="hover:text-[#16181C]">
+            <Link to={appPath('/personais')} className="hover:text-ink">
               Encontre seu personal
             </Link>
-            <Link to="/assinar" className="font-semibold text-[#0E7482] hover:underline">
+            <Link to="/assinar" className="font-semibold text-brand-ink hover:underline">
               Assinar plano Personal
             </Link>
           </div>

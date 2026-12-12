@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Gift } from 'lucide-react';
 import { dataService } from '../../services/dataService';
 import type { CourtesyGrant, UserProfile } from '../../types/domain';
-import { Button, Field, StatusBadge, TextInput, formatDatePtBr } from '../ui';
+import { Button, Card, Field, StatusBadge, TextInput, formatDatePtBr } from '../ui';
 import { useToast } from '../ToastProvider';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -92,13 +92,13 @@ export function CourtesyGrantsPanel({ actor }: { actor: UserProfile }) {
   };
 
   return (
-    <section className="space-y-4 rounded-xl border border-[#dce1de] bg-white p-5">
+    <Card as="section" className="space-y-4 p-5">
       <div>
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#16181C]">
-          <Gift className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+        <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
+          <Gift className="h-4 w-4 text-brand-ink" aria-hidden="true" />
           Cortesias pré-concedidas
         </h2>
-        <p className="mt-1 text-xs text-[#4a5058]">
+        <p className="mt-1 text-xs text-ink-secondary">
           Quem se cadastrar com este e-mail entra direto como cortesia (R$ 0), sem passar pelo
           Mercado Pago. Para quem já tem conta, use a opção Cortesia na assinatura do usuário.
         </p>
@@ -125,28 +125,28 @@ export function CourtesyGrantsPanel({ actor }: { actor: UserProfile }) {
           />
         </Field>
         <div className="flex items-end">
-          <Button type="submit" variant="dark" disabled={saving} className="min-h-11 w-full">
+          <Button type="submit" variant="primary" loading={saving} className="w-full">
             {saving ? 'Salvando...' : 'Conceder cortesia'}
           </Button>
         </div>
       </form>
       {error && (
-        <p role="alert" className="text-sm text-[#B92B27]">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
 
       {loading ? (
-        <p className="text-sm text-[#4a5058]">Carregando...</p>
+        <p className="text-sm text-ink-secondary">Carregando...</p>
       ) : grants.length === 0 ? (
-        <p className="text-sm text-[#4a5058]">Nenhuma cortesia pré-concedida.</p>
+        <p className="text-sm text-ink-secondary">Nenhuma cortesia pré-concedida.</p>
       ) : (
-        <ul className="divide-y divide-[#eef1f0]">
+        <ul className="divide-y divide-line">
           {grants.map((g) => (
             <li key={g.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-[#16181C]">{g.email}</p>
-                <p className="text-xs text-[#4a5058]">
+                <p className="truncate text-sm font-medium text-ink">{g.email}</p>
+                <p className="text-xs text-ink-secondary">
                   Concedida em {formatDatePtBr(g.createdAt)}
                   {g.note ? ` · ${g.note}` : ''}
                 </p>
@@ -161,7 +161,7 @@ export function CourtesyGrantsPanel({ actor }: { actor: UserProfile }) {
                     {g.existingUserId ? (
                       <Button
                         type="button"
-                        variant="dark"
+                        variant="primary"
                         disabled={applyingId === g.id}
                         onClick={() => handleApplyNow(g)}
                       >
@@ -201,6 +201,6 @@ export function CourtesyGrantsPanel({ actor }: { actor: UserProfile }) {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }

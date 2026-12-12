@@ -5,7 +5,8 @@ import { useAuth } from '../../context/AuthContext';
 import { dataService } from '../../services/dataService';
 import { AUTH_LINK_ERROR } from '../../lib/supabase';
 import { appPath } from '../../lib/appBase';
-import { BrandMark } from '../../components/ui';
+import { BrandMark, Card } from '../../components/ui';
+import { linkButtonClass } from '../../components/public/linkStyles';
 
 type Stage = 'checking' | 'redirecting' | 'link_error' | 'needs_login';
 
@@ -65,16 +66,16 @@ export function TrainerActivationPage() {
   }, [loading, user?.id]);
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#f7f8f7] px-4 py-10">
-      <div className="w-full max-w-md space-y-5 rounded-xl border border-[#dce1de] bg-white p-6">
+    <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-10">
+      <Card className="w-full max-w-md space-y-5 rounded-sheet p-6 sm:p-8">
         <BrandMark />
         {(stage === 'checking' || stage === 'redirecting') && (
           <div role="status" className="space-y-2">
-            <h1 className="flex items-center gap-2 font-display text-xl font-bold text-[#16181C]">
-              <CreditCard className="h-5 w-5 text-[#0E7482]" aria-hidden="true" />
+            <h1 className="flex items-center gap-2 font-display text-xl font-bold text-ink">
+              <CreditCard className="h-5 w-5 text-brand-ink" aria-hidden="true" />
               E-mail confirmado
             </h1>
-            <p className="text-sm text-[#4a5058]">
+            <p className="text-sm text-ink-secondary">
               {stage === 'redirecting'
                 ? 'Abrindo o pagamento seguro do Mercado Pago...'
                 : 'Preparando sua assinatura no Mercado Pago...'}
@@ -83,13 +84,13 @@ export function TrainerActivationPage() {
         )}
         {stage === 'link_error' && (
           <div className="space-y-3">
-            <p role="alert" className="text-sm text-[#B92B27]">
+            <p role="alert" className="text-sm text-danger">
               Este link de confirmação é inválido ou expirou. Entre com seu e-mail e senha para
               continuar a assinatura.
             </p>
             <Link
               to={appPath('/entrar')}
-              className="inline-flex min-h-11 items-center rounded-lg bg-[#16181C] px-4 text-sm font-semibold text-white hover:bg-[#262a31]"
+              className={linkButtonClass('primary', 'md')}
             >
               Entrar
             </Link>
@@ -97,18 +98,18 @@ export function TrainerActivationPage() {
         )}
         {stage === 'needs_login' && (
           <div className="space-y-3">
-            <p className="text-sm text-[#4a5058]">
+            <p className="text-sm text-ink-secondary">
               E-mail confirmado. Entre com seu e-mail e senha para seguir ao pagamento.
             </p>
             <Link
               to={appPath('/entrar')}
-              className="inline-flex min-h-11 items-center rounded-lg bg-[#16181C] px-4 text-sm font-semibold text-white hover:bg-[#262a31]"
+              className={linkButtonClass('primary', 'md')}
             >
               Entrar
             </Link>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

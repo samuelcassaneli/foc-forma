@@ -50,18 +50,18 @@ export function PendingInvitesCard({
   };
 
   return (
-    <section className="space-y-3 rounded-xl border border-[#b7e6ec] bg-[#f2fafb] p-5 text-left">
-      <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-[#16181C]">
-        <UserPlus className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+    <section className="space-y-3 rounded-card border border-brand-line bg-brand-soft p-5 text-left">
+      <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
+        <UserPlus className="h-4 w-4 text-brand-ink" aria-hidden="true" />
         Convites para você
       </h2>
       <ul className="space-y-2">
         {invites.map((inv) => (
           <li
             key={inv.inviteToken}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white p-3"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-control bg-surface p-3"
           >
-            <p className="text-sm text-[#16181C]">
+            <p className="text-sm text-ink">
               <strong>{inv.trainerName}</strong> convidou você para treinar
               {inv.trainerCity ? ` · ${inv.trainerCity}` : ''}.
             </p>
@@ -77,7 +77,7 @@ export function PendingInvitesCard({
         ))}
       </ul>
       {error && (
-        <p role="alert" className="text-sm text-[#B92B27]">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

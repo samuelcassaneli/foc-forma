@@ -42,7 +42,7 @@ export function TrainerLocationField({
   };
 
   return (
-    <div className="space-y-3 rounded-lg border border-[#dce1de] bg-[#f7f8f7] p-3.5 sm:p-4">
+    <div className="space-y-3 rounded-control border border-border bg-canvas p-3.5 sm:p-4">
       <Field
         label="Bairro (opcional)"
         htmlFor={`${idPrefix}-neighborhood`}
@@ -58,11 +58,11 @@ export function TrainerLocationField({
       </Field>
 
       <div className="space-y-2">
-        <p className="text-sm font-medium text-[#16181C]">Localização para a busca por perto</p>
+        <p className="text-sm font-medium text-ink">Localização para a busca por perto</p>
         {saved ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#b7e6ec] bg-[#f2fafb] p-3">
-            <p className="flex items-start gap-2 text-xs font-medium text-[#16181C]">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0E7482]" aria-hidden="true" />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-brand-line bg-brand-soft p-3">
+            <p className="flex items-start gap-2 text-xs font-medium text-ink">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
               <span>
                 Localização aproximada salva (cidade/bairro visível aos alunos; endereço exato
                 nunca é exibido).
@@ -91,19 +91,19 @@ export function TrainerLocationField({
             onClick={() => void handleCapture()}
             disabled={geo.status === 'requesting'}
           >
-            <LocateFixed className="h-4 w-4 text-[#0E7482]" aria-hidden="true" />
+            <LocateFixed className="h-4 w-4 text-brand-ink" aria-hidden="true" />
             {geo.status === 'requesting' ? 'Obtendo localização...' : 'Usar localização atual'}
           </Button>
         )}
 
         {geo.message && geo.status !== 'requesting' && geo.status !== 'idle' && (
-          <p role="alert" className="text-xs font-medium text-[#B92B27]">
+          <p role="alert" className="text-xs font-medium text-danger">
             {geo.message}
           </p>
         )}
 
-        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[#4a5058]">
-          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0E7482]" aria-hidden="true" />
+        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-secondary">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-ink" aria-hidden="true" />
           Guardamos só uma posição aproximada (cerca de 1 km) para calcular a distância até o aluno.
           Faça a captura no seu local de atendimento.
         </p>
