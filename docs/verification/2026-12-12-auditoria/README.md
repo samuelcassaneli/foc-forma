@@ -33,3 +33,11 @@
 Os E2Es interceptam **todas** as chamadas Supabase e bloqueiam service workers. Em produção, carregam os assets publicados e exercitam a UI com backend simulado; não equivalem a login/gravação autenticados no backend real. A única mudança real de backend foi a migração de schema descrita acima. Mobile = viewport/toque Chromium, sem aparelho físico ou Safari. A atualização de uma instalação antiga precisa de recarregamento para receber pela primeira vez o novo aviso; não foi alegado teste de atualização de PWA previamente instalado. O build mantém o aviso preexistente de bundle grande.
 
 E2Es locais aprovados nos tamanhos descritos; capturas de player, ficha e landing inspecionadas. Todos os requests Supabase foram interceptados.
+
+## Produção — confirmada após push de `4993f39`
+
+- Bundle público: `index-D5R6xAny.js`; `/version.json`: `2026-12-12T04:43:28.322Z`. O timestamp entra no bundle, portanto o hash pode diferir do build local.
+- Auditoria completa **PASS 375 e 1440 px**, incluindo landing com imagem carregada e CTAs iguais, aviso de nova versão e rascunho preservado ao cancelar Voltar.
+- Menu **8/8** cenários; Pix personal/aluno **375/844/1440**; catálogo **375/1440** (vídeo, identidade do exercício, filtros/favoritos/reordenação/salvar). Zero erros JS e overflow nos cenários verificados.
+- Capturas inspecionadas: [mobile](producao-mobile.png) e [desktop](producao-desktop.png). São telas do domínio publicado com dados fictícios interceptados.
+- Status final: **todos os itens do pedido tratados e publicados**, respeitados os limites de autenticação/aparelho físico descritos acima.

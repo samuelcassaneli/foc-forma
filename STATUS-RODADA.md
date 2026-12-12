@@ -1,12 +1,12 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
-## 12/dez/2026 — Auditoria UX Rex — corrigida e validada localmente; publicação em andamento
+## 12/dez/2026 — Auditoria UX Rex — PUBLICADA (`4993f39`)
 
 - Todos os itens do pedido tratados: identidade/busca do montador, Pix e explicação da própria ficha, toast por página, auto-ficha fora do Início, evolução por aluno, CTA e privacidade, skeleton/erro, menu desktop, cadastro sem valores inventados, rascunho protegido, player/filtros, badges/calendário e landing com captura real.
 - Busca e Pix **já funcionavam na sessão nova do domínio público antes desta rodada**; select antigo não reproduzido. Novo aviso de versão e headers de revalidação para abas/PWA antigos, sem recarregar rascunhos à força.
 - **272/272 testes, 45 arquivos**, typecheck/build PWA e detector visual (`[]`) aprovados. E2E local desktop/mobile: auditoria 375/1440, menu 320/375/667/1440 (normal/Ver como), Pix 375/844/1440 personal/aluno; revisão das capturas, zero erros JS/overflow.
 - Migração **031 aplicada**: frequência semanal aceita NULL e não tem default. Somente metadados; nenhum backfill, nenhuma alteração/leitura de dados do Marcos.
-- Evidências, checklist e limites em `docs/verification/2026-12-12-auditoria/README.md`. E2E com backend simulado; mobile em Chromium, sem aparelho físico/Safari. Validação após push ainda pendente nesta entrada.
+- Evidências, checklist e limites em `docs/verification/2026-12-12-auditoria/README.md`. E2E com backend simulado; mobile em Chromium, sem aparelho físico/Safari. **Produção aprovada:** auditoria 375/1440, busca/reordenação/salvar 375/1440, menu 8 cenários e Pix personal/aluno 375/844/1440. Bundle público `index-D5R6xAny.js`, versão `2026-12-12T04:43:28.322Z`. Zero erros JS/overflow; captura da landing carregada e CTA consistente. Evidências desktop/mobile no diretório acima. Sem login ou escrita autenticada no backend real.
 
 ---
 
