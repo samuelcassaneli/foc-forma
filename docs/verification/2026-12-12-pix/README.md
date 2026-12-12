@@ -19,3 +19,7 @@
 - Não foi realizada transferência bancária real nem criado login persistente de QA.
 
 Referência do payload: [Manual de Padrões para Iniciação do Pix — Banco Central](https://www.bcb.gov.br/content/estabilidadefinanceira/pix/Regulamento_Pix/II_ManualdePadroesparaIniciacaodoPix.pdf).
+
+## Produção confirmada
+
+Commit de código `f701c8f` enviado ao main. O domínio `https://focforma.focsmart.com.br` serve `index-BI9JuH6u.js` (HTTP 200), mesmo hash do build local, com configuração, QR e indicador mensal; login abre normalmente. `FOC_PIX_URL=https://focforma.focsmart.com.br python3 scripts/e2e-payments-pix.py` passou para personal e aluno nas três larguras, com todo backend simulado. A validação do backend real foi o teste SQL com rollback descrito acima.

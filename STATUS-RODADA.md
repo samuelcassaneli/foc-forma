@@ -1,12 +1,13 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
-## 12/dez/2026 — Pagamentos / Pix — implementação concluída, validação do deploy em andamento
+## 12/dez/2026 — Pagamentos / Pix — PUBLICADO (`f701c8f`)
 
 - Configuração Pix sempre disponível para personal, mesmo sem alunos: cadastrar/editar chave e nome do recebedor. Salva no perfil; novas cobranças recebem a chave configurada.
 - Aluno: QR Code local e Pix copia e cola BR Code/EMV com valor da mensalidade e CRC16; copiar chave preservado. Sem baixa automática: personal confirma depois de “Já paguei”.
 - Totais recebido/pendente/inadimplente mantidos no topo; recebido no mês pela data da confirmação em São Paulo.
 - Migração **030 aplicada**, aditiva, sem backfill. RPC restrita às cobranças do próprio usuário/admin. Teste SQL com rollback: salvar sem alunos, aluno lê, edição de perfil alheio negada, chave legada preservada, outro personal/anon sem acesso; resíduos=0.
 - **255/255 testes**, typecheck/build PWA aprovados. Chromium 375/844/1440 px: salvar/recarregar, QR/valor/cópia, sem erros JS/overflow, backend integralmente simulado. Detector visual sem alertas.
+- **Produção confirmada:** bundle `index-BI9JuH6u.js` (igual ao build local), HTTP 200 e login abre. Fluxos personal/aluno repetidos no domínio publicado em 375/844/1440 px com backend simulado: aprovados. SQL real validado com rollback; não houve login real ou transferência bancária.
 - Dados do Marcos não acessados nem alterados. Nenhuma transferência real ou conta persistente de QA. Evidências e referência BR Code: `docs/verification/2026-12-12-pix/README.md`.
 
 ---
