@@ -28,7 +28,11 @@ export function HomeSummaryCard({
           <div>
             <p className="text-sm font-bold text-ink">Treinaram hoje</p>
             <p className="text-xs text-ink-secondary">
-              {total === 0 ? 'Sem alunos ativos' : `${total - trained} ainda não treinou`}
+              {total === 0
+                ? 'Sem alunos ativos'
+                : total - trained === 0
+                  ? 'Todos treinaram hoje'
+                  : `${total - trained} ainda não ${total - trained === 1 ? 'treinou' : 'treinaram'}`}
             </p>
           </div>
         </div>
