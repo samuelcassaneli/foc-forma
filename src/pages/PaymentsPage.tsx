@@ -1,3 +1,5 @@
+import { PaymentPixPanel } from '../components/PaymentPixPanel';
+import { receivedThisMonth, normalizePixKey } from '../domain/pix';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { LinkButton } from '../components/shared/LinkButton';
 import {
@@ -42,7 +44,7 @@ const STATUS_META: Record<
 };
 
 export function PaymentsPage() {
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
   const toast = useToast();
   const isTrainer = user?.role === 'personal';
 
@@ -64,7 +66,29 @@ export function PaymentsPage() {
     const day = Number(today.slice(8, 10));
     return `${today.slice(0, 8)}${String(Math.min(28, day + 5)).padStart(2, '0')}`;
   });
-  const [pixKey, setPixKey] = useState('');
+  const [pixKey, setPixKey] = useState(user?.pixKey || '');
+  const [settingsKey, setSettingsKey] = useState(user?.pixKey || '');
+  const [receiverName, setReceiverName] = useState(user?.pixReceiverName || user?.fullName || '');
+  const [savingPix, setSavingPix] = useState(false);
+  useEffect(() => {
+    setSettingsKey(user?.pixKey || '');
+    setPixKey(user?.pixKey || '');
+    setReceiverName(user?.pixReceiverName || user?.fullName || '');
+  }, [user?.id, user?.pixKey, user?.pixReceiverName, user?.fullName]);
+  const savePix = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!user) return;
+    setSavingPix(true);
+    try {
+      await dataService.updatePixSettings(user, { pixKey: settingsKey, pixReceiverName: receiverName });
+      setSettingsKey(normalizePixKey(settingsKey));
+      setPixKey(normalizePixKey(settingsKey));
+      await refreshSession();
+      toast.success('Pix salvo', 'A chave está disponível para novas cobranças.');
+    } catch (error) {
+      toast.error('Não foi possível salvar o Pix', error instanceof Error ? error.message : 'Tente novamente.');
+    } finally { setSavingPix(false); }
+  };
   const [checkoutUrl, setCheckoutUrl] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -224,7 +248,7 @@ export function PaymentsPage() {
   };
 
   // Conta dupla: aluno de si mesmo não tem mensalidade (rota direta cai aqui)
-  if (user?.selfCoached) {
+  if (!isTrainer && user?.selfCoached) {
     return (
       <div className="space-y-4">
         <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
@@ -296,7 +320,7 @@ export function PaymentsPage() {
       {isTrainer && !migrationWarning && (
         <section
           aria-label="Resumo financeiro"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-3 tabular-nums"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 tabular-nums"
         >
           <Card className="p-4">
             <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
@@ -306,6 +330,11 @@ export function PaymentsPage() {
             <p className="mt-2 font-display text-2xl font-bold text-success">
               {formatBrl(summary.paidCents)}
             </p>
+          </Card>
+          <Card className="p-4">
+            <p className="text-xs font-medium text-ink-secondary">Recebido no mês</p>
+            <p className="mt-2 font-display text-2xl font-bold text-success">{formatBrl(receivedThisMonth(payments))}</p>
+            <p className="mt-1 text-xs text-ink-secondary">Pela data de confirmação</p>
           </Card>
           <Card className="p-4">
             <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
@@ -334,6 +363,18 @@ export function PaymentsPage() {
             </p>
           </Card>
         </section>
+      )}
+
+      {isTrainer && (
+        <Card as="form" onSubmit={savePix} className="space-y-4 p-5">
+          <div><h2 className="font-display text-lg font-bold text-ink">Configuração do Pix</h2>
+            <p className="mt-1 text-sm text-ink-secondary">Cadastre a chave e o nome como aparecem na conta que recebe os pagamentos.</p></div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Chave Pix" htmlFor="settings-pix-key"><TextInput id="settings-pix-key" required maxLength={77} value={settingsKey} onChange={e => setSettingsKey(e.target.value)} placeholder="CPF, CNPJ, e-mail, telefone com +55 ou chave aleatória" /></Field>
+            <Field label="Nome do recebedor" htmlFor="settings-pix-name"><TextInput id="settings-pix-name" required maxLength={100} value={receiverName} onChange={e => setReceiverName(e.target.value)} /></Field>
+          </div>
+          <Button type="submit" variant="primary" disabled={savingPix}>{savingPix ? 'Salvando Pix...' : 'Salvar Pix'}</Button>
+        </Card>
       )}
 
       {isTrainer && !loading && students.length === 0 && !migrationWarning && !loadFailed ? (
@@ -519,7 +560,8 @@ export function PaymentsPage() {
 
                   {/* Ações de pagamento dentro do app para o Aluno */}
                   {!isTrainer && payment.status !== 'pago' && (
-                    <div className="flex flex-col gap-2 sm:items-end shrink-0">
+                    <div className="flex min-w-0 flex-col gap-3 lg:w-80">
+                      <PaymentPixPanel payment={payment} />
                       <div className="flex flex-wrap items-center gap-2">
                         {payment.pixKey && (
                           <Button

@@ -74,6 +74,7 @@ export interface UserProfile {
   monthlyPriceCents?: number | null;
   avatarUrl?: string;
   pixKey?: string;
+  pixReceiverName?: string;
   plansSummary?: string;
   serviceLocation?: string;
   trainerOnboardingCompleted?: boolean;
@@ -357,6 +358,8 @@ export interface StudentPayment {
   paidAt?: string;
   paymentMethod?: PaymentMethod;
   pixKey?: string;
+  pixReceiverName?: string;
+  pixCity?: string;
   checkoutUrl?: string;
   receiptNote?: string;
   createdAt: string;

@@ -1,3 +1,4 @@
+import { buildPixPayload, normalizePixKey } from '../domain/pix';
 import { BASE_EXERCISES_CATALOG, withCatalogVideo } from '../data/exercisesCatalog';
 import { calculateAge, calculateBmi, calculateBodyComposition } from '../domain/assessment';
 import {
@@ -337,6 +338,7 @@ function profileRowToUser(
         : null,
     avatarUrl: profile.avatar_url ?? undefined,
     pixKey: profile.pix_key ?? undefined,
+    pixReceiverName: profile.pix_receiver_name ?? undefined,
     plansSummary: profile.plans_summary ?? undefined,
     serviceLocation: profile.service_location ?? undefined,
     trainerOnboardingCompleted:
@@ -2375,6 +2377,16 @@ export const dataService = {
   // --------------------------------------------------------------------------
   // GESTÃO DE PAGAMENTOS (Personal gerencia; Aluno visualiza e paga no app)
   // --------------------------------------------------------------------------
+  async updatePixSettings(actor: UserProfile, input: { pixKey: string; pixReceiverName: string }): Promise<void> {
+    if (actor.role !== 'personal') throw new Error('Apenas o personal pode configurar o Pix.');
+    const pixKey = normalizePixKey(input.pixKey);
+    const name = input.pixReceiverName.trim();
+    buildPixPayload({ key: pixKey, receiver: name, amountCents: 100 });
+    const { data, error } = await requireSupabaseClient().from('profiles')
+      .update({ pix_key: pixKey, pix_receiver_name: name }).eq('id', actor.id).select('id').single();
+    if (error || !data) throw new Error(error?.message || 'Não foi possível salvar o Pix.');
+  },
+
   async listPayments(actor: UserProfile, requestedStudentId?: string): Promise<StudentPayment[]> {
     const studentId = ownStudentScope(actor, requestedStudentId);
     const supabase = requireSupabaseClient();
@@ -2400,12 +2412,17 @@ export const dataService = {
       throw new Error(error.message);
     }
 
+    const { data: pixDetails, error: pixError } = (data?.length)
+      ? await supabase.rpc('list_payment_pix_details') : { data: [], error: null };
+    if (pixError) throw new Error(pixError.message);
+    const details = new Map((pixDetails ?? []).map((p: any) => [p.payment_id, p]));
     const todayIso = todayIsoLocal();
     return (data ?? []).map((row) => {
       let status = row.status as PaymentStatus;
       if (status === 'pendente' && String(row.due_date) < todayIso) {
         status = 'atrasado';
       }
+      const pix = details.get(row.id) as { pix_key?: string; receiver_name?: string; receiver_city?: string } | undefined;
       return {
         id: row.id,
         trainerId: row.trainer_id,
@@ -2417,7 +2434,9 @@ export const dataService = {
         status,
         paidAt: row.paid_at ?? undefined,
         paymentMethod: (row.payment_method as PaymentMethod | null) ?? undefined,
-        pixKey: row.pix_key ?? undefined,
+        pixKey: pix?.pix_key ?? row.pix_key ?? undefined,
+        pixReceiverName: pix?.receiver_name ?? undefined,
+        pixCity: pix?.receiver_city ?? undefined,
         checkoutUrl: row.checkout_url ?? undefined,
         receiptNote: row.receipt_note ?? undefined,
         createdAt: row.created_at,
