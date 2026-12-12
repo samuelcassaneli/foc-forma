@@ -2438,7 +2438,7 @@ export const dataService = {
       if (status === 'pendente' && String(row.due_date) < todayIso) {
         status = 'atrasado';
       }
-      const pix = details.get(row.id) as { pix_key?: string; receiver_name?: string; receiver_city?: string } | undefined;
+      const pix = details.get(row.id) as { pix_key?: string; receiver_name?: string; receiver_city?: string; bank_qr_mode?: 'system' | 'bank'; bank_qr_path?: string; bank_qr_payload?: string } | undefined;
       return {
         id: row.id,
         trainerId: row.trainer_id,
@@ -2453,6 +2453,9 @@ export const dataService = {
         pixKey: pix?.pix_key ?? row.pix_key ?? undefined,
         pixReceiverName: pix?.receiver_name ?? undefined,
         pixCity: pix?.receiver_city ?? undefined,
+        bankQrMode: pix?.bank_qr_mode,
+        bankQrPath: pix?.bank_qr_path ?? undefined,
+        bankQrPayload: pix?.bank_qr_payload ?? undefined,
         checkoutUrl: row.checkout_url ?? undefined,
         receiptNote: row.receipt_note ?? undefined,
         createdAt: row.created_at,

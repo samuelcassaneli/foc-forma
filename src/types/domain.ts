@@ -360,6 +360,9 @@ export interface StudentPayment {
   pixKey?: string;
   pixReceiverName?: string;
   pixCity?: string;
+  bankQrMode?: 'system' | 'bank';
+  bankQrPath?: string;
+  bankQrPayload?: string;
   checkoutUrl?: string;
   receiptNote?: string;
   createdAt: string;

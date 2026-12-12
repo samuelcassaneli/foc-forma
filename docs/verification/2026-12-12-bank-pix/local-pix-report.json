@@ -1,0 +1,46 @@
+[
+  {
+    "role": "personal",
+    "width": 375,
+    "passed": true,
+    "build": {
+      "script": "http://127.0.0.1:4791/assets/index-BYryKzeg.js",
+      "version": {
+        "build": "2026-12-12T15:41:10.627Z"
+      }
+    }
+  },
+  {
+    "role": "aluno",
+    "width": 375,
+    "passed": true,
+    "build": {
+      "script": "http://127.0.0.1:4791/assets/index-BYryKzeg.js",
+      "version": {
+        "build": "2026-12-12T15:41:10.627Z"
+      }
+    }
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "passed": true,
+    "build": {
+      "script": "http://127.0.0.1:4791/assets/index-BYryKzeg.js",
+      "version": {
+        "build": "2026-12-12T15:41:10.627Z"
+      }
+    }
+  },
+  {
+    "role": "aluno",
+    "width": 1440,
+    "passed": true,
+    "build": {
+      "script": "http://127.0.0.1:4791/assets/index-BYryKzeg.js",
+      "version": {
+        "build": "2026-12-12T15:41:10.627Z"
+      }
+    }
+  }
+]

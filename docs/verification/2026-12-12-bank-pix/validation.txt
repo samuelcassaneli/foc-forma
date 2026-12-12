@@ -1,0 +1,26 @@
+ ✓ src/domain/phone.test.ts (3 tests) 9ms
+ ✓ src/domain/mpEmail.test.ts (3 tests) 6ms
+
+ Test Files  57 passed (57)
+      Tests  327 passed (327)
+   Start at  12:38:24
+   Duration  120.31s (transform 2.35s, setup 10.21s, collect 20.07s, tests 34.24s, environment 35.18s, prepare 5.48s)
+
+
+dist/assets/index-BYryKzeg.js            2,037.45 kB │ gzip: 580.24 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 12.00s
+
+PWA v1.3.0
+mode      generateSW
+precache  37 entries (3846.64 KiB)
+files generated
+  dist/sw.js
+  dist/workbox-4e9e9954.js
+
+Supabase metadata: bucket_public=false; rls=true; anon_rpc=false; test_residue=0.
+SQL RLS test: FOC_032_TEST_OK (full rollback).

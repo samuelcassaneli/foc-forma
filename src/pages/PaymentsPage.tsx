@@ -1,3 +1,4 @@
+import { BankPixSettings } from '../components/BankPixSettings';
 import { Collapse } from '../components/Motion';
 import { PaymentPixPanel } from '../components/PaymentPixPanel';
 import { receivedThisMonth, normalizePixKey } from '../domain/pix';
@@ -373,7 +374,7 @@ export function PaymentsPage() {
       {isTrainer && (
         <Card as="form" onSubmit={savePix} className="space-y-4 p-5">
           <div><h2 className="font-display text-lg font-bold text-ink">Configuração do Pix</h2>
-            <p className="mt-1 text-sm text-ink-secondary">Cadastre a chave e o nome como aparecem na conta que recebe os pagamentos.</p></div>
+            <p className="mt-1 text-sm text-ink-secondary">Cadastre a chave e o nome como aparecem na conta que recebe os pagamentos. Ao usar o QR do banco, essa chave fica disponível como alternativa para o aluno.</p></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Chave Pix" htmlFor="settings-pix-key"><TextInput id="settings-pix-key" required maxLength={77} value={settingsKey} onChange={e => setSettingsKey(e.target.value)} placeholder="CPF, CNPJ, e-mail, telefone com +55 ou chave aleatória" /></Field>
             <Field label="Nome do recebedor" htmlFor="settings-pix-name"><TextInput id="settings-pix-name" required maxLength={100} value={receiverName} onChange={e => setReceiverName(e.target.value)} /></Field>
@@ -381,6 +382,8 @@ export function PaymentsPage() {
           <Button type="submit" variant="primary" disabled={savingPix}>{savingPix ? 'Salvando Pix...' : 'Salvar Pix'}</Button>
         </Card>
       )}
+
+      {isTrainer && user && <BankPixSettings key={user.id} trainerId={user.id} onSaved={() => { void loadData(); }} />}
 
       {isTrainer && !loading && students.length === 0 && !migrationWarning && !loadFailed ? (
         <EmptyStudentState
@@ -574,7 +577,7 @@ export function PaymentsPage() {
                             className="min-h-10 px-3 text-xs"
                           >
                             <Copy className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
-                            Copiar chave Pix
+                            {payment.bankQrMode === 'bank' ? 'Copiar chave alternativa' : 'Copiar chave Pix'}
                           </Button>
                         )}
                         {payment.checkoutUrl && (
