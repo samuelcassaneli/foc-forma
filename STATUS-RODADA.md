@@ -1,5 +1,15 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## 12/dez/2026 — Fullscreen nativo no primeiro clique — EM VALIDAÇÃO
+
+- Causa confirmada: miniatura abria apenas o modal com tamanho da viewport; `requestFullscreen` ficava restrito ao botão de expandir. Agora o diálogo compartilhado solicita fullscreen na montagem síncrona, sem aguardar animação, uma vez por abertura (inclusive StrictMode).
+- Fullscreen do diálogo mantém vídeo inteiro (`object-fit: contain`), pausa, lento/normal, cadência e Fechar. API ausente, exceção ou recusa mantém a prévia grande. Nenhum estilo/animação ou fluxo de avaliação alterado.
+- **313/313 testes (54 arquivos)** e build/typecheck/PWA aprovados. Teste de regressão falhou antes da correção (0 chamadas ao abrir) e passou depois. Chromium local confirmou `document.fullscreenElement === diálogo` no primeiro clique, montador/biblioteca em 375/1440; fallbacks ausente/recusado 10/10 cada, motion 28/28 e envio de avaliação 375/1440 aprovados.
+- Nenhum dado do Marcos acessado/alterado, nenhuma migração, nenhuma mensagem real enviada. APIs fictícias nos testes; Safari/aparelho físico não testados.
+- Evidências e validação de publicação: `docs/verification/2026-12-12-direct-fullscreen/README.md`.
+
+---
+
 ## 12/dez/2026 — Envio da avaliação — PUBLICADO (`8c9e2fb`)
 
 - Botões de e-mail e WhatsApp na avaliação salva/lista e na aba Avaliação da ficha, com exportação PDF. E-mail ausente é solicitado, validado e salvo antes do envio; endereço existente é confirmado e editável enquanto não há conta ativa. Proteção anterior do e-mail de login preservada e explicada no diálogo.

@@ -1,6 +1,6 @@
 import { useIsPresent } from '../Motion';
 import { createPortal } from 'react-dom';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ListOrdered, Maximize2, Minimize2, X } from 'lucide-react';
 import type { Exercise } from '../../types/domain';
 import { ExerciseMediaPlayer } from '../ExerciseMediaPlayer';
@@ -27,6 +27,18 @@ export function ExercisePlayerSheet({
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const hasDetails = Boolean(exercise.stepsPt?.length || exercise.commonMistakesPt?.length || exercise.attribution);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const fullscreenRequested = useRef(false);
+
+  useLayoutEffect(() => {
+    if (fullscreenRequested.current) return;
+    fullscreenRequested.current = true;
+    // Request on mount, before any animation/delay can consume the opening gesture.
+    try {
+      void panelRef.current?.requestFullscreen?.().catch(() => {});
+    } catch {
+      // Unsupported/blocked fullscreen keeps the existing viewport-sized preview.
+    }
+  }, []);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;

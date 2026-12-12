@@ -72,10 +72,13 @@ with sync_playwright() as p:
   ctx.route('**/*', lambda route: route.continue_() if route.request.method == 'GET' and (route.request.url.startswith(BASE + '/') or route.request.url.startswith(('https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'))) else route.abort())
   ctx.route('**/*supabase.co/**',handle)
   if role!='public': ctx.add_init_script('localStorage.setItem("sb-sfeqenjhqnktidqnacvg-auth-token", '+json.dumps(json.dumps(session))+');')
+  mode=os.environ.get('FOC_FULLSCREEN_MODE', 'native')
+  if mode=='unsupported': ctx.add_init_script('Element.prototype.requestFullscreen = undefined')
+  if mode=='rejected': ctx.add_init_script("Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('Fullscreen blocked for QA'))")
   page=ctx.new_page(); errors=[]; page.on('pageerror',lambda e: errors.append(str(e)))
 
   paths = {
-   'personal':['','/treinos?aluno=st-test','/evolucao','/pagamentos'],
+   'personal':['','/treinos?aluno=st-test','/exercicios','/evolucao','/pagamentos'],
    'aluno':['','/avaliacoes','/evolucao','/pagamentos','/comunidade','/em-casa','/consultorias','/privacidade','/senha'],
    'admin':['','/senha'],
    'public':['/','/assinar','/app/entrar','/app/cadastro','/app/redefinir-senha','/app/personais','/app/p/qa-valido','/app/p/qa-inexistente','/app/convite/qa-invalido']
@@ -115,6 +118,8 @@ with sync_playwright() as p:
     thumb=page.get_by_role('button',name=('Prévia de ' if builder else 'Abrir ')+'Supino Inclinado com Halteres',exact=True)
     thumb.scroll_into_view_if_needed();y=page.evaluate('scrollY');thumb.click()
     modal=page.get_by_role('dialog');modal.wait_for()
+    if mode=='native': page.wait_for_function("document.fullscreenElement === document.querySelector('[role=dialog]')")
+    else: assert page.evaluate('document.fullscreenElement === null')
     page.wait_for_function("getComputedStyle(document.querySelector('[role=dialog]')).transform === 'none'")
     for _ in range(10):
      page.keyboard.press('Tab')
@@ -139,17 +144,28 @@ with sync_playwright() as p:
      modal.get_by_role('button',name='Passo a passo e orientações',exact=True).click()
      modal.get_by_role('heading',name='Passo a passo',exact=True).wait_for()
      modal.get_by_role('button',name='Voltar ao vídeo',exact=True).click()
-    native=modal.get_by_role('button',name='Ocultar barras do navegador',exact=True)
+    modal.get_by_role('button',name='Lento',exact=True).click()
+    assert video.evaluate('v=>v.playbackRate')==0.5
+    modal.get_by_role('button',name='Normal',exact=True).click()
+    assert video.evaluate('v=>v.playbackRate')==1
+    modal.get_by_role('button',name='Ver cadência',exact=True).click()
+    assert modal.get_by_role('button',name='Ocultar cadência',exact=True).get_attribute('aria-pressed')=='true'
+    modal.get_by_role('button',name='Ocultar cadência',exact=True).click()
+    native=modal.get_by_role('button',name='Mostrar barras do navegador',exact=True)
     if native.count():
-     native.click();page.wait_for_function('!!document.fullscreenElement')
-     modal.get_by_role('button',name='Mostrar barras do navegador',exact=True).click()
-     page.wait_for_function('!document.fullscreenElement')
+     native.click();page.wait_for_function('!document.fullscreenElement')
+     modal.get_by_role('button',name='Ocultar barras do navegador',exact=True).click()
+     page.wait_for_function("document.fullscreenElement === document.querySelector('[role=dialog]')")
     modal.get_by_role('button',name='Fechar',exact=True).click()
     page.wait_for_function("!document.getElementById('root').inert")
     assert thumb.evaluate('e=>document.activeElement===e')
     assert query.input_value()=='supino inclinado'
     assert abs(page.evaluate('scrollY')-y)<3,(y,page.evaluate('scrollY'))
-    thumb.click();page.keyboard.press('Escape');assert page.get_by_role('dialog').count()==0
+    assert page.evaluate('document.fullscreenElement === null')
+    thumb.click()
+    if mode=='native': page.wait_for_function("document.fullscreenElement === document.querySelector('[role=dialog]')")
+    page.keyboard.press('Escape')
+    page.wait_for_function("!document.querySelector('[role=dialog]')")
    if role=='aluno' and suffix=='':
     page.get_by_role('button',name='Começar',exact=True).click()
     page.get_by_role('button',name='Marcar feita',exact=False).first.click()

@@ -201,7 +201,10 @@ with sync_playwright() as p:
     assert thumb.evaluate('e=>document.activeElement===e')
     assert query.input_value()=='supino inclinado'
     assert abs(page.evaluate('scrollY')-y)<3,(y,page.evaluate('scrollY'))
-    thumb.click();page.keyboard.press('Escape');assert page.get_by_role('dialog').count()==0
+    thumb.click()
+    page.wait_for_function("document.fullscreenElement === document.querySelector('[role=dialog]')")
+    page.keyboard.press('Escape')
+    page.wait_for_function("!document.querySelector('[role=dialog]')")
    if role=='aluno' and suffix=='':
     page.get_by_role('button',name='Começar',exact=True).click()
     page.get_by_role('button',name='Marcar feita',exact=False).first.click()
