@@ -1,0 +1,9 @@
+[
+  {
+    "width": 1440,
+    "menus": "entry/exit/reopen/keyboard/outside/selection/bounds",
+    "forms": "open/details/close",
+    "toast": "entry/exit",
+    "reducedMotion": "passed"
+  }
+]

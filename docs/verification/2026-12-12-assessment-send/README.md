@@ -39,3 +39,14 @@
 - `scripts/e2e-review-all.py` (personal): **28/28**, motion/reduced-motion, zero erros JS/overflow/botões sem nome.
 - `scripts/e2e-reteste-rex.py`: **8/8**, fullscreen e auto-ficha vinculada/legada.
 - Runtime real da Edge Function com chave pública, sem usuário autenticado: GET 405 `metodo_nao_permitido`; POST 401 `nao_autenticado`. Código efetivamente executado, sem acesso a avaliações/alunos ou envio.
+
+## Produção — aprovado às 11:02 (São Paulo)
+
+- Commit de implementação **8c9e2fb**, push em main; Edge Function ACTIVE v1.
+- Bundle público **index-BnHqBRd0.js**, build **2026-12-12T13:59:22.950Z**. CSS **index-Czd8oRO_.css**, idêntico ao anterior (animações preservadas).
+- Domínio `https://focforma.focsmart.com.br`: envios em **375/1440**, arquivo PDF de 11.377 bytes, assinatura `%PDF-`, confirmação/salvamento de e-mail fictício, cancelamento, fallback/download/wa.me e botões na ficha aprovados.
+- Motion **28/28**, inclusive movimento reduzido; Rex **8/8** + auto-ficha vinculada/legada. Zero erros JS/overflow nos relatórios. Capturas revisadas.
+- Toda a validação autenticada usa sessão fictícia e interceptação de APIs. Não houve login real, leitura/escrita em alunos reais ou envio ao Resend/WhatsApp. Runtime backend validado separadamente por chamadas anônimas, que retornam 401/405.
+- Commit seguinte somente de documentação/evidências da publicação.
+
+Nota operacional: o processo da auditoria motion em produção terminou com sinal 143 depois de imprimir `PASS 28 route/viewport combinations`, fechar o navegador e gravar os relatórios completos. Os 28 resultados e as verificações de ausência de erros/overflow foram revalidados ao arquivar as evidências. Os testes de envio e Rex terminaram com código 0.
