@@ -306,3 +306,13 @@ it('personal adiciona e salva alternativa sem modificar o treino principal', asy
   expect(plan.days[1].alternativeForCode).toBe('A');
   expect(plan.days[1].exercises[0].id).not.toBe(plan.days[0].exercises[0].id);
 });
+
+it('não salva ficha vazia e adiciona exatamente o Supino Inclinado escolhido', async () => {
+  renderPage();
+  await screen.findByLabelText('Buscar exercício no catálogo');
+  expect(screen.getByRole('button', {name: 'Salvar ficha do aluno'})).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Buscar exercício no catálogo'), {target: {value: 'supino inclinado'}});
+  fireEvent.click(await screen.findByRole('button', {name: /Adicionar Supino Inclinado/}));
+  expect(screen.getByRole('heading', {name: 'Supino Inclinado com Halteres', level: 3})).toBeInTheDocument();
+  expect(screen.queryByRole('heading', {name: 'Abdominal Supra'})).not.toBeInTheDocument();
+});

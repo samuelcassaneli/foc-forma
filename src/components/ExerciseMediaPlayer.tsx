@@ -156,6 +156,7 @@ export function ExerciseMediaPlayer({
   const [inView, setInView] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [showCadence, setShowCadence] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [slow, setSlow] = useState(false);
   const [nativeFs, setNativeFs] = useState(false);
   const [overlay, setOverlay] = useState(false);
@@ -168,6 +169,7 @@ export function ExerciseMediaPlayer({
     setLoaded(false);
     setShowCadence(false);
     setSlow(false);
+    setPaused(false);
     setOverlay(false);
   }, [exercise.id, exercise.mediaUrl]);
 
@@ -236,13 +238,13 @@ export function ExerciseMediaPlayer({
     const video = videoRef.current;
     if (!video) return;
     const sync = () => {
-      if (inView && !document.hidden) void video.play()?.catch(() => {});
+      if (inView && !document.hidden && !paused) void video.play()?.catch(() => {});
       else video.pause();
     };
     sync();
     document.addEventListener('visibilitychange', sync);
     return () => document.removeEventListener('visibilitychange', sync);
-  }, [inView, exercise.mediaUrl, videoFailed]);
+  }, [inView, exercise.mediaUrl, videoFailed, paused]);
 
   const heightClass = expanded
     ? 'min-h-0 flex-1'
@@ -265,7 +267,7 @@ export function ExerciseMediaPlayer({
             ref={videoRef}
             src={inView ? mediaUrl : undefined}
             poster={exercise.posterUrl}
-            autoPlay={inView}
+            autoPlay={inView && !paused}
             preload={slowNetwork ? "none" : "metadata"}
             aria-label={`Vídeo de execução: ${exercise.namePt}`}
             loop
@@ -309,6 +311,7 @@ export function ExerciseMediaPlayer({
           </div>
         )}
 
+        {isVideo && <button type="button" onClick={() => setPaused(value => !value)} aria-label={paused ? 'Reproduzir vídeo' : 'Pausar vídeo'} className="absolute left-2 top-2 z-10 min-h-11 rounded-control bg-ink/80 px-3 text-sm font-semibold text-white">{paused ? 'Reproduzir' : 'Pausar'}</button>}
         {/* Toque na mídia abre/fecha a tela cheia */}
         {!compact && hasMedia && (
           <button

@@ -82,14 +82,14 @@ describe('Ficha do aluno', () => {
     renderAt('/app/personal/alunos/st-1');
     expect(await screen.findByRole('heading', { name: 'Bia Sem Conta' })).toBeInTheDocument();
     for (const name of ['Treino', 'Avaliação', 'Evolução', 'Pagamentos', 'Consultoria']) {
-      expect(screen.getByRole('tab', { name })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: new RegExp('^' + name) })).toBeInTheDocument();
     }
-    expect(screen.getByRole('link', { name: /Editar treino/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Criar treino/i })).toHaveAttribute(
       'href',
       '/app/personal/treinos?aluno=st-1'
     );
-    fireEvent.click(screen.getByRole('tab', { name: 'Pagamentos' }));
-    expect(screen.getByRole('tab', { name: 'Pagamentos' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByRole('tab', { name: /^Pagamentos/ }));
+    expect(screen.getByRole('tab', { name: /^Pagamentos/ })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText(/Nenhuma cobrança lançada/i)).toBeInTheDocument();
   });
 
@@ -180,7 +180,8 @@ describe('Ficha do aluno', () => {
       () => new Promise((res) => { release = res as never; })
     );
     renderAt('/app/personal/alunos/st-1');
-    await screen.findByRole('heading', { name: 'Bia Sem Conta' });
+    await screen.findByText('Carregando ficha...');
+    await waitFor(() => expect(dataService.listWorkoutPlans).toHaveBeenCalled());
     expect(screen.queryByText(/ainda não tem ficha/i)).toBeNull();
     release([plan]);
     expect(await screen.findByText('Ficha estável')).toBeInTheDocument();

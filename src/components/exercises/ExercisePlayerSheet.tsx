@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useId, useRef } from 'react';
 import { AlertTriangle, CheckCircle2, ListOrdered, X } from 'lucide-react';
 import type { Exercise } from '../../types/domain';
@@ -54,7 +55,7 @@ export function ExercisePlayerSheet({
     };
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-0 sm:items-center sm:p-6"
       onMouseDown={(e) => {
@@ -87,7 +88,7 @@ export function ExercisePlayerSheet({
           <IconButton label="Fechar" icon={X} onClick={onClose} data-autofocus="true" />
         </div>
 
-        <div className="space-y-5 overflow-y-auto p-5">
+        <div className="min-h-0 space-y-5 overflow-y-auto p-5">
           <ExerciseMediaPlayer exercise={exercise} large />
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -128,6 +129,6 @@ export function ExercisePlayerSheet({
           {actions && <div className="flex flex-wrap gap-2 border-t border-line pt-4">{actions}</div>}
         </div>
       </div>
-    </div>
+    </div>, document.body
   );
 }

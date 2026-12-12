@@ -1,5 +1,5 @@
 import { isPlausibleBirthDate } from '../domain/birthDate';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, useRef, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Camera,
@@ -32,6 +32,8 @@ import type {
   Student,
 } from '../types/domain';
 import {
+  PageSkeleton,
+  ErrorState,
   Button,
   Card,
   EmptyState,
@@ -52,6 +54,9 @@ export function AssessmentsPage() {
   const isTrainer = user?.role === 'personal';
 
   const [students, setStudents] = useState<Student[]>([]);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const loadSeq = useRef(0);
   const [loadingStudents, setLoadingStudents] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
     searchParams.get('aluno') || ''
@@ -108,13 +113,19 @@ export function AssessmentsPage() {
         const valid = fromUrl && list.some((s) => s.id === fromUrl) ? fromUrl : list[0]?.id || '';
         setSelectedStudentId(valid);
       })
+      .catch(() => setLoadError(true))
       .finally(() => setLoadingStudents(false));
   }, [user]);
 
   const loadAssessments = async (studentId: string) => {
     if (!user || !studentId) return;
-    const list = await dataService.listAssessments(user, studentId);
-    setAssessments(list);
+    const seq = ++loadSeq.current;
+    setLoadingDetails(true); setLoadError(false);
+    try {
+      const list = await dataService.listAssessments(user, studentId);
+      if (seq === loadSeq.current) setAssessments(list);
+    } catch { if (seq === loadSeq.current) setLoadError(true); }
+    finally { if (seq === loadSeq.current) setLoadingDetails(false); }
   };
 
   useEffect(() => {
@@ -226,6 +237,8 @@ export function AssessmentsPage() {
     toast.success('Relatório PDF gerado', 'O download do relatório da avaliação foi iniciado.');
   };
 
+  if (loadingStudents || loadingDetails) return <PageSkeleton label="Carregando avaliações..." />;
+  if (loadError) return <ErrorState title="Não foi possível carregar as avaliações." onRetry={() => window.location.reload()} />;
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">

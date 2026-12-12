@@ -31,8 +31,8 @@ export function AttendanceCalendar({ checkins }: { checkins: WorkoutCheckin[] })
       {Array.from({ length: offset }, (_, i) => <span key={`blank-${i}`} />)}
       {Array.from({ length: count }, (_, i) => {
         const iso = `${month}-${String(i + 1).padStart(2, '0')}`, done = trained.has(iso);
-        return <span key={iso} aria-label={`${i + 1}: ${done ? 'treinou' : 'sem treino registrado'}`} aria-current={iso === todayIsoLocal() ? 'date' : undefined}
-          className={`flex min-h-10 items-center justify-center rounded-control tabular-nums ${done ? 'bg-success-soft font-bold text-success' : 'text-ink-secondary'} ${iso === todayIsoLocal() ? 'ring-1 ring-inset ring-brand-ink' : ''}`}>{i + 1}{done && <span className="sr-only"> — treinou</span>}</span>;
+        return <span key={iso} aria-label={`${i + 1}: ${iso > todayIsoLocal() ? 'dia futuro' : done ? 'treinou' : 'sem treino registrado'}`} aria-current={iso === todayIsoLocal() ? 'date' : undefined}
+          className={`flex min-h-10 items-center justify-center rounded-control tabular-nums ${iso > todayIsoLocal() ? 'text-ink-faint border border-dashed border-line' : done ? 'bg-success-soft font-bold text-success' : 'bg-surface-subtle text-ink-secondary'} ${iso === todayIsoLocal() ? 'ring-1 ring-inset ring-brand-ink' : ''}`}>{i + 1}{done && <span className="sr-only"> — treinou</span>}</span>;
       })}
     </div>
     <p className="mt-3 text-xs text-ink-muted">Dias destacados têm pelo menos um exercício concluído.</p>

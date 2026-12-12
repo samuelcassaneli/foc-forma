@@ -32,7 +32,7 @@ import type {
   LinkedTrainerSummary,
   Student,
 } from '../types/domain';
-import { Card, Button, Field, StatusBadge, TextInput, SelectInput, TextArea, EmptyState, Tabs } from '../components/ui';
+import { Card, Button, Field, StatusBadge, TextInput, SelectInput, TextArea, EmptyState, Tabs, PageSkeleton } from '../components/ui';
 
 type Tab = 'pendentes' | 'proximas' | 'historico';
 
@@ -145,6 +145,7 @@ export function ConsultoriasPage() {
   };
 
   if (!user) return null;
+  if (loading) return <PageSkeleton label="Carregando consultorias..." />;
   const shown = groups[tab];
 
   return (
@@ -251,7 +252,7 @@ export function ConsultoriasPage() {
         ).map(([key, label]) => ({ key, label }))}
       />
 
-      {!loading && shown.length === 0 && (
+      {!loading && !loadError && shown.length === 0 && (
         <Card className="px-5">
 <EmptyState icon={CalendarClock} title={<>Nada por aqui</>} description={<span className="block max-w-xs text-balance">
             {tab === 'pendentes'
@@ -261,7 +262,7 @@ export function ConsultoriasPage() {
               : tab === 'proximas'
                 ? 'Nenhuma consultoria confirmada por enquanto.'
                 : 'As consultorias realizadas ou canceladas ficam no histórico.'}
-          </span>} />
+          </span>} action={isTrainer ? <Button onClick={() => setShowSchedule(true)}>Agendar consultoria</Button> : <Link to="/app/personais" className="inline-flex min-h-11 items-center font-semibold text-brand-ink">Encontrar personal</Link>} />
 </Card>
       )}
 

@@ -35,6 +35,7 @@ import {
   Button,
   Card,
   CardHeader,
+  ErrorState,
   EmptyState,
   Field,
   formatDatePtBr,
@@ -105,13 +106,14 @@ export function StudentDetailPage() {
 
   // Carga mais recente vence: resposta antiga (re-render, troca de aluno) nunca sobrescreve a ficha
   const loadSeq = useRef(0);
+  const [loadError, setLoadError] = useState(false);
   const [plansFailed, setPlansFailed] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
     const seq = ++loadSeq.current;
     const stale = () => seq !== loadSeq.current;
-    setLoading(true);
+    setLoading(true); setLoadError(false);
     try {
       const st = await dataService.getStudentById(user, id);
       if (stale()) return;
@@ -123,11 +125,11 @@ export function StudentDetailPage() {
           plansOk = false;
           return null;
         }),
-        dataService.listExercises(user).catch(() => []),
-        dataService.listAssessments(user, st.id).catch(() => []),
-        dataService.listCheckins(user, st.id).catch(() => []),
-        dataService.listPayments(user, st.id).catch(() => []),
-        dataService.listConsultorias(user).catch(() => []),
+        dataService.listExercises(user),
+        dataService.listAssessments(user, st.id),
+        dataService.listCheckins(user, st.id),
+        dataService.listPayments(user, st.id),
+        dataService.listConsultorias(user),
       ]);
       if (stale()) return;
       // Falha ao ler a ficha NÃO vira "sem ficha": mantém a ficha já exibida e avisa
@@ -138,6 +140,8 @@ export function StudentDetailPage() {
       setCheckins(ck);
       setPayments(pa);
       setConsultorias(co);
+    } catch {
+      if (!stale()) setLoadError(true);
     } finally {
       if (seq === loadSeq.current) setLoading(false);
     }
@@ -153,7 +157,7 @@ export function StudentDetailPage() {
     setSearchParams(next, { replace: true });
   };
 
-  if (loading && !student) {
+  if (loading) {
     return (
       <div role="status" aria-live="polite" className="space-y-4">
         <span className="sr-only">Carregando ficha...</span>
@@ -164,6 +168,7 @@ export function StudentDetailPage() {
       </div>
     );
   }
+  if (loadError) return <ErrorState title="Não foi possível carregar a ficha." onRetry={() => void load()} />;
   if (!student || !user) {
     return (
       <Card className="px-4 py-6">
@@ -311,7 +316,7 @@ export function StudentDetailPage() {
         />
       )}
 
-      <Tabs<TabKey> label="Seções da ficha" tabs={TABS} value={tab} onChange={changeTab} />
+      <Tabs<TabKey> label="Seções da ficha" tabs={TABS.map(t => ({ ...t, badge: ({ treino: activePlan?.days.length ?? 0, avaliacao: assessments.length, evolucao: new Set(checkins.filter(c => c.completed).map(c => c.performedDate)).size, pagamentos: payments.filter(p => p.status !== 'pago').length, consultoria: studentConsultorias.filter(c => c.status === 'solicitada' || c.status === 'confirmada').length })[t.key] }))} value={tab} onChange={changeTab} />
 
       <section
         key={tab}
@@ -375,7 +380,7 @@ export function StudentDetailPage() {
             {!activePlan && !plansFailed && (
               <Link to={`/app/personal/treinos?aluno=${student.id}`}>
                 <Button type="button" variant="primary">
-                  Editar treino
+                  Criar treino
                 </Button>
               </Link>
             )}
@@ -528,7 +533,7 @@ function EditStudentForm({
   const [email, setEmail] = useState(student.email);
   const [planName, setPlanName] = useState(student.planName);
   const [goal, setGoal] = useState(student.goal);
-  const [frequency, setFrequency] = useState(String(student.frequencyPerWeek));
+  const [frequency, setFrequency] = useState(student.frequencyPerWeek == null ? '' : String(student.frequencyPerWeek));
   const [notes, setNotes] = useState(student.notes ?? '');
   const [status, setStatus] = useState(student.status);
   const [error, setError] = useState<string | null>(null);
@@ -541,7 +546,7 @@ function EditStudentForm({
     setError(null);
     const freq = Number(frequency);
     if (!fullName.trim()) return setError('Informe o nome do aluno.');
-    if (!Number.isInteger(freq) || freq < 1 || freq > 7) {
+    if (frequency && (!Number.isInteger(freq) || freq < 1 || freq > 7)) {
       return setError('A frequência semanal deve ser de 1 a 7 vezes.');
     }
     setSaving(true);
@@ -553,7 +558,7 @@ function EditStudentForm({
         phone: phoneValue,
         planName: planName.trim(),
         goal: goal.trim(),
-        frequencyPerWeek: freq,
+        frequencyPerWeek: frequency ? freq : null,
         notes: notes.trim(),
         status,
         ...(hasAccount ? {} : { email }),

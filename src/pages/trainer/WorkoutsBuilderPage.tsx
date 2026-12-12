@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -16,6 +16,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useAuth } from "../../context/AuthContext";
 import { getExerciseLoadHistory } from "../../domain/checkinStats";
 import { useToast } from "../../components/ToastProvider";
@@ -34,6 +35,8 @@ import type {
 } from "../../types/domain";
 import { ExerciseMediaPlayer } from "../../components/ExerciseMediaPlayer";
 import {
+  PageSkeleton,
+  ErrorState,
   Button,
   Card,
   CardHeader,
@@ -64,6 +67,10 @@ export function WorkoutsBuilderPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
     searchParams.get("aluno") || "",
   );
+  const [loadingPlan, setLoadingPlan] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState("");
+  const previewRef = useRef<HTMLDivElement>(null);
   const [plan, setPlan] = useState<WorkoutPlan | null>(null);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -85,14 +92,19 @@ export function WorkoutsBuilderPage() {
   >([]);
   const [copyFromId, setCopyFromId] = useState("");
 
+  const confirmLeave = useUnsavedChanges(!!plan && !!savedSnapshot && JSON.stringify(plan) !== savedSnapshot);
+  useEffect(() => { previewRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); }, [previewExerciseId]);
   useEffect(() => {
     if (!user) return;
+    let active = true;
+    setLoadingStudents(true); setLoadError(false);
     Promise.all([
       dataService.listStudents(user),
       dataService.listExercises(user),
       dataService.listWorkoutTemplates(user).catch(() => []),
     ])
       .then(([st, ex, tpl]) => {
+        if (!active) return;
         setStudents(st);
         setExercises(ex);
         setTemplates(tpl);
@@ -104,19 +116,25 @@ export function WorkoutsBuilderPage() {
             : st[0]?.id || "";
         setSelectedStudentId(initialStudent);
       })
-      .finally(() => setLoadingStudents(false));
+      .catch(() => { if (active) setLoadError(true); })
+      .finally(() => { if (active) setLoadingStudents(false); });
+    return () => { active = false; };
   }, [user]);
 
   useEffect(() => {
     if (!user || !selectedStudentId) return;
+    let active = true;
+    setLoadingPlan(true); setPlan(null); setLoadError(false);
     Promise.all([
       dataService.listWorkoutPlans(user, selectedStudentId),
       dataService.listCheckins(user, selectedStudentId),
     ]).then(([plans, chks]) => {
+      if (!active) return;
       setStudentCheckins(chks);
       const current = plans.find((p) => p.active) ?? plans[0];
       if (current) {
         setPlan(structuredClone(current));
+        setSavedSnapshot(JSON.stringify(current));
         setActiveDayId(current.days[0]?.id ?? "");
       } else {
         const freshDayId = `day-${Date.now()}`;
@@ -140,10 +158,13 @@ export function WorkoutsBuilderPage() {
           ],
         };
         setPlan(fresh);
+        setSavedSnapshot(JSON.stringify(fresh));
         setActiveDayId(freshDayId);
       }
       setSavedMsg(null);
-    });
+    }).catch(() => { if (active) setLoadError(true); })
+      .finally(() => { if (active) setLoadingPlan(false); });
+    return () => { active = false; };
   }, [user, selectedStudentId, reloadKey]);
 
   useEffect(() => {
@@ -172,11 +193,21 @@ export function WorkoutsBuilderPage() {
     };
   }, [user, students, selectedStudentId, reloadKey]);
 
+  useEffect(() => {
+    const id = searchParams.get("aluno");
+    if (id && id !== selectedStudentId && students.some(student => student.id === id)) {
+      setSavedSnapshot("");
+      setSelectedStudentId(id);
+    }
+  }, [searchParams, students]);
+
   const exerciseMap = new Map(exercises.map((e) => [e.id, e]));
   const activeDay =
     plan?.days.find((d) => d.id === activeDayId) ?? plan?.days[0] ?? null;
 
   const handleSelectStudent = (id: string) => {
+    if (!confirmLeave()) return;
+    setSavedSnapshot("");
     setSelectedStudentId(id);
     setSearchParams({ aluno: id });
   };
@@ -235,7 +266,7 @@ export function WorkoutsBuilderPage() {
     if (!activeDay || from === to) return;
     updateDayField(activeDay.id, { exercises: reorderItems(activeDay.exercises, from, to) });
     setSavedMsg(null);
-    setReorderMessage('Ordem do treino atualizada. Salve a ficha para sincronizar.');
+    setReorderMessage('Ordem do treino atualizada. Salve a ficha para disponibilizar ao aluno.');
   };
 
   const updateExerciseItem = (
@@ -265,6 +296,7 @@ export function WorkoutsBuilderPage() {
       );
       return;
     }
+    if (!plan.days.some(day => day.exercises.length)) return;
     setSaving(true);
     setSavedMsg(null);
     try {
@@ -272,9 +304,10 @@ export function WorkoutsBuilderPage() {
       // Divisões novas ganham id do banco: mantém aberta a mesma divisão (pela posição)
       const activeIdx = plan.days.findIndex((d) => d.id === activeDayId);
       setPlan(saved);
+      setSavedSnapshot(JSON.stringify(saved));
       setActiveDayId(saved.days[Math.max(activeIdx, 0)]?.id ?? "");
       const msg =
-        "Ficha de treino salva e sincronizada para o acesso do aluno.";
+        "Ficha de treino salva. O aluno já pode acessar.";
       setSavedMsg(msg);
       toast.success("Ficha salva com sucesso", msg);
     } catch (err) {
@@ -526,13 +559,15 @@ export function WorkoutsBuilderPage() {
     ? exerciseMap.get(previewExerciseId)
     : null;
 
+  if (loadingStudents || loadingPlan || (selectedStudentId && !plan && !loadError)) return <PageSkeleton />;
+  if (loadError) return <ErrorState title="Não foi possível carregar o montador." onRetry={() => window.location.reload()} />;
   return (
     <div className="foc-enter space-y-6 pb-24">
       {activeDay && createPortal(<div className="fixed bottom-20 inset-x-3 z-30 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-raised md:bottom-5 md:left-auto md:right-6">
         <a href="#workout-order" className="min-w-0 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand-ink">
           Treino {activeDay.code} · <span key={activeDay.exercises.length} className="foc-pop inline-block tabular-nums">{activeDay.exercises.length} exercícios</span>
         </a>
-        <Button size="sm" disabled={saving || !plan} onClick={handleSave}>{saving ? 'Salvando…' : 'Salvar ficha'}</Button>
+        <Button size="sm" disabled={saving || !currentHasExercises} onClick={handleSave}>{saving ? 'Salvando…' : 'Salvar ficha'}</Button>
       </div>, document.body)}
 
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -551,7 +586,7 @@ export function WorkoutsBuilderPage() {
           <Button
             type="button"
             variant="primary"
-            disabled={saving || !plan}
+            disabled={saving || !currentHasExercises}
             onClick={handleSave}
           >
             <Save className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
@@ -931,7 +966,7 @@ export function WorkoutsBuilderPage() {
 
               {/* Preview rápido de animação quando solicitado */}
               {previewExercise && (
-                <div className="rounded-control border border-brand-line bg-brand-soft p-4 space-y-3">
+                <div ref={previewRef} className="scroll-mt-24 rounded-control border border-brand-line bg-brand-soft p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-semibold text-ink">
                       Prévia da animação: {previewExercise.namePt}

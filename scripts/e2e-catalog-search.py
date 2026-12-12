@@ -2,7 +2,7 @@
 # Run: npm run build; npm run preview -- --host 127.0.0.1 --port 4791
 # Then: python3 scripts/e2e-catalog-search.py (requires Python playwright and /usr/bin/chromium).
 # No accounts or real data are created. Screenshots are written to /tmp/foc-search-*.png.
-import json, time, base64, re
+import json, time, base64, re, os
 from pathlib import Path
 raw=Path('src/data/exercisesCatalog.ts').read_text()
 catalog=[]
@@ -61,7 +61,7 @@ with sync_playwright() as p:
   ctx.route('**/*supabase.co/**',handle)
   ctx.add_init_script('localStorage.setItem("sb-sfeqenjhqnktidqnacvg-auth-token", '+json.dumps(json.dumps(session))+');')
   page=ctx.new_page(); errors=[]; page.on('pageerror',lambda e: errors.append(str(e)))
-  page.goto('http://127.0.0.1:4791/app/personal/treinos?aluno=st-test')
+  page.goto(os.environ.get('FOC_AUDIT_URL', 'http://127.0.0.1:4791')+'/app/personal/treinos?aluno=st-test')
   search=page.get_by_label('Buscar exercício no catálogo')
   search.fill('supino')
   page.get_by_text('2 exercícios encontrados',exact=True).wait_for()

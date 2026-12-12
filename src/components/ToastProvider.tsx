@@ -23,6 +23,7 @@ interface ToastContextValue {
   warning: (title: string, description?: string) => void;
   error: (title: string, description?: string) => void;
   info: (title: string, description?: string) => void;
+  clear: () => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -47,6 +48,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const value: ToastContextValue = {
     notify,
+    clear: () => setItems([]),
     success: (title, description) => notify({ tone: 'success', title, description }),
     warning: (title, description) => notify({ tone: 'warning', title, description }),
     error: (title, description) => notify({ tone: 'error', title, description }),
@@ -121,6 +123,7 @@ export function useToast(): ToastContextValue {
   if (!ctx) {
     // Fallback seguro para testes isolados sem ToastProvider
     return {
+      clear: () => {},
       notify: () => {},
       success: () => {},
       warning: () => {},

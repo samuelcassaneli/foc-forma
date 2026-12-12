@@ -17,7 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { computeGamificationSummary } from '../domain/gamification';
 import { EmptyStudentState } from '../components/EmptyStudentState';
 import { GamificationBadgesPanel } from '../components/GamificationBadgesPanel';
-import { dataService } from '../services/dataService';
+import { dataService, isOwnStudentRecord } from '../services/dataService';
 import type {
   Exercise,
   PhotoAngle,
@@ -25,7 +25,7 @@ import type {
   Student,
   WorkoutCheckin,
 } from '../types/domain';
-import { Card, Field, formatDatePtBr, StatusBadge, SelectInput, Chip, EmptyState } from '../components/ui';
+import { Card, Field, formatDatePtBr, StatusBadge, SelectInput, Chip, EmptyState, PageSkeleton, ErrorState } from '../components/ui';
 
 // Cores dos tokens do sistema (Recharts nao le classes Tailwind).
 const CHART = {
@@ -55,6 +55,8 @@ export function EvolutionPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
     searchParams.get('aluno') || ''
   );
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [assessments, setAssessments] = useState<PhysicalAssessment[]>([]);
   const [checkins, setCheckins] = useState<WorkoutCheckin[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -62,26 +64,37 @@ export function EvolutionPage() {
 
   useEffect(() => {
     if (!user) return;
+    let active = true;
+    setLoadingStudents(true); setLoadError(false);
     Promise.all([dataService.listStudents(user), dataService.listExercises(user)])
       .then(([stList, exList]) => {
+        if (!active) return;
         setStudents(stList);
         setExercises(exList);
         const fromUrl = searchParams.get('aluno');
-        const valid = fromUrl && stList.some((s) => s.id === fromUrl) ? fromUrl : stList[0]?.id || '';
+        const valid = fromUrl && stList.some((s) => s.id === fromUrl) ? fromUrl : stList.find(s => !isOwnStudentRecord(user, s))?.id || stList[0]?.id || '';
+        setLoadingDetails(Boolean(valid));
         setSelectedStudentId(valid);
       })
-      .finally(() => setLoadingStudents(false));
+      .catch(() => { if (active) setLoadError(true); })
+      .finally(() => { if (active) setLoadingStudents(false); });
+    return () => { active = false; };
   }, [user]);
 
   useEffect(() => {
     if (!user || !selectedStudentId) return;
+    let active = true;
+    setLoadingDetails(true); setLoadError(false);
     Promise.all([
       dataService.listAssessments(user, selectedStudentId),
       dataService.listCheckins(user, selectedStudentId),
     ]).then(([assList, chkList]) => {
+      if (!active) return;
       setAssessments(assList);
       setCheckins(chkList);
-    });
+    }).catch(() => { if (active) setLoadError(true); })
+      .finally(() => { if (active) setLoadingDetails(false); });
+    return () => { active = false; };
   }, [user, selectedStudentId]);
 
   const selectedStudent = students.find((s) => s.id === selectedStudentId) ?? null;
@@ -130,6 +143,8 @@ export function EvolutionPage() {
     [checkins, assessments]
   );
 
+  if (loadingStudents) return <PageSkeleton />;
+  if (loadError) return <ErrorState title="Não foi possível carregar a evolução." onRetry={() => window.location.reload()} />;
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -142,7 +157,7 @@ export function EvolutionPage() {
             comparativo antes e depois.
           </p>
         </div>
-        {selectedStudent && (
+        {selectedStudent && !loadingDetails && (
           <StatusBadge tone="brand">
             <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
             {assessments.length} {assessments.length === 1 ? 'avaliação' : 'avaliações'}
@@ -165,13 +180,14 @@ export function EvolutionPage() {
               id="evo-student"
               value={selectedStudentId}
               onChange={(e) => {
+                setLoadingDetails(true);
                 setSelectedStudentId(e.target.value);
                 setSearchParams({ aluno: e.target.value });
               }}
             >
               {students.map((st) => (
                 <option key={st.id} value={st.id}>
-                  {st.fullName}
+                  {st.fullName}{isOwnStudentRecord(user!, st) ? " (sua ficha)" : ""}
                 </option>
               ))}
             </SelectInput>
@@ -179,6 +195,7 @@ export function EvolutionPage() {
         </div>
       )}
 
+      {loadingDetails ? <PageSkeleton /> : <>
       {/* Conquistas, Medalhas e Sequência de Treinos */}
       <GamificationBadgesPanel summary={gamification} />
 
@@ -374,6 +391,7 @@ export function EvolutionPage() {
           </div>
         )}
       </Card>
+      </>}
       </>
       )}
     </div>

@@ -234,3 +234,11 @@ describe('Admin: formatação pt-BR', () => {
     expect(document.body.textContent).not.toMatch(/student_payments|RLS|SQL Editor/);
   });
 });
+
+it('exclui a própria ficha de métricas e alertas e oferece montar treino', async () => {
+  vi.spyOn(dataService, 'listStudents').mockResolvedValue([{ ...ANA, userId: TRAINER.id, lgpdHealthConsent: false }]);
+  renderHome();
+  await screen.findByText('Cadastre seu primeiro aluno');
+  expect(screen.queryByText(/Consentimento LGPD pendente/)).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Montar treino' })).toBeInTheDocument();
+});

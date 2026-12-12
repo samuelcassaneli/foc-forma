@@ -1,3 +1,4 @@
+import { equipmentTags, searchExercises } from '../../domain/exerciseSearch';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { DownloadCloud, Dumbbell, Plus, Search, Upload, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -84,23 +85,13 @@ export function ExercisesLibraryPage() {
   );
   const equipments = useMemo(
     () =>
-      Array.from(new Set(exercises.map((e) => e.equipment).filter(Boolean))).sort((a, b) =>
+      Array.from(new Set(exercises.flatMap((e) => equipmentTags(e.equipment)))).sort((a, b) =>
         a.localeCompare(b, 'pt-BR')
       ),
     [exercises]
   );
 
-  const filtered = exercises.filter((ex) => {
-    if (groupFilter !== 'Todos' && ex.muscleGroup !== groupFilter) return false;
-    if (equipFilter !== 'Todos' && ex.equipment !== equipFilter) return false;
-    const q = search.trim().toLowerCase();
-    return (
-      !q ||
-      ex.namePt.toLowerCase().includes(q) ||
-      ex.equipment.toLowerCase().includes(q) ||
-      ex.muscleGroup.toLowerCase().includes(q)
-    );
-  });
+  const filtered = searchExercises(exercises, search, groupFilter === 'Todos' ? '' : groupFilter, equipFilter === 'Todos' ? '' : equipFilter);
   const hasFilters = search.trim() !== '' || groupFilter !== 'Todos' || equipFilter !== 'Todos';
   const clearFilters = () => {
     setSearch('');
@@ -382,7 +373,7 @@ export function ExercisesLibraryPage() {
           />
         </div>
 
-        <div className="relative"><div role="group" aria-label="Filtrar por grupo muscular" className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pr-10 sm:mx-0 sm:px-0 sm:pr-10">
+        <div className="relative"><p className="mb-2 text-sm font-semibold">Grupo muscular</p><div role="group" aria-label="Filtrar por grupo muscular" className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pr-10 sm:mx-0 sm:px-0 sm:pr-10">
           {['Todos', ...groups].map((g) => (
             <Chip key={g} active={groupFilter === g} onClick={() => setGroupFilter(g)}>
               {g}
@@ -391,7 +382,7 @@ export function ExercisesLibraryPage() {
           </div>
           <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-canvas to-transparent" /></div>
         {equipments.length > 0 && (
-          <div className="relative"><div role="group" aria-label="Filtrar por equipamento" className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pr-10 sm:mx-0 sm:px-0 sm:pr-10">
+          <div className="relative"><p className="mb-2 text-sm font-semibold">Equipamento</p><div role="group" aria-label="Filtrar por equipamento" className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pr-10 sm:mx-0 sm:px-0 sm:pr-10">
             {['Todos', ...equipments].map((eq) => (
               <Chip key={eq} active={equipFilter === eq} onClick={() => setEquipFilter(eq)}>
                 {eq}

@@ -83,7 +83,7 @@ describe('cadastro de aluno em 2 campos', () => {
     expect(await screen.findByText(/informa o próprio e-mail/i)).toBeInTheDocument();
   });
 
-  it('lembra objetivo/plano/frequência do último cadastro', async () => {
+  it('não presume objetivo/plano/frequência a partir do cadastro anterior', async () => {
     vi.spyOn(dataService, 'createStudent').mockImplementation(
       async (_a, input) => ({ ...input, id: 'st-9', trainerId: 'tr-1' }) as Student
     );
@@ -98,13 +98,13 @@ describe('cadastro de aluno em 2 campos', () => {
 
     renderAs(PERSONAL, '/app/personal/alunos?novo=1');
     const form2 = await screen.findByRole('form', { name: /Novo aluno/i });
-    expect(within(form2).getByLabelText(/^Objetivo$/i)).toHaveValue('Emagrecimento');
-    expect(within(form2).getByLabelText(/Frequência semanal/i)).toHaveValue(5);
+    expect(within(form2).getByLabelText(/^Objetivo$/i)).toHaveValue('');
+    expect(within(form2).getByLabelText(/Frequência semanal/i)).toHaveValue(null);
   });
 });
 
 describe('menus enxutos', () => {
-  it('personal: Início, Alunos, Treinos + Mais; Consultoria e o resto só no Mais', async () => {
+  it('personal: mobile enxuto e desktop com pagamentos e consultorias visíveis', async () => {
     renderAs(PERSONAL, '/app/personal/alunos');
     const bottom = await screen.findByRole('navigation', { name: /Navegação inferior/i });
     const labels = within(bottom)
@@ -112,13 +112,14 @@ describe('menus enxutos', () => {
       .map((a) => a.textContent);
     expect(labels).toEqual(['Início', 'Alunos', 'Treinos']);
     expect(within(bottom).getByRole('button', { name: /Mais/i })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /^Pagamentos$/i })).toBeNull();
+    expect(within(bottom).queryByRole('link', { name: /^Pagamentos$/i })).toBeNull();
+    expect(within(screen.getByRole('navigation', { name: 'Navegação principal' })).getByRole('link', { name: 'Pagamentos' })).toBeInTheDocument();
     fireEvent.click(within(bottom).getByRole('button', { name: /Mais/i }));
-    expect(await screen.findByRole('link', { name: /^Pagamentos$/i })).toHaveAttribute(
+    expect(within(await screen.findByRole('navigation', { name: 'Menu completo' })).getByRole('link', { name: /^Pagamentos$/i })).toHaveAttribute(
       'href',
       '/app/personal/pagamentos'
     );
-    expect(screen.getByRole('link', { name: /^Consultorias$/i })).toHaveAttribute(
+    expect(within(screen.getByRole('navigation', { name: 'Menu completo' })).getByRole('link', { name: /^Consultorias$/i })).toHaveAttribute(
       'href',
       '/app/personal/consultorias'
     );

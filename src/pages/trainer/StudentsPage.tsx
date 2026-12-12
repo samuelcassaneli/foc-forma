@@ -34,6 +34,8 @@ import type {
   TrainingRequest,
 } from "../../types/domain";
 import {
+  PageSkeleton,
+  ErrorState,
   buttonClass,
   Avatar,
   Button,
@@ -53,7 +55,7 @@ import {
   menuItemLinkClass,
   RowActionsMenu,
 } from "../../components/trainer/students/RowActionsMenu";
-import { isoDateFromToday } from "../../lib/dates";
+
 import {
   BIRTH_DATE_INVALID_TRAINER_MESSAGE,
   isPlausibleBirthDate,
@@ -62,42 +64,6 @@ import { PhoneInput } from "../../components/PhoneInput";
 import { assertValidPhone, phoneDigits } from "../../domain/phone";
 
 type StudentsTab = "alunos" | "convites" | "solicitacoes";
-
-type StudentDefaults = {
-  goal: string;
-  planName: string;
-  frequencyPerWeek: number;
-};
-const DEFAULTS_PREFIX = "foc_student_defaults:";
-
-function readStudentDefaults(trainerId?: string): StudentDefaults | null {
-  if (!trainerId) return null;
-  try {
-    const raw = window.localStorage.getItem(`${DEFAULTS_PREFIX}${trainerId}`);
-    const v = raw ? (JSON.parse(raw) as Partial<StudentDefaults>) : null;
-    if (!v || typeof v.goal !== "string" || typeof v.planName !== "string")
-      return null;
-    const freq = Number(v.frequencyPerWeek);
-    return {
-      goal: v.goal,
-      planName: v.planName,
-      frequencyPerWeek: freq >= 1 && freq <= 7 ? freq : 3,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeStudentDefaults(trainerId: string, value: StudentDefaults) {
-  try {
-    window.localStorage.setItem(
-      `${DEFAULTS_PREFIX}${trainerId}`,
-      JSON.stringify(value),
-    );
-  } catch {
-    // só conveniência
-  }
-}
 
 /** Campo obrigatório: asterisco só visual (aria-hidden); o input leva required/aria-required. */
 function RequiredField({
@@ -123,8 +89,9 @@ function RequiredField({
 }
 
 /** "Presencial 3x/semana" uma vez só: a frequência só entra se o nome do plano não a cita. */
-export function formatPlanFrequency(planName: string, frequencyPerWeek: number): string {
+export function formatPlanFrequency(planName: string, frequencyPerWeek: number | null): string {
   const plan = planName.trim();
+  if (!frequencyPerWeek) return plan || "Plano e frequência não informados";
   const freq = `${frequencyPerWeek}x por semana`;
   if (!plan) return freq;
   if (/\d+\s*x\s*(\/|por)?\s*(sem|semana)/i.test(plan) || /\d+\s*(vezes|x)/i.test(plan)) return plan;
@@ -143,6 +110,8 @@ export function StudentsPage() {
       ? initialTab
       : "alunos",
   );
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [students, setStudents] = useState<Student[]>([]);
   const [requests, setRequests] = useState<TrainingRequest[]>([]);
   const [search, setSearch] = useState("");
@@ -169,27 +138,11 @@ export function StudentsPage() {
   // Padrão "Não sei": o personal só informa o nascimento se souber de verdade (vazio = null)
   const [birthKnown, setBirthKnown] = useState(false);
   const [sex, setSex] = useState<Sex | "">("");
-  // Padrão inteligente: lembra a última escolha do personal neste aparelho
-  const savedDefaults = readStudentDefaults(user?.id);
-  const [planName, setPlanName] = useState(
-    savedDefaults?.planName ?? "Presencial 3x/semana",
-  );
-  const [frequencyPerWeek, setFrequencyPerWeek] = useState(
-    savedDefaults?.frequencyPerWeek ?? 3,
-  );
-  const [goal, setGoal] = useState(
-    savedDefaults?.goal ?? "Hipertrofia e condicionamento",
-  );
+  const [planName, setPlanName] = useState("");
+  const [frequencyPerWeek, setFrequencyPerWeek] = useState("");
+  const [goal, setGoal] = useState("");
   const [justCreated, setJustCreated] = useState<Student | null>(null);
-  // Campos com padrão sugerido: marcados até o personal editar
-  const [touched, setTouched] = useState({
-    goal: false,
-    plan: false,
-    freq: false,
-  });
-  const [nextAssessmentDue, setNextAssessmentDue] = useState(() =>
-    isoDateFromToday(30),
-  );
+  const [nextAssessmentDue, setNextAssessmentDue] = useState("");
   const [notes, setNotes] = useState("");
 
   const loadAll = async () => {
@@ -203,7 +156,8 @@ export function StudentsPage() {
   };
 
   useEffect(() => {
-    loadAll();
+    setLoading(true); setLoadFailed(false);
+    loadAll().catch(() => setLoadFailed(true)).finally(() => setLoading(false));
   }, [user]);
 
   const pendingInvites = students.filter(
@@ -286,10 +240,7 @@ export function StudentsPage() {
         sex: sex || undefined,
         status: "ativo",
         planName,
-        frequencyPerWeek: Math.min(
-          7,
-          Math.max(1, Math.round(frequencyPerWeek) || 3),
-        ),
+        frequencyPerWeek: frequencyPerWeek ? Number(frequencyPerWeek) : null,
         goal,
         nextAssessmentDue,
         notes,
@@ -303,6 +254,7 @@ export function StudentsPage() {
         setEmail("");
         setPhone("");
         setNotes("");
+        setPlanName(""); setGoal(""); setFrequencyPerWeek(""); setNextAssessmentDue("");
         setBirthDate("");
         setBirthKnown(false);
         setShowForm(false);
@@ -317,7 +269,7 @@ export function StudentsPage() {
         return;
       }
 
-      writeStudentDefaults(user.id, { goal, planName, frequencyPerWeek });
+
       let inviteNote = created.email
         ? "Convite pronto: envie pelo WhatsApp ou QR Code."
         : "Sem e-mail: envie o convite pelo WhatsApp quando quiser.";
@@ -343,6 +295,7 @@ export function StudentsPage() {
       setEmail("");
       setPhone("");
       setNotes("");
+      setPlanName(""); setGoal(""); setFrequencyPerWeek(""); setNextAssessmentDue("");
       setBirthDate("");
       setBirthKnown(false);
       setShowForm(false);
@@ -439,6 +392,8 @@ export function StudentsPage() {
     }
   };
 
+  if (loading) return <PageSkeleton label="Carregando alunos..." />;
+  if (loadFailed) return <ErrorState title="Não foi possível carregar os alunos." onRetry={() => window.location.reload()} />;
   return (
     <div className="foc-enter space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -447,8 +402,7 @@ export function StudentsPage() {
             Alunos
           </h1>
           <p className="mt-1 max-w-xl text-sm text-ink-secondary">
-            Cadastre seus alunos, aprove solicitações do diretório e acompanhe o
-            onboarding.
+            Cadastre seus alunos, aprove pedidos de novos alunos e acompanhe o cadastro inicial.
           </p>
         </div>
 
@@ -584,51 +538,37 @@ export function StudentsPage() {
                 <Field
                   label="Objetivo"
                   htmlFor="st-goal"
-                  helper={
-                    !touched.goal
-                      ? "Padrão sugerido — altere se quiser"
-                      : undefined
-                  }
+                  helper="Opcional — informe apenas se definido com o aluno"
                 >
                   <TextInput
                     id="st-goal"
                     value={goal}
                     onChange={(e) => {
                       setGoal(e.target.value);
-                      setTouched((t) => ({ ...t, goal: true }));
                     }}
                     placeholder="Ex.: hipertrofia, emagrecimento, mobilidade"
-                    className={`placeholder:text-ink-faint ${!touched.goal ? "text-ink-muted" : ""}`}
+                    className="placeholder:text-ink-faint"
                   />
                 </Field>
                 <Field
                   label="Modalidade / Plano"
                   htmlFor="st-plan"
-                  helper={
-                    !touched.plan
-                      ? "Padrão sugerido — altere se quiser"
-                      : undefined
-                  }
+                  helper="Opcional — informe apenas se definido com o aluno"
                 >
                   <TextInput
                     id="st-plan"
                     value={planName}
                     onChange={(e) => {
                       setPlanName(e.target.value);
-                      setTouched((t) => ({ ...t, plan: true }));
                     }}
                     placeholder="Ex.: presencial 3x/semana ou consultoria"
-                    className={`placeholder:text-ink-faint ${!touched.plan ? "text-ink-muted" : ""}`}
+                    className="placeholder:text-ink-faint"
                   />
                 </Field>
                 <Field
                   label="Frequência semanal"
                   htmlFor="st-freq"
-                  helper={
-                    !touched.freq
-                      ? "Padrão sugerido — altere se quiser"
-                      : undefined
-                  }
+                  helper="Opcional — informe apenas se definido com o aluno"
                 >
                   <TextInput
                     id="st-freq"
@@ -637,10 +577,9 @@ export function StudentsPage() {
                     max={7}
                     value={frequencyPerWeek}
                     onChange={(e) => {
-                      setFrequencyPerWeek(Number(e.target.value));
-                      setTouched((t) => ({ ...t, freq: true }));
+                      setFrequencyPerWeek(e.target.value);
                     }}
-                    className={!touched.freq ? "text-ink-muted" : ""}
+                    placeholder="Não informada"
                   />
                 </Field>
                 <fieldset className="space-y-2">
@@ -1098,9 +1037,9 @@ export function StudentsPage() {
                         {!student.userId ? (
                           <StatusBadge tone="warning">Convite pendente</StatusBadge>
                         ) : student.onboardingCompleted ? (
-                          <StatusBadge tone="brand">Onboarding concluído</StatusBadge>
+                          <StatusBadge tone="brand">Cadastro inicial concluído</StatusBadge>
                         ) : (
-                          <StatusBadge tone="warning">Onboarding pendente</StatusBadge>
+                          <StatusBadge tone="warning">Cadastro inicial pendente</StatusBadge>
                         )}
                         <StatusBadge
                           tone={student.lgpdHealthConsent ? "brand" : "warning"}
@@ -1136,7 +1075,7 @@ export function StudentsPage() {
                     {student.onboardingCompleted && student.onboardingData && (
                       <div className="rounded-control border border-brand-line bg-brand-soft p-3 text-xs text-ink space-y-1">
                         <p className="font-semibold text-brand-ink">
-                          Resumo do Onboarding · Pronto para prescrever
+                          Resumo do aluno · Pronto para montar o treino
                         </p>
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-ink-secondary">
                           <span>

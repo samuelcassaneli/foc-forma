@@ -1,6 +1,6 @@
 import { FeedbackInbox } from '../../components/trainer/home/FeedbackInbox';
 import { monthlyRetention } from '../../domain/trainingProgress';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -25,6 +25,7 @@ import { useAuth } from '../../context/AuthContext';
 import { buildDailyCheckinFeed } from '../../domain/checkinStats';
 import {
   dataService,
+  isOwnStudentRecord,
   isTrainerOnboardingDoneHere,
   rememberTrainerOnboardingDone,
 } from '../../services/dataService';
@@ -66,6 +67,7 @@ export function TrainerDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const forceOnboarding = searchParams.get('onboarding') === '1';
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const clientIds = useRef(new Set<string>());
   const [students, setStudents] = useState<Student[]>([]);
   const [plans, setPlans] = useState<WorkoutPlan[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -89,18 +91,21 @@ export function TrainerDashboardPage() {
         dataService.listExercises(user),
         dataService.listCheckins(user),
         dataService.listAssessments(user),
-        dataService.listPayments(user).catch(() => [] as StudentPayment[]),
-        dataService.listTrainingRequests(user).catch(() => [] as TrainingRequest[]),
-        dataService.listConsultorias(user).catch(() => [] as Consultoria[]),
+        dataService.listPayments(user),
+        dataService.listTrainingRequests(user),
+        dataService.listConsultorias(user),
       ])
         .then(([st, pl, ex, ch, as, pay, reqs, cons]) => {
           if (!active) return;
-          setStudents(st);
-          setPlans(pl);
+          const clients = st.filter(s => !isOwnStudentRecord(user, s));
+          const ids = new Set(clients.map(s => s.id));
+          clientIds.current = ids;
+          setStudents(clients);
+          setPlans(pl.filter(p => ids.has(p.studentId)));
           setExercises(ex);
-          setCheckins(ch);
-          setAssessments(as);
-          setPayments(pay);
+          setCheckins(ch.filter(c => ids.has(c.studentId)));
+          setAssessments(as.filter(a => ids.has(a.studentId)));
+          setPayments(pay.filter(p => ids.has(p.studentId)));
           setRequests(reqs);
           setConsultorias(cons);
         })
@@ -116,7 +121,7 @@ export function TrainerDashboardPage() {
     const unsubscribe = dataService.subscribeCheckinsRealtime(() => {
       if (active) {
         dataService.listCheckins(user).then((ch) => {
-          if (active) setCheckins(ch);
+          if (active) setCheckins(ch.filter(c => clientIds.current.has(c.studentId)));
         });
       }
     });
@@ -150,8 +155,6 @@ export function TrainerDashboardPage() {
       .filter((c) => c.completed && c.performedDate.startsWith(currentMonth))
       .map((c) => `${c.studentId}::${c.performedDate}`)
   ).size;
-  const retentionPercent =
-    students.length > 0 ? Math.round((activeStudents.length / students.length) * 100) : 0;
 
   const retention = monthlyRetention(checkins, currentMonth, students.map((s) => s.id));
   const today = todayIsoLocal();
@@ -265,6 +268,13 @@ export function TrainerDashboardPage() {
         </span>
       </header>
 
+      <Link to="/app/personal/treinos" className="flex min-h-14 items-center gap-3 rounded-card bg-brand-ink px-5 py-3 font-bold text-white hover:bg-brand-ink-hover">
+        <Dumbbell className="h-5 w-5" aria-hidden="true" /> Montar treino
+      </Link>
+      {pendingLgpd.length > 0 && <Card className="p-4" aria-label="Privacidade dos alunos">
+        <p className="flex gap-2 text-sm font-semibold text-warning"><ShieldAlert className="h-4 w-4" />Consentimento LGPD pendente ({pendingLgpd.length})</p>
+        <p className="mt-1 text-sm text-ink-secondary">{pendingLgpd.map(s => s.fullName).join(', ')} precisa autorizar o uso dos dados de saúde ao entrar no app.</p>
+      </Card>}
       {activeStudents.length === 0 && students.length === 0 ? (
         <Card as="section" aria-label="Primeiros passos" className="p-5">
           <EmptyState
@@ -467,12 +477,7 @@ export function TrainerDashboardPage() {
           </Card>
 
           <div className="flex flex-wrap gap-2">
-            <Link to="/app/personal/treinos">
-              <Button variant="secondary">
-                <Dumbbell className="h-4 w-4" aria-hidden="true" />
-                Montar treino
-              </Button>
-            </Link>
+
             <Link to="/app/personal/avaliacoes">
               <Button variant="dark">
                 <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
@@ -603,23 +608,8 @@ export function TrainerDashboardPage() {
           {/* Faixa de indicadores do negócio e operação */}
           <section
             aria-label="Indicadores do negócio e operação"
-            className="grid grid-cols-2 gap-3 lg:grid-cols-5"
+            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
           >
-            <div className="rounded-card border border-border bg-surface p-4">
-              <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
-                <span>Alunos ativos</span>
-                <Users className="h-4 w-4 text-brand-ink" aria-hidden="true" />
-              </div>
-              <p className="mt-2 font-display text-2xl font-bold text-ink tabular-nums">
-                {activeStudents.length}{' '}
-                <span className="text-sm font-normal text-ink-secondary">/ {students.length}</span>
-              </p>
-              {students.length > 0 && (
-                <p className="mt-0.5 text-[11px] text-ink-secondary tabular-nums">
-                  {retentionPercent}% ativos
-                </p>
-              )}
-            </div>
 
             <div className="rounded-card border border-border bg-surface p-4">
               <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
@@ -666,7 +656,7 @@ export function TrainerDashboardPage() {
 
             <div className="rounded-card border border-border bg-surface p-4 col-span-2 lg:col-span-1">
               <div className="flex items-center justify-between text-xs font-medium text-ink-secondary">
-                <span>Check-ins totais</span>
+                <span>Exercícios concluídos</span>
                 <Dumbbell className="h-4 w-4 text-brand-ink" aria-hidden="true" />
               </div>
               <p className="mt-2 font-display text-2xl font-bold text-ink tabular-nums">
@@ -679,7 +669,7 @@ export function TrainerDashboardPage() {
           {students.length === 0 ? (
             <EmptyStudentState
               title="Comece cadastrando seu primeiro aluno"
-              description="Após cadastrar um aluno, você poderá montar treinos com animações, receber os check-ins diários feitos na academia e emitir avaliações físicas em PDF."
+              description="Após cadastrar um aluno, você poderá montar treinos com animações, receber os treinos diários feitos na academia e emitir avaliações físicas em PDF."
               actionLabel="Cadastrar primeiro aluno"
             />
           ) : (
@@ -690,7 +680,7 @@ export function TrainerDashboardPage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-display text-lg font-bold text-ink">
-                        Check-ins na academia e evolução diária
+                        Treinos na academia e evolução diária
                       </h2>
                       <StatusBadge tone="brand">
                         <Radio className="h-3 w-3" aria-hidden="true" />
@@ -703,7 +693,7 @@ export function TrainerDashboardPage() {
                     </p>
                   </div>
                   <select
-                    aria-label="Filtrar check-ins por aluno"
+                    aria-label="Filtrar treinos por aluno"
                     value={feedStudentFilter}
                     onChange={(e) => setFeedStudentFilter(e.target.value)}
                     className="min-h-10 rounded-control border border-border-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink"
@@ -878,18 +868,7 @@ export function TrainerDashboardPage() {
                     </ul>
                   )}
 
-                  {pendingLgpd.length > 0 && (
-                    <div className="mt-4 rounded-control border border-warning-line bg-warning-soft p-3 text-xs text-warning">
-                      <p className="flex items-center gap-1.5 font-semibold">
-                        <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        Consentimento LGPD pendente ({pendingLgpd.length})
-                      </p>
-                      <p className="mt-1">
-                        {pendingLgpd.map((s) => s.fullName).join(', ')} ainda precisa confirmar o
-                        termo de dados sensíveis ao acessar o app.
-                      </p>
-                    </div>
-                  )}
+
                 </section>
 
                 {/* Tabela resumida de alunos */}

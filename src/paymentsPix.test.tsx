@@ -54,3 +54,16 @@ it('não oferece novo pagamento para mensalidade já confirmada', async () => {
   expect(screen.queryByLabelText('Pix copia e cola')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Já paguei' })).toBeNull();
 });
+it('explica por que a própria ficha não recebe cobranças, mantendo o Pix visível', async () => {
+  vi.spyOn(dataService, 'listStudents').mockResolvedValue([{id:'own',userId:'trainer'} as never]);
+  show();
+  await screen.findByText('Nenhum aluno para cobrar');
+  expect(screen.getByText(/Sua própria ficha não recebe cobranças/)).toBeVisible();
+  expect(screen.getByLabelText('Chave Pix')).toBeVisible();
+});
+it('não apresenta totais zero enquanto cobranças carregam', async () => {
+  vi.spyOn(dataService, 'listPayments').mockReturnValue(new Promise(() => {}));
+  show();
+  expect(screen.queryByLabelText('Resumo financeiro')).toBeNull();
+  expect(screen.getByText('Carregando pagamentos...')).toBeInTheDocument();
+});

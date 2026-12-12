@@ -1,3 +1,4 @@
+import { AppUpdateNotice } from './AppUpdateNotice';
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -22,6 +23,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
+import { useToast } from './ToastProvider';
 import { useCompactNav } from "../hooks/useCompactNav";
 import { BillingAlertsBanner } from "./BillingAlertsBanner";
 import { AccessModeMenuButton } from "./AccessModeSwitch";
@@ -286,6 +288,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user, isOnline, signOut, viewAs, stopViewAs } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const toast = useToast();
+  useEffect(() => { toast.clear(); }, [location.pathname]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -322,7 +326,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeTo = resolveActiveNav(location.pathname, navItems);
   const moreActive = moreItems.some((item) => item.to === activeTo);
   const moreGroups = groupMoreItems(moreItems);
-  const showMoreInSidebar = moreOpen || moreActive;
+  const desktopPrimary = isTrainer ? navItems.filter(item => !['/app/personal/comunidade', '/app/personal/em-casa', '/app/personal/perfil-publico', '/app/personal/assinatura', '/app/personal/senha'].includes(item.to)) : primaryItems;
+  const desktopMore = groupMoreItems(navItems.filter(item => !desktopPrimary.includes(item)));
+  const desktopMoreActive = desktopMore.some(g => g.items.some(i => i.to === activeTo));
+  const showMoreInSidebar = moreOpen || desktopMoreActive;
 
   const handleLogout = async () => {
     await signOut();
@@ -356,7 +363,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-start gap-3 rounded-card border border-line bg-surface-subtle px-3 py-2.5">
             <Avatar name={user.fullName} src={user.avatarUrl} />
             <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 text-balance break-words text-sm font-semibold leading-snug text-ink">
+              <p className="text-balance break-words text-sm font-semibold leading-snug text-ink">
                 {user.fullName}
               </p>
               <p className="text-xs text-ink-muted">
@@ -381,7 +388,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="flex-1 space-y-1 overflow-y-auto px-3 py-3"
           aria-label="Navegação principal"
         >
-          {primaryItems.map((item) => {
+          {desktopPrimary.map((item) => {
             const Icon = item.icon;
             return (
               <Link
@@ -399,7 +406,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Link>
             );
           })}
-          {moreItems.length > 0 && !moreActive && (
+          {desktopMore.length > 0 && !desktopMoreActive && (
             <button
               type="button"
               aria-expanded={moreOpen}
@@ -415,7 +422,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           )}
           {showMoreInSidebar &&
-            moreGroups.map((group) => (
+            desktopMore.map((group) => (
               <div key={group.title} className="pt-3">
                 <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                   {group.title}
@@ -461,6 +468,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Conteúdo Principal */}
       <div className="flex min-w-0 flex-1 flex-col">
+        <AppUpdateNotice />
         {/* Topbar Mobile */}
         <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 backdrop-blur-sm md:hidden">
           <div className="flex items-center gap-2">

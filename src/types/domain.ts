@@ -117,7 +117,7 @@ export interface Student {
   sex?: Sex;
   status: StudentStatus;
   planName: string; // Ex.: "Presencial 3x/semana", "Consultoria Híbrida"
-  frequencyPerWeek: number;
+  frequencyPerWeek: number | null;
   goal: string;
   nextAssessmentDue: string; // YYYY-MM-DD
   notes?: string;

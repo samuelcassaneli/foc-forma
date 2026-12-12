@@ -23,7 +23,7 @@ import type {
   Student,
   StudentPayment,
 } from '../types/domain';
-import { Card, Button, Field, formatDatePtBr, StatusBadge, TextInput, SelectInput, Chip, EmptyState } from '../components/ui';
+import { PageSkeleton, Card, Button, Field, formatDatePtBr, StatusBadge, TextInput, SelectInput, Chip, EmptyState } from '../components/ui';
 import { currentMonthIsoLocal, todayIsoLocal } from '../lib/dates';
 
 function formatBrl(cents: number): string {
@@ -50,6 +50,7 @@ export function PaymentsPage() {
 
   const [students, setStudents] = useState<Student[]>([]);
   const [payments, setPayments] = useState<StudentPayment[]>([]);
+  const [hasOwnRecord, setHasOwnRecord] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [migrationWarning, setMigrationWarning] = useState<string | null>(null);
@@ -109,6 +110,7 @@ export function PaymentsPage() {
     ]);
     if (stRes.status === 'fulfilled') {
       // Sem cobrança para si mesmo: a própria ficha de aluno (conta dupla) fica fora da lista
+      setHasOwnRecord(stRes.value.some(s => isOwnStudentRecord(user, s)));
       const billable = stRes.value.filter((s) => !isOwnStudentRecord(user, s));
       setStudents(billable);
       if (!studentId && billable[0]) setStudentId(billable[0].id);
@@ -311,13 +313,15 @@ export function PaymentsPage() {
           role="alert"
           className="rounded-card border border-warning-line bg-warning-soft p-4 text-sm text-warning"
         >
-          <p className="font-semibold">Ação pendente no banco Supabase</p>
-          <p className="mt-1 text-xs">{migrationWarning}</p>
+          <p className="font-semibold">Financeiro indisponível</p>
+          <p className="mt-1 text-xs">Não foi possível carregar as cobranças. Tente novamente mais tarde.</p>
         </div>
       )}
 
+      {loading && <PageSkeleton label="Carregando pagamentos..." />}
+      {loadFailed && <Button onClick={loadData} variant="secondary">Tentar carregar pagamentos novamente</Button>}
       {/* Indicadores Financeiros (Personal) */}
-      {isTrainer && !migrationWarning && (
+      {isTrainer && !loading && !loadFailed && !migrationWarning && (
         <section
           aria-label="Resumo financeiro"
           className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 tabular-nums"
@@ -379,8 +383,8 @@ export function PaymentsPage() {
 
       {isTrainer && !loading && students.length === 0 && !migrationWarning && !loadFailed ? (
         <EmptyStudentState
-          title="Nenhum aluno cadastrado para controle financeiro"
-          description="Cadastre seu primeiro aluno para lançar mensalidades, acompanhar adimplência e liberar pagamento via Pix no app do aluno."
+          title={hasOwnRecord ? "Nenhum aluno para cobrar" : "Nenhum aluno cadastrado para controle financeiro"}
+          description={hasOwnRecord ? "Sua própria ficha não recebe cobranças e fica fora do financeiro. Cadastre outros alunos para lançar mensalidades." : "Cadastre seu primeiro aluno para lançar mensalidades e acompanhar os pagamentos."}
           actionLabel="Cadastrar primeiro aluno"
         />
       ) : null}

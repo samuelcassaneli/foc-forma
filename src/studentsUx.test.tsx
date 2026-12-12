@@ -82,12 +82,12 @@ describe('Alunos: UX pos-simplificacao', () => {
     expect(await screen.findByText(/Nenhum resultado para a busca/i)).toBeInTheDocument();
   });
 
-  it('formulario: padrao sugerido marcado ate editar e rodape sticky com Salvar', async () => {
+  it('formulario: detalhes vazios e rodape sticky com Salvar', async () => {
     renderAs(PERSONAL, '/app/personal/alunos?novo=1');
     const form = await screen.findByRole('form', { name: /Novo aluno/i });
-    expect(within(form).getAllByText(/Padrão sugerido/i)).toHaveLength(3);
+    for (const label of [/^Objetivo$/i, /Modalidade \/ Plano/i, /Frequência semanal/i]) expect(within(form).getByLabelText(label)).toHaveValue(label.source.includes('Frequência') ? null : '');
     fireEvent.change(within(form).getByLabelText(/^Objetivo$/i), { target: { value: 'Outro' } });
-    expect(within(form).getAllByText(/Padrão sugerido/i)).toHaveLength(2);
+    expect(within(form).queryByText(/Padrão sugerido/i)).toBeNull();
     const salvar = within(form).getByRole('button', { name: /Salvar aluno/i });
     expect(salvar.parentElement?.className).toMatch(/sticky/);
     // formulario aberto: estado vazio nao manda abrir de novo

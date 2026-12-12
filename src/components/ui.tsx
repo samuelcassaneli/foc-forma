@@ -231,7 +231,7 @@ export function Tabs<T extends string>({
   onChange,
   label,
 }: {
-  tabs: Array<{ key: T; label: ReactNode }>;
+  tabs: Array<{ key: T; label: ReactNode; badge?: number }>;
   value: T;
   onChange: (key: T) => void;
   label: string;
@@ -252,6 +252,7 @@ export function Tabs<T extends string>({
             }`}
           >
             {t.label}
+            {t.badge !== undefined && <span className="ml-2 rounded-full bg-surface-subtle px-2 py-0.5 text-xs tabular-nums">{t.badge}</span>}
             <span
               aria-hidden="true"
               className={`absolute inset-x-3 -bottom-px h-0.5 rounded-full transition-colors ${

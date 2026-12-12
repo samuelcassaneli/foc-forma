@@ -1,5 +1,15 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## 12/dez/2026 — Auditoria UX Rex — corrigida e validada localmente; publicação em andamento
+
+- Todos os itens do pedido tratados: identidade/busca do montador, Pix e explicação da própria ficha, toast por página, auto-ficha fora do Início, evolução por aluno, CTA e privacidade, skeleton/erro, menu desktop, cadastro sem valores inventados, rascunho protegido, player/filtros, badges/calendário e landing com captura real.
+- Busca e Pix **já funcionavam na sessão nova do domínio público antes desta rodada**; select antigo não reproduzido. Novo aviso de versão e headers de revalidação para abas/PWA antigos, sem recarregar rascunhos à força.
+- **272/272 testes, 45 arquivos**, typecheck/build PWA e detector visual (`[]`) aprovados. E2E local desktop/mobile: auditoria 375/1440, menu 320/375/667/1440 (normal/Ver como), Pix 375/844/1440 personal/aluno; revisão das capturas, zero erros JS/overflow.
+- Migração **031 aplicada**: frequência semanal aceita NULL e não tem default. Somente metadados; nenhum backfill, nenhuma alteração/leitura de dados do Marcos.
+- Evidências, checklist e limites em `docs/verification/2026-12-12-auditoria/README.md`. E2E com backend simulado; mobile em Chromium, sem aparelho físico/Safari. Validação após push ainda pendente nesta entrada.
+
+---
+
 ## 12/dez/2026 — Item 3 (Samuel): menu Mais do personal — PUBLICADO (`b921421`)
 
 - Banner de teste no fluxo, menu com altura delimitada e rolagem interna clara; todos os itens alcançáveis, rótulos sem corte, grupos preservados, alvos >=44px e layout de uma coluna em 320px.

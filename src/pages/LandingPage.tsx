@@ -3,10 +3,8 @@ import {
   ArrowRight,
   CheckCircle2,
   ClipboardCheck,
-  Compass,
   CreditCard,
   Dumbbell,
-  QrCode,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -36,7 +34,7 @@ const BENEFITS = [
   },
   {
     icon: TrendingUp,
-    title: 'Check-in em tempo real e cargas',
+    title: 'Treinos em tempo real e cargas',
     desc: 'Veja o treino que o aluno concluiu hoje na academia, o volume total e ajuste a carga em 1 clique.',
   },
   {
@@ -55,9 +53,9 @@ const PLAN_ITEMS = [
   'Alunos ilimitados (presencial, online e híbrido)',
   'App PWA instalável no celular do aluno com uso offline',
   'Convites exclusivos com link e QR Code para WhatsApp',
-  'Onboarding completo do aluno com PAR-Q e consentimento LGPD',
+  'Cadastro guiado do aluno com PAR-Q e consentimento LGPD',
   'Avaliação física Pollock 3/7 dobras + relatório PDF profissional',
-  'Check-in em tempo real, histórico de cargas, medalhas e card compartilhável',
+  'Treinos em tempo real, histórico de cargas, medalhas e card compartilhável',
   'Comunidade privada da turma, desafios e treinos em casa / lives',
   'Perfil público para captação de novos alunos no diretório oficial',
   'Gestão financeira de mensalidades e Pix integrada',
@@ -110,7 +108,7 @@ export function LandingPage() {
               to="/assinar"
               className={linkButtonClass('primary', 'md', 'text-sm')}
             >
-              Assinar
+              Testar 7 dias grátis
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -135,7 +133,7 @@ export function LandingPage() {
                 to="/assinar"
                 className={linkButtonClass('primary', 'lg')}
               >
-                Assinar plano Personal · {priceLabel}/mês
+                Testar 7 dias grátis
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
@@ -153,7 +151,7 @@ export function LandingPage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Smartphone className="h-4 w-4 text-brand-ink" aria-hidden="true" />
-                PWA offline-first (Android, iOS e Desktop)
+                Instale no celular e consulte treinos offline
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-brand-ink" aria-hidden="true" />
@@ -162,57 +160,10 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* Cartão resumo visual técnico */}
-          <div className="lg:col-span-5">
-            <Card className="space-y-5 rounded-sheet p-6">
-              <div className="flex items-center justify-between border-b border-line pb-4">
-                <div>
-                  <p className="text-xs font-medium text-ink-muted">Fluxo do Personal</p>
-                  <p className="font-display text-lg font-bold text-ink">
-                    Operação completa no bolso
-                  </p>
-                </div>
-                <span className="rounded-full border border-brand-line bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand-ink tabular-nums">
-                  100% PWA
-                </span>
-              </div>
-
-              <ul className="space-y-3 text-sm text-ink-secondary">
-                <li className="flex items-start gap-3">
-                  <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
-                  <span>Convite exclusivo com link e QR Code para cada aluno no WhatsApp.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <Dumbbell className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
-                  <span>Modelos reutilizáveis para prescrever treinos para vários alunos em minutos.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
-                  <span>Avaliação Pollock 3/7 dobras com cálculo automático e relatório PDF.</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
-                  <span>Histórico de carga por exercício e feed de check-ins em tempo real.</span>
-                </li>
-              </ul>
-
-              <div className="rounded-card border border-border bg-surface-subtle p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-ink-muted">Procurando um personal trainer?</p>
-                  <p className="text-sm font-semibold text-ink">
-                    Busque por cidade, online ou especialidade
-                  </p>
-                </div>
-                <Link
-                  to={appPath('/personais')}
-                  className={linkButtonClass('secondary', 'md', 'shrink-0 text-sm')}
-                >
-                  <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-                  Diretório
-                </Link>
-              </div>
-            </Card>
-          </div>
+          <figure className="lg:col-span-5">
+            <img src="/product/workout-builder.webp" alt="Tela real do FOC Forma: busca de exercícios com vídeos e montagem do treino" width="530" height="783" className="w-full rounded-sheet border border-line bg-surface shadow-raised" fetchPriority="high" />
+            <figcaption className="mt-3 text-center text-xs text-ink-muted">Montador de treinos do FOC Forma · dados fictícios de demonstração.</figcaption>
+          </figure>
         </div>
       </section>
 
@@ -356,7 +307,7 @@ export function LandingPage() {
               Encontre seu personal
             </Link>
             <Link to="/assinar" className="font-semibold text-brand-ink hover:underline">
-              Assinar plano Personal
+              Testar 7 dias grátis
             </Link>
           </div>
         </div>

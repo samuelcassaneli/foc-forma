@@ -3017,10 +3017,10 @@ export const dataService = {
       email,
       phone: '',
       status: 'ativo',
-      planName: 'Acompanhamento Personalizado',
-      frequencyPerWeek: 3,
+      planName: '',
+      frequencyPerWeek: null,
       goal: c.objetivo,
-      nextAssessmentDue: addDaysToIsoDate(todayIsoLocal(), 30),
+      nextAssessmentDue: '',
       notes: c.anotacoesPersonal ? `Consultoria: ${c.anotacoesPersonal}` : 'Veio de uma consultoria.',
     });
     try {
@@ -3261,10 +3261,10 @@ export const dataService = {
       email: req.requesterEmail,
       phone: req.requesterPhone,
       status: 'ativo',
-      planName: 'Acompanhamento Personalizado',
-      frequencyPerWeek: 3,
+      planName: '',
+      frequencyPerWeek: null,
       goal: req.goal,
-      nextAssessmentDue: addDaysToIsoDate(todayIsoLocal(), 30),
+      nextAssessmentDue: '',
       notes: [req.availability && `Disponibilidade: ${req.availability}`, req.message]
         .filter(Boolean)
         .join(' · '),

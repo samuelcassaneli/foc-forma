@@ -22,6 +22,9 @@ function renderAt(path: string) {
 describe('Fluxos Integrados — FOC Forma (Convite, Descoberta e Onboarding)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(dataService, 'listConsultorias').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listTrainingRequests').mockResolvedValue([]);
+    vi.spyOn(dataService, 'listPayments').mockResolvedValue([]);
     vi.spyOn(dataService, 'getSessionUser').mockResolvedValue(null);
     vi.spyOn(dataService, 'isSupabaseReady').mockReturnValue(true);
     vi.spyOn(dataService, 'getMySubscriptionStatus').mockResolvedValue({

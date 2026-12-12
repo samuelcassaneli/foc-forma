@@ -32,3 +32,15 @@
 
 /exercise-videos/v1/*
   Cache-Control: public, max-age=31536000, immutable
+
+/version.json
+  Cache-Control: no-store
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/index.html
+  Cache-Control: no-cache, must-revalidate
+
+/app/*
+  Cache-Control: no-cache, must-revalidate

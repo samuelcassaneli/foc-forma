@@ -3,12 +3,16 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const appBuild = new Date().toISOString();
+
 // Arquitetura oficial: raiz '/' = Landing Page; '/app' = Aplicativo PWA.
 // Assets estáticos ficam em '/' para atender tanto a Landing quanto o PWA sob '/app',
 // enquanto o manifest PWA fixa id/scope/start_url em '/app'.
 export default defineConfig({
   base: '/',
+  define: { __APP_BUILD__: JSON.stringify(appBuild) },
   plugins: [
+    { name: 'app-version', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: appBuild }) }); } },
     react(),
     tailwindcss(),
     VitePWA({
