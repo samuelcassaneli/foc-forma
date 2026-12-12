@@ -291,3 +291,18 @@ describe("Contagem dos modelos prontos", () => {
     }
   });
 });
+
+it('personal adiciona e salva alternativa sem modificar o treino principal', async () => {
+  vi.spyOn(dataService,'listWorkoutPlans').mockResolvedValue([{...BRUNO_PLAN,studentId:'st-1'}]);
+  const save=vi.spyOn(dataService,'saveWorkoutPlan').mockImplementation(async (_actor,plan)=>plan);
+  renderPage();
+  fireEvent.click(await screen.findByRole('button',{name:'Adicionar treino alternativo'}));
+  expect(screen.getByText(/Alternativa ao treino A/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Salvar ficha do aluno'}));
+  await waitFor(()=>expect(save).toHaveBeenCalled());
+  const plan=save.mock.calls[0][1];
+  expect(plan.days).toHaveLength(2);
+  expect(plan.days[0]).toEqual(BRUNO_PLAN.days[0]);
+  expect(plan.days[1].alternativeForCode).toBe('A');
+  expect(plan.days[1].exercises[0].id).not.toBe(plan.days[0].exercises[0].id);
+});

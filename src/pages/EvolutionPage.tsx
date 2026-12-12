@@ -1,3 +1,5 @@
+import { AttendanceCalendar } from '../components/progress/AttendanceCalendar';
+import { LoadProgressChart } from '../components/progress/LoadProgressChart';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -56,7 +58,6 @@ export function EvolutionPage() {
   const [assessments, setAssessments] = useState<PhysicalAssessment[]>([]);
   const [checkins, setCheckins] = useState<WorkoutCheckin[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
-  const [selectedExerciseId, setSelectedExerciseId] = useState<string>('');
   const [selectedAngle, setSelectedAngle] = useState<PhotoAngle>('frente');
 
   useEffect(() => {
@@ -80,13 +81,10 @@ export function EvolutionPage() {
     ]).then(([assList, chkList]) => {
       setAssessments(assList);
       setCheckins(chkList);
-      const uniqueExIds = Array.from(new Set(chkList.map((c) => c.exerciseId)));
-      setSelectedExerciseId(uniqueExIds[0] ?? '');
     });
   }, [user, selectedStudentId]);
 
   const selectedStudent = students.find((s) => s.id === selectedStudentId) ?? null;
-  const exerciseMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
 
   // Ordem cronológica crescente para os gráficos
   const chronoAssessments = useMemo(
@@ -115,22 +113,6 @@ export function EvolutionPage() {
       })),
     [chronoAssessments]
   );
-
-  const trackedExerciseIds = useMemo(
-    () => Array.from(new Set(checkins.filter((c) => c.completed).map((c) => c.exerciseId))),
-    [checkins]
-  );
-
-  const loadChartData = useMemo(() => {
-    if (!selectedExerciseId) return [];
-    return checkins
-      .filter((c) => c.completed && c.exerciseId === selectedExerciseId)
-      .sort((a, b) => a.performedDate.localeCompare(b.performedDate))
-      .map((c) => ({
-        data: formatDatePtBr(c.performedDate),
-        cargaKg: c.actualLoadKg,
-      }));
-  }, [checkins, selectedExerciseId]);
 
   // Fotos antes e depois por ângulo (somente se consentimento LGPD ativo)
   const anglePhotos = useMemo(() => {
@@ -313,60 +295,8 @@ export function EvolutionPage() {
         </Card>
       </div>
 
-      {/* Gráfico de Progressão de Cargas */}
-      <Card as="section" className="p-5 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="font-display text-lg font-bold text-ink">
-              Progressão de Cargas (kg)
-            </h2>
-            <p className="text-xs text-ink-secondary">
-              Histórico alimentado automaticamente pelos check-ins de treino do aluno.
-            </p>
-          </div>
-
-          {trackedExerciseIds.length > 0 && (
-            <div className="min-w-[240px]">
-              <SelectInput
-                aria-label="Selecionar exercício para gráfico de carga"
-                value={selectedExerciseId}
-                onChange={(e) => setSelectedExerciseId(e.target.value)}
-              >
-                {trackedExerciseIds.map((exId) => (
-                  <option key={exId} value={exId}>
-                    {exerciseMap.get(exId)?.namePt ?? exId}
-                  </option>
-                ))}
-              </SelectInput>
-            </div>
-          )}
-        </div>
-
-        {loadChartData.length === 0 ? (
-          <EmptyState icon={TrendingUp} title="Ainda não há check-ins concluídos com carga registrada para este aluno." />
-        ) : (
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={loadChartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} vertical={false} />
-                <XAxis dataKey="data" tick={{ fontSize: 12, fill: CHART.axis }} />
-                <YAxis tick={{ fontSize: 12, fill: CHART.axis }} unit=" kg" />
-                <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ stroke: CHART.grid }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line
-                  type="monotone"
-                  dataKey="cargaKg"
-                  name="Carga executada (kg)"
-                  stroke={CHART.brand}
-                  strokeWidth={2.5}
-                  dot={{ r: 5 }}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </Card>
+      <AttendanceCalendar key={selectedStudentId} checkins={checkins} />
+      <LoadProgressChart checkins={checkins} exercises={exercises} />
 
       {/* Comparador Antes e Depois com Fotos (LGPD) */}
       <Card as="section" className="p-5 space-y-4">

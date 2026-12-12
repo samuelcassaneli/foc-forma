@@ -1,3 +1,5 @@
+import { FeedbackInbox } from '../../components/trainer/home/FeedbackInbox';
+import { monthlyRetention } from '../../domain/trainingProgress';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -151,6 +153,7 @@ export function TrainerDashboardPage() {
   const retentionPercent =
     students.length > 0 ? Math.round((activeStudents.length / students.length) * 100) : 0;
 
+  const retention = monthlyRetention(checkins, currentMonth, students.map((s) => s.id));
   const today = todayIsoLocal();
   const todayConsultorias = consultorias
     .filter(
@@ -299,6 +302,15 @@ export function TrainerDashboardPage() {
             <span className="shrink-0 whitespace-nowrap text-base font-bold">+ Aluno</span>
           </Link>
 
+          <Card as="section" className="p-4" aria-label="Alunos e retenção">
+            <dl className="grid grid-cols-3 gap-3">
+              <div><dt className="text-xs text-ink-muted">Ativos</dt><dd className="text-xl font-bold tabular-nums">{activeStudents.length}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Inativos</dt><dd className="text-xl font-bold tabular-nums">{students.length - activeStudents.length}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Retenção de treino</dt><dd className="text-xl font-bold tabular-nums">{retention.percent === null ? '—' : `${retention.percent}%`}</dd></div>
+            </dl>
+            <p className="mt-3 text-xs text-ink-muted">{retention.cohort ? `${retention.returned} de ${retention.cohort} alunos que treinaram no mês passado já voltaram neste mês.` : 'Retenção disponível após haver treinos no mês anterior.'}</p>
+          </Card>
+          <FeedbackInbox checkins={checkins} students={students} />
           <AttentionList items={attentionItems} />
         </>
       )}

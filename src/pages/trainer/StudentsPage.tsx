@@ -8,6 +8,7 @@ import {
   Dumbbell,
   Inbox,
   Mail,
+  MessageCircle,
   Phone,
   Plus,
   QrCode,
@@ -33,6 +34,7 @@ import type {
   TrainingRequest,
 } from "../../types/domain";
 import {
+  buttonClass,
   Avatar,
   Button,
   Card,
@@ -57,7 +59,7 @@ import {
   isPlausibleBirthDate,
 } from "../../domain/birthDate";
 import { PhoneInput } from "../../components/PhoneInput";
-import { assertValidPhone } from "../../domain/phone";
+import { assertValidPhone, phoneDigits } from "../../domain/phone";
 
 type StudentsTab = "alunos" | "convites" | "solicitacoes";
 
@@ -934,6 +936,8 @@ export function StudentsPage() {
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {phoneDigits(student.phone) && <a className={buttonClass('secondary', 'sm')} aria-label={`WhatsApp de ${student.fullName}`} href={`https://wa.me/55${phoneDigits(student.phone)}`} target="_blank" rel="noreferrer"><MessageCircle className="h-4 w-4" aria-hidden="true" />WhatsApp</a>}
+
                     <Button
                       type="button"
                       variant="primary"
@@ -1200,6 +1204,8 @@ export function StudentsPage() {
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {phoneDigits(student.phone) && <a className={buttonClass('secondary', 'sm')} aria-label={`WhatsApp de ${student.fullName}`} href={`https://wa.me/55${phoneDigits(student.phone)}`} target="_blank" rel="noreferrer"><MessageCircle className="h-4 w-4" aria-hidden="true" />WhatsApp</a>}
+
                     {!student.userId && (
                       <Button
                         type="button"

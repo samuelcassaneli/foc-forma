@@ -216,3 +216,16 @@ describe('Treino do aluno — Começar, modo foco e Concluir treino', () => {
     expect(screen.getByRole('button', { name: 'Concluir treino' })).toBeInTheDocument();
   });
 });
+
+it('aluno alterna em um toque e grava no exercício da alternativa', async () => {
+  const alternative = { ...PLAN.days[0], id: 'd-alt', code: 'A-alt', alternativeForCode: 'A', name: 'Alternativo', exercises: [{...PLAN.days[0].exercises[0], id:'w-alt',sets:1}] };
+  vi.spyOn(dataService, 'listWorkoutPlans').mockResolvedValue([{...PLAN, days:[...PLAN.days,alternative]}]);
+  vi.spyOn(dataService, 'listFeedbackReviews').mockResolvedValue([]);
+  const save=vi.spyOn(dataService,'upsertCheckin').mockImplementation(async (_actor,input)=>({...input,id:'saved',createdAt:''}));
+  renderPage();
+  fireEvent.click(await screen.findByRole('button',{name:'Usar treino alternativo'}));
+  expect(screen.getByRole('button',{name:'Voltar ao treino A'})).toHaveAttribute('aria-pressed','true');
+  fireEvent.click(screen.getByRole('button',{name:'Começar'}));
+  fireEvent.click(await screen.findByRole('button',{name:/Marcar feita/i}));
+  await waitFor(()=>expect(save).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({workoutDayId:'d-alt',workoutExerciseId:'w-alt'})));
+});

@@ -1,3 +1,5 @@
+import { AttendanceCalendar } from '../../components/progress/AttendanceCalendar';
+import { LoadProgressChart } from '../../components/progress/LoadProgressChart';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -18,7 +20,6 @@ import { InviteQrPanel } from '../../components/InviteQrPanel';
 import { PhoneInput } from '../../components/PhoneInput';
 import { formatAgeSex } from '../../domain/assessment';
 import { assertValidPhone, phoneDigits } from '../../domain/phone';
-import { currentMonthIsoLocal } from '../../lib/dates';
 import { dataService, isOwnStudentRecord } from '../../services/dataService';
 import type {
   Consultoria,
@@ -188,10 +189,6 @@ export function StudentDetailPage() {
   const activePlan = plans.find((p) => p.active) ?? plans[0];
   const exerciseName = (exId: string) => exercises.find((e) => e.id === exId)?.namePt ?? 'Exercício';
   const sortedCheckins = [...checkins].sort((a, b) => b.performedDate.localeCompare(a.performedDate));
-  const month = currentMonthIsoLocal();
-  const monthDays = new Set(
-    checkins.filter((c) => c.completed && c.performedDate.startsWith(month)).map((c) => c.performedDate)
-  );
   const studentConsultorias = consultorias.filter(
     (c) => student.userId && c.alunoId === student.userId
   );
@@ -234,6 +231,7 @@ export function StudentDetailPage() {
                 {student.status === 'ativo' ? 'Ativo' : 'Pausado'}
               </StatusBadge>
               <StatusBadge tone={invite.tone}>{invite.text}</StatusBadge>
+              {student.planName && <StatusBadge tone="neutral">{student.planName}</StatusBadge>}
               {ownRecord && <StatusBadge tone="brand">Sua própria ficha</StatusBadge>}
             </div>
             <p className="text-sm text-ink-secondary">
@@ -353,7 +351,7 @@ export function StudentDetailPage() {
                 {activePlan.days.map((day) => (
                   <div key={day.id} className="border-t border-line p-4 sm:p-5">
                     <p className="text-sm font-bold text-ink">
-                      {day.code} · {day.name}
+                      {day.alternativeForCode ? `Alternativo ${day.alternativeForCode}` : day.code} · {day.name}
                     </p>
                     <ul className="mt-2 space-y-1.5 text-sm text-ink-secondary">
                       {day.exercises.map((ex) => (
@@ -412,12 +410,8 @@ export function StudentDetailPage() {
 
         {tab === 'evolucao' && (
           <>
-            <Card className="flex items-center gap-3 p-4">
-              <span className="text-3xl font-extrabold tabular-nums text-brand-ink">{monthDays.size}</span>
-              <p className="text-sm text-ink-secondary">
-                {monthDays.size === 1 ? 'dia' : 'dias'} de treino neste mês
-              </p>
-            </Card>
+            <AttendanceCalendar checkins={checkins} />
+            <LoadProgressChart checkins={checkins} exercises={exercises} />
             {sortedCheckins.length === 0 ? (
               <Card className="px-4 py-4">
                 <EmptyState compact icon={TrendingUp} title="Nenhum treino registrado ainda." />

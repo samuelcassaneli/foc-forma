@@ -1,3 +1,4 @@
+import { TrainerFeedbackReplies } from '../../components/TrainerFeedbackReplies';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -183,7 +184,10 @@ export function StudentWorkoutPage() {
   };
 
   const exerciseMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
-  const activeDay = plan?.days.find((d) => d.id === selectedDayId) ?? plan?.days[0] ?? null;
+  const activeDay = plan?.days.find((d) => d.id === selectedDayId) ?? plan?.days.find((d) => !d.alternativeForCode) ?? null;
+  const primaryDay = activeDay?.alternativeForCode ? plan?.days.find((d) => d.code === activeDay.alternativeForCode && !d.alternativeForCode) : activeDay;
+  const alternativeDay = plan?.days.find((d) => d.alternativeForCode === primaryDay?.code);
+  const activeDayLabel = activeDay?.alternativeForCode ? `Alternativo ${activeDay.alternativeForCode}` : `Treino ${activeDay?.code ?? ""}`;
 
   const todayCheckinByWex = useMemo(
     () =>
@@ -583,8 +587,8 @@ export function StudentWorkoutPage() {
           <div className="space-y-1">
             <p className="text-sm font-bold text-ink">
               {dayStats.completedCount === dayStats.totalCount
-                ? `Treino ${activeDay.code} concluído!`
-                : `Treino ${activeDay.code} em andamento`}
+                ? `${activeDayLabel} concluído!`
+                : `${activeDayLabel} em andamento`}
             </p>
             <p className="text-xs text-ink-secondary tabular-nums">
               {dayStats.totalSets} séries ·{' '}
@@ -613,7 +617,7 @@ export function StudentWorkoutPage() {
           dateIso={todayIso}
           onClose={() => setShowSharePanel(false)}
           summary={{
-            workoutTitle: `Treino ${activeDay.code} — ${activeDay.name}`,
+            workoutTitle: `${activeDayLabel} — ${activeDay.name}`,
             workoutSubtitle: plan?.title ?? 'FOC Forma',
             dateLabel: formatDatePtBr(todayIso),
             durationMinutes,
@@ -691,11 +695,22 @@ export function StudentWorkoutPage() {
         </Card>
       )}
 
+      {mode === 'home' && primaryDay && alternativeDay && (
+        <Button type="button" variant="secondary" aria-pressed={Boolean(activeDay?.alternativeForCode)} onClick={() => {
+          setSelectedDayId(activeDay?.alternativeForCode ? primaryDay.id : alternativeDay.id);
+          setShowSharePanel(false);
+        }}>
+          {activeDay?.alternativeForCode ? `Voltar ao treino ${primaryDay.code}` : 'Usar treino alternativo'}
+        </Button>
+      )}
+
+      {mode === 'home' && <TrainerFeedbackReplies />}
+
       {/* Seletor de Divisão A / B / C */}
       {plan && mode === 'home' && (
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Divisões do treino">
-          {plan.days.map((day) => {
-            const isSelected = activeDay?.id === day.id;
+          {plan.days.filter((day) => !day.alternativeForCode).map((day) => {
+            const isSelected = primaryDay?.id === day.id;
             return (
               <button
                 key={day.id}
@@ -732,7 +747,7 @@ export function StudentWorkoutPage() {
               <div className="min-w-0">
                 <p className="text-xs font-medium text-ink-secondary">{plan?.title}</p>
                 <h2 className="text-xl font-bold text-ink">
-                  Treino {activeDay.code} — {activeDay.name}
+                  {activeDayLabel} — {activeDay.name}
                 </h2>
               </div>
               {activeDay.weekdayHint?.trim() && (
@@ -817,7 +832,7 @@ export function StudentWorkoutPage() {
           <section className="foc-enter space-y-4" aria-label="Exercício em foco">
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-semibold tabular-nums text-ink-secondary">
-                Exercício {focusIndex + 1} de {total} · Treino {activeDay.code}
+                Exercício {focusIndex + 1} de {total} · {activeDayLabel}
               </p>
               <Button type="button" variant="ghost" size="sm" onClick={() => setMode('home')}>
                 Ver lista

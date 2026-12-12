@@ -177,7 +177,7 @@ export function WorkoutsBuilderPage() {
   const addSplitDay = () => {
     if (!plan) return;
     const codes = ["A", "B", "C", "D", "E"];
-    const nextCode = codes[plan.days.length] ?? String(plan.days.length + 1);
+    const nextCode = codes.find((code) => !plan.days.some((day) => day.code === code)) ?? String(plan.days.length + 1);
     const newDay: WorkoutDay = {
       id: `day-${Date.now()}`,
       code: nextCode,
@@ -188,6 +188,20 @@ export function WorkoutsBuilderPage() {
     };
     setPlan({ ...plan, days: [...plan.days, newDay] });
     setActiveDayId(newDay.id);
+  };
+
+  const addAlternative = () => {
+    if (!plan || !activeDay || activeDay.alternativeForCode) return;
+    const existing = plan.days.find((day) => day.alternativeForCode === activeDay.code);
+    if (existing) { setActiveDayId(existing.id); return; }
+    const alternative: WorkoutDay = {
+      ...activeDay, id: `alternative-${Date.now()}`, code: `${activeDay.code}-alt`,
+      name: `Alternativo · ${activeDay.name}`, alternativeForCode: activeDay.code,
+      weekdayHint: '', sortOrder: plan.days.length,
+      exercises: activeDay.exercises.map((ex, i) => ({ ...ex, id: `alt-ex-${Date.now()}-${i}` })),
+    };
+    setPlan({ ...plan, days: [...plan.days, alternative] });
+    setActiveDayId(alternative.id);
   };
 
   const updateDayField = (dayId: string, patch: Partial<WorkoutDay>) => {
@@ -268,14 +282,15 @@ export function WorkoutsBuilderPage() {
   const removeDay = (dayId: string) => {
     if (!plan || plan.days.length <= 1) return;
     const day = plan.days.find((d) => d.id === dayId);
+    if (!day?.alternativeForCode && plan.days.filter((d) => !d.alternativeForCode).length <= 1) return;
     if (
       !window.confirm(
-        `Remover o Treino ${day?.code ?? ""} da ficha? Ao salvar, o histórico de check-ins dessa divisão será apagado.`,
+        `Remover o Treino ${day?.code ?? ""} e sua alternativa da ficha? Ao salvar, o histórico dessas divisões será apagado.`,
       )
     ) {
       return;
     }
-    const remaining = plan.days.filter((d) => d.id !== dayId);
+    const remaining = plan.days.filter((d) => d.id !== dayId && d.alternativeForCode !== day?.code);
     setPlan({ ...plan, days: remaining });
     setActiveDayId(remaining[0]?.id ?? "");
   };
@@ -828,7 +843,7 @@ export function WorkoutsBuilderPage() {
                 active={activeDay?.id === day.id}
                 onClick={() => setActiveDayId(day.id)}
               >
-                Treino {day.code} ({day.exercises.length})
+                {day.alternativeForCode ? `Alternativo ${day.alternativeForCode}` : `Treino ${day.code}`} ({day.exercises.length})
               </Chip>
             ))}
             <Button
@@ -840,7 +855,12 @@ export function WorkoutsBuilderPage() {
               <Plus className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
               Nova divisão
             </Button>
-            {activeDay && plan.days.length > 1 && (
+            {activeDay && !activeDay.alternativeForCode && (
+              <Button type="button" variant="secondary" size="sm" onClick={addAlternative}>
+                {plan.days.some((d) => d.alternativeForCode === activeDay.code) ? 'Editar alternativo' : 'Adicionar treino alternativo'}
+              </Button>
+            )}
+            {activeDay && (activeDay.alternativeForCode || plan.days.filter((d) => !d.alternativeForCode).length > 1) && (
               <Button
                 type="button"
                 variant="ghost"
@@ -855,6 +875,7 @@ export function WorkoutsBuilderPage() {
 
           {activeDay && (
             <div className="space-y-5">
+              {activeDay.alternativeForCode && <p className="text-sm text-ink-secondary">Alternativa ao treino {activeDay.alternativeForCode}. Edite os exercícios e salve a ficha; o aluno alterna com um toque.</p>}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field
                   label={`Nome do Treino ${activeDay.code}`}

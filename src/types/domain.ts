@@ -299,6 +299,7 @@ export interface WorkoutExerciseItem {
 }
 
 export interface WorkoutDay {
+  alternativeForCode?: string;
   id: string;
   code: string; // 'A', 'B', 'C'
   name: string;
@@ -552,4 +553,13 @@ export interface Consultoria {
   criadoPor: 'aluno' | 'personal';
   realizadaEm?: string;
   createdAt: string;
+}
+
+export interface WorkoutFeedbackReview {
+  studentId: string;
+  performedDate: string;
+  readSignature: string;
+  reply: string;
+  resolved: boolean;
+  updatedAt: string;
 }

@@ -1,5 +1,19 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## Continuidade Codex — 12/dez/2026 — Item 3: recursos de acompanhamento
+
+- Treino alternativo: personal adiciona a partir da divisão atual, edita e salva; aluno alterna um toque antes de começar. IDs/histórico do treino principal preservados; alternativas copiam exercícios com novos IDs. Nome visível "Alternativo A". Remover a última divisão principal bloqueado.
+- Frequência: calendário mensal navegável na ficha/Evolução, dias únicos com exercício concluído; "Treinou X dias este mês". Cargas: gráfico por exercício, máximo executado por dia, registros acessíveis em lista.
+- Início: ativos/inativos e retenção de treino (coorte que treinou no mês anterior e retornou no atual; sem coorte não inventa percentual). Cadastro de 2 campos e menus mantidos.
+- Feedbacks no Início, recolhidos: badge não lidos, agrupamento aluno/dia, intensidade, comentários e duração quando registrados; responder/resolver/reabrir. Alteração no feedback reabre como não lido. Respostas aparecem no treino do aluno, persistidas no banco.
+- WhatsApp: ação direta na lista e ficha; plano Presencial/Online continua visível, também em selo na ficha. Sem inferir modalidade não informada.
+- Migração **029 aplicada**, aditiva, sem backfill de alunos. RPC mantém autorização/paywall; tabela de respostas só leitura via RLS, escrita por RPC validada. Teste real em transação desfeita, 2x idempotente, confirma isolamento e preservação do histórico.
+- Validação: **246/246 testes**, typecheck/build PWA; Chromium com API simulada nos fluxos personal/aluno, mobile/desktop, zero erros JS/overflow; detector visual sem alertas. Evidências e limites em `docs/verification/2026-12-12/README.md`.
+- **Limite operacional:** revisão automática rejeitou E2E com criação/exclusão de contas no backend real; autorização explícita solicitada. Não executado, nenhuma conta criada. Não afirmar E2E autenticado em produção. Banco validado com rollback; Marcos não acessado nem alterado.
+- Itens anteriores enviados: **1 `cc5eeb5`; 2 `15d40c1`**. Vídeos confirmados em produção: **44/44 HTTP 200 pelo Chromium**; Python recebe bloqueio Cloudflare 1010.
+
+---
+
 ## Continuidade Codex — Item 2: vídeos reais
 
 44/44 MP4 aprovados + posters em `public/exercise-videos/v1/`, distribuídos pelo Cloudflare Pages (alternativa ao Storage; decisão em `VIDEOS-CATALOGO.md`). Catálogo video, resolução dos registros antigos em leitura sem tocar no banco; uploads próprios preservados; GIF/WebP anterior como fallback. Biblioteca com posters lazy; player sob demanda em viewport, mudo/loop, Lento/Normal, pausa fora da tela, preload reduzido em rede lenta.

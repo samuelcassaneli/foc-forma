@@ -34,6 +34,7 @@ import {
   readStoredAuthUser,
 } from '../lib/offlineStore';
 import type {
+  WorkoutFeedbackReview,
   ActivityEventType,
   ActivityLog,
   CourtesyGrant,
@@ -1802,6 +1803,24 @@ export const dataService = {
   // --------------------------------------------------------------------------
   // FICHAS DE TREINO
   // --------------------------------------------------------------------------
+  async listFeedbackReviews(actor: UserProfile): Promise<WorkoutFeedbackReview[]> {
+    const students = await this.listStudents(actor);
+    if (!students.length) return [];
+    const { data, error } = await requireSupabaseClient().from('workout_feedback_reviews').select('*').in('student_id', students.map((s) => s.id));
+    if (error) throw new Error('Não foi possível carregar as respostas. Tente novamente.');
+    return (data ?? []).map((row) => ({ studentId: row.student_id, performedDate: row.performed_date,
+      readSignature: row.read_signature, reply: row.reply, resolved: row.resolved, updatedAt: row.updated_at }));
+  },
+
+  async saveFeedbackReview(actor: UserProfile, review: Omit<WorkoutFeedbackReview, 'updatedAt'>): Promise<void> {
+    if (actor.role !== 'personal') throw new Error('Apenas o personal pode responder.');
+    const { error } = await requireSupabaseClient().rpc('review_workout_feedback', {
+      p_student_id: review.studentId, p_date: review.performedDate, p_signature: review.readSignature,
+      p_reply: review.reply, p_resolved: review.resolved,
+    });
+    if (error) throw new Error('Não foi possível salvar o feedback. Tente novamente.');
+  },
+
   async listWorkoutPlans(actor: UserProfile, requestedStudentId?: string): Promise<WorkoutPlan[]> {
     const studentId = ownStudentScope(actor, requestedStudentId);
     return this.offlineRead(actor.id, modeCacheKey(actor, `plans:${studentId ?? 'all'}`), async () => {
@@ -1842,6 +1861,7 @@ export const dataService = {
             code: String(d.code),
             name: String(d.name),
             weekdayHint: String(d.weekday_hint ?? ''),
+            alternativeForCode: d.alternative_for_code ? String(d.alternative_for_code) : undefined,
             sortOrder: Number(d.sort_order ?? 0),
             exercises: ((d.workout_exercises ?? []) as Array<Record<string, unknown>>)
               .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
@@ -1907,6 +1927,7 @@ export const dataService = {
           code: day.code,
           name: day.name,
           weekday_hint: day.weekdayHint || null,
+          alternative_for_code: day.alternativeForCode || null,
           exercises: day.exercises.map((item) => ({
             id: item.id,
             exercise_id: item.exerciseId,
