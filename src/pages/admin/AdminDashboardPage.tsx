@@ -1,3 +1,4 @@
+import { Collapse } from '../../components/Motion';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -399,7 +400,7 @@ export function AdminDashboardPage() {
 
       {/* ABA 1: FINANCEIRO DO DONO + CRESCIMENTO */}
       {activeTab === 'financeiro' && (
-        <div className="space-y-6">
+        <div className="foc-enter space-y-6">
           {/* Sub-cards financeiros */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="space-y-1 p-5">
@@ -533,12 +534,14 @@ export function AdminDashboardPage() {
                       }
                     />
                     <Bar
+                      isAnimationActive={false}
                       dataKey="studentPaymentsReais"
                       name="Volume de alunos (R$)"
                       fill="#0E7482"
                       radius={[4, 4, 0, 0]}
                     />
                     <Bar
+                      isAnimationActive={false}
                       dataKey="saasSubscriptionsReais"
                       name="Assinaturas B2B (R$)"
                       fill="#35C8D8"
@@ -570,12 +573,14 @@ export function AdminDashboardPage() {
                     <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#4a5058' }} />
                     <Tooltip />
                     <Bar
+                      isAnimationActive={false}
                       dataKey="personals"
                       name="Personais"
                       fill="#16181C"
                       radius={[4, 4, 0, 0]}
                     />
                     <Bar
+                      isAnimationActive={false}
                       dataKey="students"
                       name="Alunos"
                       fill="#35C8D8"
@@ -591,7 +596,7 @@ export function AdminDashboardPage() {
 
       {/* ABA 2: USUÁRIOS E SUPORTE */}
       {activeTab === 'usuarios' && (
-        <div className="space-y-5">
+        <div className="foc-enter space-y-5">
           {user && <CourtesyGrantsPanel actor={user} />}
           {user && <OrphanAccountsPanel actor={user} />}
 
@@ -676,8 +681,7 @@ export function AdminDashboardPage() {
           </div>
 
           {/* Painel de detalhe para suporte (quando um usuário é selecionado) */}
-          {selectedUser && (
-            <Card
+          <Collapse open={Boolean(selectedUser)}>{selectedUser && (<Card
               as="section"
               ref={detailRef}
               aria-label="Detalhes do usuário para suporte"
@@ -798,8 +802,7 @@ export function AdminDashboardPage() {
                   email={selectedUser.email}
                 />
               )}
-            </Card>
-          )}
+            </Card>)}</Collapse>
 
           {/* Lista pesquisável de usuários */}
           {filteredUsers.length === 0 ? (
@@ -885,7 +888,7 @@ export function AdminDashboardPage() {
 
       {/* ABA 3: LOGS DE ATIVIDADE PARA SUPORTE */}
       {activeTab === 'logs' && (
-        <div className="space-y-4">
+        <div className="foc-enter space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[220px] max-w-md">
               <Search

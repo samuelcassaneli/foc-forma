@@ -1,3 +1,4 @@
+import { Collapse } from '../components/Motion';
 import { isPlausibleBirthDate } from '../domain/birthDate';
 import { useEffect, useMemo, useState, useRef, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -316,8 +317,7 @@ export function AssessmentsPage() {
       )}
 
       {/* Formulário de Nova Avaliação Física (Personal) */}
-      {isTrainer && showForm && selectedStudent && (
-        <form
+      <Collapse open={Boolean(isTrainer && showForm && selectedStudent)}>{isTrainer && showForm && selectedStudent && (<form
           onSubmit={handleSubmit}
           className="foc-enter space-y-6 rounded-card border border-line bg-surface p-5 shadow-card sm:p-6"
         >
@@ -631,8 +631,7 @@ export function AssessmentsPage() {
               {saving ? 'Salvando avaliação...' : 'Registrar avaliação física'}
             </Button>
           </div>
-        </form>
-      )}
+        </form>)}</Collapse>
 
       {/* Histórico de Avaliações */}
       {isTrainer && students.length === 0 ? null : assessments.length === 0 ? (

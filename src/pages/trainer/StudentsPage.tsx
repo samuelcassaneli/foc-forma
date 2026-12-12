@@ -1,3 +1,5 @@
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
+import { Collapse } from '../../components/Motion';
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -101,6 +103,7 @@ export function formatPlanFrequency(planName: string, frequencyPerWeek: number |
 export function StudentsPage() {
   const { user, refreshSession } = useAuth();
   const toast = useToast();
+  const { confirm, dialog: confirmationDialog } = useConfirmDialog();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const initialTab =
@@ -326,7 +329,7 @@ export function StudentsPage() {
 
   const handleRemoveStudent = async (student: Student) => {
     if (!user) return;
-    const confirmed = window.confirm(
+    const confirmed = await confirm(
       `Desvincular ${student.fullName} da sua lista?\n\nNenhum aluno fica sem acompanhamento: ao entrar no app, ele será orientado a escolher outro personal no diretório FOC Forma.`,
     );
     if (!confirmed) return;
@@ -396,6 +399,7 @@ export function StudentsPage() {
   if (loadFailed) return <ErrorState title="Não foi possível carregar os alunos." onRetry={() => window.location.reload()} />;
   return (
     <div className="foc-enter space-y-6">
+      {confirmationDialog}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
@@ -452,8 +456,7 @@ export function StudentsPage() {
       )}
 
       {/* Painel QR Code + Link de convite exclusivo */}
-      {qrStudent && user && (
-        <InviteQrPanel
+      <Collapse open={Boolean(qrStudent && user)}>{qrStudent && user && <InviteQrPanel
           studentName={qrStudent.fullName}
           studentEmail={qrStudent.email}
           studentPhone={qrStudent.phone}
@@ -461,12 +464,10 @@ export function StudentsPage() {
           inviteToken={qrStudent.inviteToken}
           onResendEmail={() => handleSendInviteEmail(qrStudent)}
           onClose={() => setQrStudent(null)}
-        />
-      )}
+        />}</Collapse>
 
       {/* Cadastro rápido: nome + WhatsApp; o resto recolhido em "Detalhes (opcional)" */}
-      {showForm && (
-        <form onSubmit={handleCreate} aria-label="Novo aluno">
+      <Collapse open={Boolean(showForm)}><form onSubmit={handleCreate} aria-label="Novo aluno">
           <Card className="foc-enter space-y-5 p-6">
             <div>
               <h2 className="font-display text-lg font-bold text-ink">
@@ -516,7 +517,7 @@ export function StudentsPage() {
                   </span>
                 </span>
                 <ChevronDown
-                  className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 group-open:rotate-180"
+                  className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-[var(--motion-enter)] group-open:rotate-180"
                   aria-hidden="true"
                 />
               </summary>
@@ -677,8 +678,7 @@ export function StudentsPage() {
               </Button>
             </div>
           </Card>
-        </form>
-      )}
+        </form></Collapse>
 
       {/* Depois de salvar: próximos passos em 1 toque */}
       {justCreated && !showForm && (
@@ -727,7 +727,7 @@ export function StudentsPage() {
       {activeTab === "solicitacoes" && (
         <section
           aria-label="Caixa de solicitações de novos alunos"
-          className="space-y-4"
+          className="foc-enter space-y-4"
         >
           {requests.length === 0 ? (
             <Card className="px-4 py-6">
@@ -832,7 +832,7 @@ export function StudentsPage() {
       {activeTab === "convites" && (
         <section
           aria-label="Convites pendentes de aceitação"
-          className="space-y-4"
+          className="foc-enter space-y-4"
         >
           {pendingInvites.length === 0 ? (
             <Card className="px-4 py-6">
@@ -1004,7 +1004,7 @@ export function StudentsPage() {
               />
             </Card>
           ) : (
-            <div className="space-y-3">
+            <div className="foc-stagger space-y-3">
               {filteredStudents.map((student) => (
                 <Card
                   as="article"

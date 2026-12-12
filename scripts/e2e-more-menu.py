@@ -28,6 +28,7 @@ with sync_playwright() as p:
     elif '/rpc/get_my_subscription_status' in url: body = {'status':'cortesia','has_access':True}
     elif '/rpc/' in url: body = None
     route.fulfill(status=200,content_type='application/json',body=json.dumps(body))
+   ctx.route('**/*', lambda route: route.continue_() if route.request.method == 'GET' and (route.request.url.startswith(BASE + '/') or route.request.url.startswith(('https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'))) else route.abort())
    ctx.route('**/*supabase.co/**',handle)
    init = 'localStorage.setItem("sb-sfeqenjhqnktidqnacvg-auth-token", '+json.dumps(json.dumps(session))+');'
    if testing: init += 'sessionStorage.setItem("foc_view_as", '+json.dumps(json.dumps(target))+');'
@@ -42,7 +43,7 @@ with sync_playwright() as p:
     raise
    page.get_by_role('button',name='Mais',exact=True).click()
    menu=page.get_by_role('navigation',name='Menu completo' if width<768 else 'Navegação principal',exact=True)
-   menu.wait_for()
+   menu.wait_for();page.wait_for_timeout(240)
    page.screenshot(path=f'/tmp/foc-menu-{width}-{testing}.png')
    if width < 768:
     scroll = page.get_by_label('Seções do menu',exact=True)

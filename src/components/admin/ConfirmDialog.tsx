@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { useIsPresent } from '../Motion';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, TextInput } from '../ui';
 
@@ -25,6 +27,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const present = useIsPresent();
   const titleId = useId();
   const descId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -33,8 +36,17 @@ export function ConfirmDialog({
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
+    const root = document.getElementById('root');
+    const wasInert = root?.inert ?? false;
+    const overflow = document.body.style.overflow;
+    if (root) root.inert = true;
+    document.body.style.overflow = 'hidden';
     cancelRef.current?.focus();
-    return () => previous?.focus?.();
+    return () => {
+      if (root) root.inert = wasInert;
+      document.body.style.overflow = overflow;
+      previous?.focus?.({ preventScroll: true });
+    };
   }, []);
 
   const matches =
@@ -63,9 +75,12 @@ export function ConfirmDialog({
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-4 sm:items-center"
+      data-motion={present ? "open" : "closed"}
+      inert={!present || undefined}
+      aria-hidden={!present || undefined}
+      className="foc-motion foc-motion-backdrop fixed inset-0 z-50 flex items-end justify-center bg-ink/60 p-4 sm:items-center"
       onKeyDown={onKeyDown}
     >
       <div
@@ -74,7 +89,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
-        className="w-full max-w-md space-y-4 rounded-sheet border border-line bg-surface p-6 shadow-raised"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto w-full max-w-md space-y-4 rounded-sheet border border-line bg-surface p-6 shadow-raised"
       >
         <h2 id={titleId} className="font-display text-lg font-bold text-ink">
           {title}
@@ -116,6 +131,6 @@ export function ConfirmDialog({
           </Button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   );
 }

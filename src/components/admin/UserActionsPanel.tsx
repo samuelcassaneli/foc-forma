@@ -1,3 +1,4 @@
+import { PresenceBoundary } from '../Motion';
 import { useState, type ReactNode } from 'react';
 import { dataService } from '../../services/dataService';
 import type { AdminSupportUserRow } from '../../domain/adminStats';
@@ -385,7 +386,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
         )}
       </div>
 
-      {pending && dialog && (
+      <PresenceBoundary>{pending && dialog && (
         <ConfirmDialog
           title={dialog.title}
           description={dialog.description}
@@ -397,7 +398,7 @@ export function UserActionsPanel({ actor, row, subscription, onChanged }: Props)
           onConfirm={() => void execute()}
           onCancel={() => setPending(null)}
         />
-      )}
+      )}</PresenceBoundary>
     </section>
   );
 }

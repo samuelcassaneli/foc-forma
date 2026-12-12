@@ -1,3 +1,4 @@
+import { Collapse } from '../components/Motion';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -318,8 +319,7 @@ export function PublicTrainerProfilePage() {
           </section>
         )}
 
-        {showConsultoria &&
-          (user?.role === 'aluno' ? (
+        <Collapse open={Boolean(showConsultoria)}>{showConsultoria && (user?.role === 'aluno' ? (
             <ConsultoriaRequestForm
               personalId={profile.id}
               personalNome={profile.fullName}
@@ -354,7 +354,7 @@ export function PublicTrainerProfilePage() {
                 </Link>
               </div>
             </Card>
-          ))}
+          ))}</Collapse>
 
         {requestSent && (
           <section
@@ -372,8 +372,7 @@ export function PublicTrainerProfilePage() {
           </section>
         )}
 
-        {showRequestForm && (
-          <Card
+        <Collapse open={Boolean(showRequestForm)}>{showRequestForm && (<Card
             as="form"
             onSubmit={handleSubmitRequest}
             className="space-y-5 border-brand-line p-6"
@@ -460,8 +459,7 @@ export function PublicTrainerProfilePage() {
                 {submitting ? 'Enviando...' : 'Enviar solicitação'}
               </Button>
             </div>
-          </Card>
-        )}
+          </Card>)}</Collapse>
 
         {/* Como funciona */}
         <section className="space-y-4">

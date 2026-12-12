@@ -1,3 +1,4 @@
+import { useIsPresent } from '../Motion';
 import { createPortal } from 'react-dom';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ListOrdered, Maximize2, Minimize2, X } from 'lucide-react';
@@ -18,6 +19,9 @@ export function ExercisePlayerSheet({
   onClose: () => void;
   actions?: React.ReactNode;
 }) {
+  const present = useIsPresent();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const titleId = useId();
   const [details, setDetails] = useState(false);
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
@@ -34,7 +38,7 @@ export function ExercisePlayerSheet({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        closeRef.current();
         return;
       }
       if (e.key !== 'Tab' || !panel) return;
@@ -64,11 +68,14 @@ export function ExercisePlayerSheet({
       document.body.style.overflow = overflow;
       previous?.focus?.({ preventScroll: true });
     };
-  }, [onClose]);
+  }, []);
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] bg-surface"
+      className="foc-motion foc-motion-backdrop fixed inset-0 z-[100] bg-surface"
+      data-motion={present ? "open" : "closed"}
+      inert={!present || undefined}
+      aria-hidden={!present || undefined}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -108,7 +115,7 @@ export function ExercisePlayerSheet({
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           <div className={`min-h-0 min-w-0 flex-1 ${details ? 'hidden lg:block' : 'block'}`}><ExerciseMediaPlayer exercise={exercise} large fill /></div>
           {hasDetails && <div className={`${details ? 'block' : 'hidden lg:block'} min-h-0 overflow-y-auto p-5 lg:w-80 lg:shrink-0 xl:w-96`}>
-          <div className="grid grid-cols-1 gap-5">
+          <div key={String(details)} className="foc-enter grid grid-cols-1 gap-5">
             {exercise.stepsPt?.length > 0 && (
               <section className="space-y-2">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">

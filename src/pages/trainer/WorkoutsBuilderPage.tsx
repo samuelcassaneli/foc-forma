@@ -1,3 +1,5 @@
+import { useConfirmDialog } from '../../hooks/useConfirmDialog';
+import { Collapse, PresenceBoundary } from '../../components/Motion';
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
@@ -59,6 +61,7 @@ import {
 export function WorkoutsBuilderPage() {
   const { user } = useAuth();
   const toast = useToast();
+  const { confirm, dialog: confirmationDialog } = useConfirmDialog();
   const [searchParams, setSearchParams] = useSearchParams();
   const [students, setStudents] = useState<Student[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(true);
@@ -320,12 +323,12 @@ export function WorkoutsBuilderPage() {
   };
 
   const [savingTemplate, setSavingTemplate] = useState(false);
-  const removeDay = (dayId: string) => {
+  const removeDay = async (dayId: string) => {
     if (!plan || plan.days.length <= 1) return;
     const day = plan.days.find((d) => d.id === dayId);
     if (!day?.alternativeForCode && plan.days.filter((d) => !d.alternativeForCode).length <= 1) return;
     if (
-      !window.confirm(
+      !await confirm(
         `Remover o Treino ${day?.code ?? ""} e sua alternativa da ficha? Ao salvar, o histórico dessas divisões será apagado.`,
       )
     ) {
@@ -378,14 +381,14 @@ export function WorkoutsBuilderPage() {
   const currentHasExercises =
     !!plan && plan.days.some((d) => d.exercises.length > 0);
 
-  const confirmReplace = () =>
+  const confirmReplace = async () =>
     !currentHasExercises ||
-    window.confirm(
+    await confirm(
       "A ficha atual já tem exercícios. Substituir pelo novo conteúdo?",
     );
 
-  const handleApplyReadyTemplate = (tpl: ReadyWorkoutTemplate) => {
-    if (!plan || !confirmReplace()) return;
+  const handleApplyReadyTemplate = async (tpl: ReadyWorkoutTemplate) => {
+    if (!plan || !await confirmReplace()) return;
     const stamp = Date.now();
     const skipped: string[] = [];
     const days: WorkoutDay[] = tpl.days.map((d, di) => ({
@@ -438,9 +441,9 @@ export function WorkoutsBuilderPage() {
     );
   };
 
-  const handleCopyFromStudent = () => {
+  const handleCopyFromStudent = async () => {
     const source = otherPlans.find((o) => o.student.id === copyFromId);
-    if (!plan || !source || !confirmReplace()) return;
+    if (!plan || !source || !await confirmReplace()) return;
     const stamp = Date.now();
     const days: WorkoutDay[] = source.plan.days.map((d, di) => ({
       ...structuredClone(d),
@@ -536,7 +539,7 @@ export function WorkoutsBuilderPage() {
     if (!user) return;
     const tpl = templates.find((t) => t.id === tplId);
     if (
-      !window.confirm(
+      !await confirm(
         `Excluir o modelo "${tpl?.title ?? ""}"? Esta ação não pode ser desfeita.`,
       )
     ) {
@@ -562,6 +565,7 @@ export function WorkoutsBuilderPage() {
   if (loadError) return <ErrorState title="Não foi possível carregar o montador." onRetry={() => window.location.reload()} />;
   return (
     <div className="foc-enter space-y-6 pb-24">
+      {confirmationDialog}
       {activeDay && createPortal(<div className="fixed bottom-20 inset-x-3 z-30 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-raised md:bottom-5 md:left-auto md:right-6">
         <a href="#workout-order" className="min-w-0 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand-ink">
           Treino {activeDay.code} · <span key={activeDay.exercises.length} className="foc-pop inline-block tabular-nums">{activeDay.exercises.length} {activeDay.exercises.length === 1 ? 'exercício' : 'exercícios'}</span>
@@ -705,8 +709,7 @@ export function WorkoutsBuilderPage() {
       )}
 
       {/* Painel de Modelos de Treino Reutilizáveis */}
-      {showTemplates && (
-        <Card as="section" className="space-y-4 border-brand-line p-5 sm:p-6">
+      <Collapse open={Boolean(showTemplates)}>{showTemplates && (<Card as="section" className="space-y-4 border-brand-line p-5 sm:p-6">
           <div>
             <CardHeader icon={Layers} title="Modelos de Treino Reutilizáveis" />
             <p className="mt-1.5 text-sm text-ink-secondary">
@@ -823,8 +826,7 @@ export function WorkoutsBuilderPage() {
               </div>
             </>
           )}
-        </Card>
-      )}
+        </Card>)}</Collapse>
 
       {savedMsg && (
         <div
@@ -963,7 +965,7 @@ export function WorkoutsBuilderPage() {
                 <p role="status" className="text-sm text-brand-ink">{reorderMessage}</p>
               </div>
 
-              {previewExercise && <ExercisePlayerSheet exercise={previewExercise} onClose={closePreview} />}
+              <PresenceBoundary>{previewExercise && <ExercisePlayerSheet exercise={previewExercise} onClose={closePreview} />}</PresenceBoundary>
 
               {/* Lista de exercícios da divisão */}
               {activeDay.exercises.length === 0 ? (

@@ -1,3 +1,4 @@
+import { Collapse } from '../../components/Motion';
 import { AttendanceCalendar } from '../../components/progress/AttendanceCalendar';
 import { LoadProgressChart } from '../../components/progress/LoadProgressChart';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -263,8 +264,7 @@ export function StudentDetailPage() {
         </div>
       </Card>
 
-      {editing && (
-        <EditStudentForm
+      <Collapse open={Boolean(editing)}>{editing && (<EditStudentForm
           student={student}
           onCancel={() => setEditing(false)}
           onSaved={(updated, emailAdded) => {
@@ -273,11 +273,9 @@ export function StudentDetailPage() {
             toast.success('Dados atualizados', `${updated.fullName} foi atualizado.`);
             if (emailAdded) setShowInvite(true);
           }}
-        />
-      )}
+        />)}</Collapse>
 
-      {showInvite && !student.userId && student.email && (
-        <section
+      <Collapse open={Boolean(showInvite && !student.userId && student.email)}>{showInvite && !student.userId && student.email && (<section
           aria-label="Convite por e-mail"
           className="space-y-3 rounded-card border border-brand-line bg-brand-soft p-4 sm:p-5"
         >
@@ -293,8 +291,7 @@ export function StudentDetailPage() {
               Fechar
             </Button>
           </div>
-        </section>
-      )}
+        </section>)}</Collapse>
 
       {!student.userId && student.inviteToken && (
         <div className="flex flex-wrap gap-2">

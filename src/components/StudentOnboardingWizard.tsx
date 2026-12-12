@@ -188,7 +188,7 @@ export function StudentOnboardingWizard({
         </Card>
       )}
 
-      <Card className="p-6">
+      <Card key={String(installStep)} className="foc-enter p-6">
         {installStep ? (
           <PwaInstallStep audience="aluno" onDone={finishAll} onSkip={finishAll} />
         ) : (

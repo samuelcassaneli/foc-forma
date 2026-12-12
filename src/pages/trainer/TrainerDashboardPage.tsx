@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '../../components/Motion';
 import { FeedbackInbox } from '../../components/trainer/home/FeedbackInbox';
 import { monthlyRetention } from '../../domain/trainingProgress';
 import { useEffect, useMemo, useState, useRef } from 'react';
@@ -315,9 +316,9 @@ export function TrainerDashboardPage() {
 
           <Card as="section" className="p-4" aria-label="Alunos e retenção">
             <dl className="grid grid-cols-3 gap-3">
-              <div><dt className="text-xs text-ink-muted">Ativos</dt><dd className="text-xl font-bold tabular-nums">{activeStudents.length}</dd></div>
-              <div><dt className="text-xs text-ink-muted">Inativos</dt><dd className="text-xl font-bold tabular-nums">{students.length - activeStudents.length}</dd></div>
-              <div><dt className="text-xs text-ink-muted">Retenção de treino</dt><dd className="text-xl font-bold tabular-nums">{retention.percent === null ? '—' : `${retention.percent}%`}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Ativos</dt><dd className="text-xl font-bold tabular-nums"><AnimatedNumber value={activeStudents.length} /></dd></div>
+              <div><dt className="text-xs text-ink-muted">Inativos</dt><dd className="text-xl font-bold tabular-nums"><AnimatedNumber value={students.length - activeStudents.length} /></dd></div>
+              <div><dt className="text-xs text-ink-muted">Retenção de treino</dt><dd className="text-xl font-bold tabular-nums">{retention.percent === null ? '—' : <><AnimatedNumber value={retention.percent} />%</>}</dd></div>
             </dl>
             <p className="mt-3 text-xs text-ink-muted">{retention.cohort ? `${retention.returned} de ${retention.cohort} alunos que treinaram no mês passado já voltaram neste mês.` : 'Retenção disponível após haver treinos no mês anterior.'}</p>
           </Card>

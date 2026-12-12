@@ -1,3 +1,4 @@
+import { PresenceBoundary } from '../Motion';
 import { useEffect, useState } from 'react';
 import { UserX } from 'lucide-react';
 import { dataService } from '../../services/dataService';
@@ -83,7 +84,7 @@ export function OrphanAccountsPanel({ actor }: { actor: UserProfile }) {
           </li>
         ))}
       </ul>
-      {target && (
+      <PresenceBoundary>{target && (
         <ConfirmDialog
           title="Excluir conta sem perfil"
           description={
@@ -103,7 +104,7 @@ export function OrphanAccountsPanel({ actor }: { actor: UserProfile }) {
             setError(null);
           }}
         />
-      )}
+      )}</PresenceBoundary>
     </Card>
   );
 }

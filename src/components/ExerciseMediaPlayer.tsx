@@ -1,3 +1,4 @@
+import { Collapse } from './Motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Film, Gauge, ImageOff, Maximize2, Minimize2 } from 'lucide-react';
 import type { Exercise } from '../types/domain';
@@ -295,7 +296,7 @@ export function ExerciseMediaPlayer({
                 alt={`Animação de execução: ${exercise.namePt}`}
                 onLoad={() => setLoaded(true)}
                 onError={() => setFailed(true)}
-                className={`max-h-full object-contain transition-opacity duration-200 ${
+                className={`max-h-full object-contain transition-opacity duration-[var(--motion-enter)] ${
                   large || expanded ? 'w-full' : 'max-w-[300px]'
                 } ${loaded ? 'opacity-100' : 'opacity-0'}`}
               />
@@ -390,7 +391,7 @@ export function ExerciseMediaPlayer({
       </div>
 
       {/* Guia de cadência acoplado SEM trocar a animação do exercício */}
-      {!compact && showCadence && <CadenceBar pattern={exercise.animationPattern} />}
+      <Collapse open={Boolean(!compact && showCadence)}>{!compact && showCadence && (<CadenceBar pattern={exercise.animationPattern} />)}</Collapse>
     </div>
   );
 }

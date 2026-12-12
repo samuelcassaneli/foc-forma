@@ -1,3 +1,4 @@
+import { AnimatedNumber } from '../../Motion';
 import { CalendarDays } from 'lucide-react';
 import { Card, ICON_STROKE, ProgressRing, WeekBars } from '../../ui';
 
@@ -24,7 +25,7 @@ export function HomeSummaryCard({
       <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
         <div className="flex items-center gap-4">
           <ProgressRing value={trained} max={total} label="Alunos que treinaram hoje">
-            <span className="text-3xl font-extrabold leading-none tabular-nums text-ink">{trained}</span>
+            <span className="text-3xl font-extrabold leading-none tabular-nums text-ink"><AnimatedNumber value={trained} /></span>
             <span className="mt-0.5 text-[11px] font-medium text-ink-muted tabular-nums">de {total}</span>
           </ProgressRing>
           <div>

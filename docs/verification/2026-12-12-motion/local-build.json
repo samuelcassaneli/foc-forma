@@ -1,0 +1,9 @@
+{
+  "scripts": [
+    "http://127.0.0.1:4791/assets/index-C1xeu8s9.js",
+    "http://127.0.0.1:4791/registerSW.js"
+  ],
+  "version": {
+    "build": "2026-12-12T13:31:13.949Z"
+  }
+}

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CommunityPage } from './pages/CommunityPage';
 import { HomeWorkoutsPage } from './pages/HomeWorkoutsPage';
@@ -39,9 +39,11 @@ it('mantém o horário local informado no cadastro da live', async () => {
 it('não remove uma aula quando o personal cancela a confirmação', async () => {
   vi.spyOn(dataService,'listHomeSessions').mockResolvedValue([{id:'aula',title:'Aula QA',description:'Teste',sessionType:'gravado',durationMinutes:30,level:'Todos',equipment:'Colchonete',trainerId:'qa',createdAt:'2026-12-01'}]);
   const remove = vi.spyOn(dataService,'deleteHomeSession').mockResolvedValue();
-  vi.spyOn(window,'confirm').mockReturnValue(false);
+
   render(<MemoryRouter><ToastProvider><HomeWorkoutsPage /></ToastProvider></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button',{name:'Remover Aula QA'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Cancelar'}));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(remove).not.toHaveBeenCalled();
   expect(screen.getByText('Aula QA')).toBeInTheDocument();
 });

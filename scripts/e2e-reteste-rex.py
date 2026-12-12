@@ -69,6 +69,7 @@ with sync_playwright() as p:
    elif '/rpc/get_my_subscription_status' in url: body={'status':'cortesia','has_access':True}
    elif '/rpc/' in url: body=None
    route.fulfill(status=200,content_type='application/json',body=json.dumps(body))
+  ctx.route('**/*', lambda route: route.continue_() if route.request.method == 'GET' and (route.request.url.startswith(BASE + '/') or route.request.url.startswith(('https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'))) else route.abort())
   ctx.route('**/*supabase.co/**',handle)
   if role!='public': ctx.add_init_script('localStorage.setItem("sb-sfeqenjhqnktidqnacvg-auth-token", '+json.dumps(json.dumps(session))+');')
   page=ctx.new_page(); errors=[]; page.on('pageerror',lambda e: errors.append(str(e)))
@@ -106,6 +107,7 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Ver animação',exact=True).first.click()
     page.get_by_role('dialog').wait_for()
     page.get_by_role('dialog').get_by_role('button',name='Fechar',exact=True).click()
+    page.wait_for_function("!document.getElementById('root').inert")
    if role=='personal' and suffix in ['/treinos?aluno=st-test','/exercicios']:
     builder='/treinos' in suffix
     query=page.get_by_label('Buscar exercício no catálogo' if builder else 'Buscar exercício',exact=True)
@@ -113,6 +115,7 @@ with sync_playwright() as p:
     thumb=page.get_by_role('button',name=('Prévia de ' if builder else 'Abrir ')+'Supino Inclinado com Halteres',exact=True)
     thumb.scroll_into_view_if_needed();y=page.evaluate('scrollY');thumb.click()
     modal=page.get_by_role('dialog');modal.wait_for()
+    page.wait_for_function("getComputedStyle(document.querySelector('[role=dialog]')).transform === 'none'")
     for _ in range(10):
      page.keyboard.press('Tab')
      assert modal.evaluate('el=>el.contains(document.activeElement) && document.activeElement.getClientRects().length>0')
@@ -142,6 +145,8 @@ with sync_playwright() as p:
      modal.get_by_role('button',name='Mostrar barras do navegador',exact=True).click()
      page.wait_for_function('!document.fullscreenElement')
     modal.get_by_role('button',name='Fechar',exact=True).click()
+    page.wait_for_function("!document.getElementById('root').inert")
+    assert thumb.evaluate('e=>document.activeElement===e')
     assert query.input_value()=='supino inclinado'
     assert abs(page.evaluate('scrollY')-y)<3,(y,page.evaluate('scrollY'))
     thumb.click();page.keyboard.press('Escape');assert page.get_by_role('dialog').count()==0

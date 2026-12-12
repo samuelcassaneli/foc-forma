@@ -1,3 +1,4 @@
+import { Collapse } from '../components/Motion';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Flame, MessageSquarePlus, Plus, ThumbsUp, Trophy, Users, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -186,8 +187,7 @@ export function CommunityPage() {
 
 
       {/* Formulário de Novo Desafio (Personal) */}
-      {isTrainer && showChallengeForm && (
-        <Card as="form" onSubmit={handleCreateChallenge} className="p-5 space-y-4 border-border-strong!">
+      <Collapse open={Boolean(isTrainer && showChallengeForm)}>{isTrainer && showChallengeForm && (<Card as="form" onSubmit={handleCreateChallenge} className="p-5 space-y-4 border-border-strong!">
           <h2 className="font-display text-lg font-bold text-ink">
             Criar desafio para a turma
           </h2>
@@ -249,8 +249,7 @@ export function CommunityPage() {
               {savingChallenge ? 'Criando...' : 'Publicar desafio'}
             </Button>
           </div>
-        </Card>
-      )}
+        </Card>)}</Collapse>
 
       {!loading && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

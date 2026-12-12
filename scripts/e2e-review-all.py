@@ -23,7 +23,7 @@ with sync_playwright() as p:
  browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  report=[]
  out=Path(os.environ.get('FOC_REVIEW_OUT','/tmp/foc-review'));out.mkdir(parents=True,exist_ok=True)
- for role,width in [(r,w) for r in os.environ.get('FOC_REVIEW_ROLES','personal,aluno,admin,public').split(',') for w in [375,1440]]:
+ for role,width in [(r,w) for r in os.environ.get('FOC_REVIEW_ROLES','personal,aluno,admin,public').split(',') for w in [int(w) for w in os.environ.get('FOC_REVIEW_WIDTHS','390,1440').split(',')]]:
   checkins=checkins[:1]
   ctx=browser.new_context(timezone_id='America/Sao_Paulo', viewport={'width':width,'height':900},service_workers='block',has_touch=width<768)
   user={'id':uid,'email':'qa@example.invalid','role':'authenticated','aud':'authenticated','user_metadata':{'role':role},'app_metadata':{}}
@@ -37,8 +37,10 @@ with sync_playwright() as p:
   student.update({'phone':'11999990000','email':'client@example.invalid','plan_name':'','goal':'','next_assessment_due':None,'frequency_per_week':None})
   own.update({'phone':'','email':'qa@example.invalid','plan_name':'','goal':'','frequency_per_week':None})
   student_rows=[student] if role=='aluno' else [own,student]
+  mutations=[]
   def handle(route):
    global plan,reviews,checkins
+   if route.request.method not in ['GET','HEAD']: mutations.append(route.request.url)
    url=route.request.url; single='vnd.pgrst.object' in route.request.headers.get('accept','')
    body=[]
    if '/auth/v1/token' in url: body=session
@@ -69,6 +71,8 @@ with sync_playwright() as p:
    elif '/rpc/get_my_subscription_status' in url: body={'status':'cortesia','has_access':True}
    elif '/rpc/' in url: body=None
    route.fulfill(status=200,content_type='application/json',body=json.dumps(body))
+  # Fail closed: only public site assets/fonts may reach the network. Backend routes below are synthetic.
+  ctx.route('**/*', lambda route: route.continue_() if route.request.method == 'GET' and (route.request.url.startswith(BASE + '/') or route.request.url.startswith(('https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'))) else route.abort())
   ctx.route('**/*supabase.co/**',handle)
   if role!='public': ctx.add_init_script('localStorage.setItem("sb-sfeqenjhqnktidqnacvg-auth-token", '+json.dumps(json.dumps(session))+');')
   page=ctx.new_page(); errors=[]; page.on('pageerror',lambda e: errors.append(str(e)))
@@ -79,6 +83,7 @@ with sync_playwright() as p:
    'admin':['','/senha'],
    'public':['/','/assinar','/app/entrar','/app/cadastro','/app/redefinir-senha','/app/personais','/app/p/qa-valido','/app/p/qa-inexistente','/app/convite/qa-invalido']
   }[role]
+  motion_checks=[]
   for suffix in paths:
    path=suffix if role=='public' else '/app/'+role+suffix
    page.goto(BASE+path,wait_until='domcontentloaded');page.wait_for_timeout(800)
@@ -97,6 +102,72 @@ with sync_playwright() as p:
      page.get_by_role('tab').nth(i).click();page.wait_for_timeout(200)
      page.screenshot(path=str(out/f'{width}-{name}-tab-{i}.png'),full_page=True)
      assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(path,i)
+   if role=='personal' and suffix=='/alunos':
+    trigger=page.get_by_role('button',name='Mais ações de Aluno de verificação',exact=True)
+    trigger.scroll_into_view_if_needed();trigger.click()
+    menu=page.get_by_role('menu');menu.wait_for();page.wait_for_timeout(230)
+    bounds=menu.bounding_box()
+    assert bounds['x']>=0 and bounds['y']>=0 and bounds['x']+bounds['width']<=width and bounds['y']+bounds['height']<=900,bounds
+    assert menu.evaluate('e=>e.parentElement===document.body')
+    assert menu.evaluate('e=>getComputedStyle(e).transitionDuration')=='0.18s, 0.18s'
+    for item in menu.get_by_role('menuitem').all():
+     assert item.bounding_box()['height']>=44
+    page.screenshot(path=str(out/f'{width}-motion-menu.png'))
+    # Keyboard navigation, exit remains rendered/inert, rapid reopen cancels old timer.
+    trigger.press('ArrowDown');page.wait_for_timeout(30)
+    assert menu.evaluate('e=>e.contains(document.activeElement)')
+    exit_state=trigger.evaluate('''async trigger => {
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+      await new Promise(requestAnimationFrame);
+      const menu=document.querySelector('[role=menu][data-motion=closed]');
+      const result={retained:!!menu, inert:menu?.inert, focus:document.activeElement===trigger};
+      trigger.click();
+      return result;
+    }''')
+    assert all(exit_state.values()),exit_state
+    page.wait_for_timeout(230);assert page.get_by_role('menu').count()==1
+    page.keyboard.press('Escape');page.wait_for_timeout(180)
+    assert page.locator('[role=menu]').count()==0
+    # Click outside and selecting a simulated write both dismiss correctly.
+    trigger.click();page.get_by_role('heading',name='Alunos',exact=True).click();page.wait_for_timeout(180)
+    assert page.locator('[role=menu]').count()==0
+    trigger.click();page.get_by_role('menuitem',name='Pausar',exact=True).click()
+    toast=page.get_by_role('status').filter(has_text='Status atualizado').last
+    toast.wait_for();page.wait_for_timeout(220)
+    page.screenshot(path=str(out/f'{width}-motion-toast.png'))
+    assert toast.get_by_role('button',name='Fechar aviso',exact=True).evaluate('''async button => {
+      button.click(); await new Promise(requestAnimationFrame);
+      return !!document.querySelector('.foc-motion-toast[data-motion=closed]');
+    }''')
+    page.wait_for_timeout(180);assert page.locator('.foc-motion-toast').count()==0
+    trigger.click();before_cancel=len(mutations)
+    page.get_by_role('menuitem',name='Desvincular Aluno de verificação',exact=True).click()
+    confirm=page.get_by_role('dialog',name='Confirmar ação');confirm.wait_for();page.wait_for_timeout(220)
+    assert page.locator('#root').evaluate('e=>e.inert')
+    box=confirm.bounding_box();assert box['x']>=0 and box['x']+box['width']<=width and box['y']>=0 and box['y']+box['height']<=900,box
+    page.screenshot(path=str(out/f'{width}-motion-confirm.png'))
+    confirm.get_by_role('button',name='Cancelar',exact=True).click();page.wait_for_timeout(200)
+    assert page.locator('[role=dialog]').count()==0 and len(mutations)==before_cancel
+    assert trigger.evaluate('e=>document.activeElement===e')
+    page.get_by_role('button',name='Novo aluno',exact=True).click()
+    form=page.get_by_role('form',name='Novo aluno');form.wait_for();page.wait_for_timeout(250)
+    summary=form.locator('summary');summary.click();page.wait_for_timeout(250)
+    assert form.locator('details').get_attribute('open') is not None
+    assert form.locator('details').evaluate("e=>getComputedStyle(e,'::details-content').transitionDuration.includes('0.22s')")
+    page.screenshot(path=str(out/f'{width}-motion-form.png'),full_page=True)
+    summary.click();page.wait_for_timeout(250)
+    form.get_by_role('button',name='Cancelar',exact=True).click();page.wait_for_timeout(180)
+    assert page.get_by_role('form',name='Novo aluno').count()==0
+    # Reduced motion: no animation, no delayed removal, same actions remain usable.
+    page.emulate_media(reduced_motion='reduce');trigger.click()
+    assert page.get_by_role('menu').evaluate('e=>getComputedStyle(e).transitionDuration')=='0s'
+    page.keyboard.press('Escape');page.locator('[role=menu]').wait_for(state='detached',timeout=1000)
+    page.get_by_role('button',name='Novo aluno',exact=True).click()
+    assert page.get_by_role('form',name='Novo aluno').evaluate("e=>e.getAnimations({subtree:true}).length") == 0
+    page.get_by_role('button',name='Fechar formulário',exact=True).click()
+    assert page.get_by_role('form',name='Novo aluno').count()==0
+    page.emulate_media(reduced_motion='no-preference')
+    motion_checks.append({'width':width,'menus':'entry/exit/reopen/keyboard/outside/selection/bounds','forms':'open/details/close','toast':'entry/exit','reducedMotion':'passed'})
    if role=='personal' and suffix in ['/treinos?aluno=st-test','/exercicios']:
     builder='/treinos' in suffix
     query=page.get_by_label('Buscar exercício no catálogo' if builder else 'Buscar exercício',exact=True)
@@ -104,6 +175,7 @@ with sync_playwright() as p:
     thumb=page.get_by_role('button',name=('Prévia de ' if builder else 'Abrir ')+'Supino Inclinado com Halteres',exact=True)
     thumb.scroll_into_view_if_needed();y=page.evaluate('scrollY');thumb.click()
     modal=page.get_by_role('dialog');modal.wait_for()
+    page.wait_for_function("getComputedStyle(document.querySelector('[role=dialog]')).transform === 'none'")
     for _ in range(10):
      page.keyboard.press('Tab')
      assert modal.evaluate('el=>el.contains(document.activeElement) && document.activeElement.getClientRects().length>0')
@@ -125,6 +197,8 @@ with sync_playwright() as p:
      modal.get_by_role('button',name='Mostrar barras do navegador',exact=True).click()
      page.wait_for_function('!document.fullscreenElement')
     modal.get_by_role('button',name='Fechar',exact=True).click()
+    page.wait_for_function("!document.getElementById('root').inert")
+    assert thumb.evaluate('e=>document.activeElement===e')
     assert query.input_value()=='supino inclinado'
     assert abs(page.evaluate('scrollY')-y)<3,(y,page.evaluate('scrollY'))
     thumb.click();page.keyboard.press('Escape');assert page.get_by_role('dialog').count()==0
@@ -135,6 +209,8 @@ with sync_playwright() as p:
     page.get_by_text('Treino concluído',exact=False).first.wait_for()
     page.screenshot(path=str(out/f'{width}-aluno-treino-concluido.png'),full_page=True)
    print('CHECK',role,width,path,flush=True)
+  (out/f'motion-{role}-{width}.json').write_text(json.dumps(motion_checks,indent=2))
+  (out/f'build-{role}-{width}.json').write_text(json.dumps(page.evaluate("async()=>({scripts:[...document.scripts].map(s=>s.src).filter(Boolean),version:await fetch('/version.json',{cache:'no-store'}).then(r=>r.json())})"),indent=2))
   ctx.close()
  (out/'report.json').write_text(json.dumps(report,indent=2,ensure_ascii=False))
  browser.close()

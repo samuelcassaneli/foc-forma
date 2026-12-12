@@ -246,7 +246,7 @@ export function TrainerOnboardingWizard({ user, onFinished }: TrainerOnboardingW
         ))}
       </ol>
 
-      <Card className="p-6 sm:p-8">
+      <Card key={step} className="foc-enter p-6 sm:p-8">
         {step === 1 && (
           <div className="space-y-5">
             <div className="flex items-center gap-2 text-brand-ink">

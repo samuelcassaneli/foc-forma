@@ -1,3 +1,4 @@
+import { PresenceBoundary } from '../Motion';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Gift } from 'lucide-react';
 import { dataService } from '../../services/dataService';
@@ -181,7 +182,7 @@ export function CourtesyGrantsPanel({ actor }: { actor: UserProfile }) {
         </ul>
       )}
 
-      {revoking && (
+      <PresenceBoundary>{revoking && (
         <ConfirmDialog
           title="Revogar cortesia"
           description={
@@ -200,7 +201,7 @@ export function CourtesyGrantsPanel({ actor }: { actor: UserProfile }) {
             setRevokeError(null);
           }}
         />
-      )}
+      )}</PresenceBoundary>
     </Card>
   );
 }

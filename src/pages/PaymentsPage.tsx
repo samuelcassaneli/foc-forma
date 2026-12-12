@@ -1,3 +1,4 @@
+import { Collapse } from '../components/Motion';
 import { PaymentPixPanel } from '../components/PaymentPixPanel';
 import { receivedThisMonth, normalizePixKey } from '../domain/pix';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
@@ -390,8 +391,7 @@ export function PaymentsPage() {
       ) : null}
 
       {/* Formulário Nova Cobrança (Personal) */}
-      {isTrainer && showForm && students.length > 0 && (
-        <Card as="form" onSubmit={handleCreate} className="p-6 space-y-4 border-border-strong!">
+      <Collapse open={Boolean(isTrainer && showForm && students.length > 0)}><Card as="form" onSubmit={handleCreate} className="p-6 space-y-4 border-border-strong!">
           <h2 className="font-display text-lg font-bold text-ink">
             Lançar mensalidade / cobrança
           </h2>
@@ -476,8 +476,7 @@ export function PaymentsPage() {
               {saving ? 'Salvando...' : 'Gerar cobrança'}
             </Button>
           </div>
-        </Card>
-      )}
+        </Card></Collapse>
 
       {/* Filtros de status */}
       {!migrationWarning && payments.length > 0 && (
@@ -511,7 +510,7 @@ export function PaymentsPage() {
             </>} />
 </Card>
         ) : (
-          <Card className="divide-y divide-border">
+          <Card className="foc-stagger divide-y divide-border">
             {filteredPayments.map((payment) => {
               const meta = STATUS_META[payment.status];
               return (

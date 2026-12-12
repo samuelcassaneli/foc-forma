@@ -1,3 +1,4 @@
+import { Collapse, PresenceBoundary } from '../../components/Motion';
 import { equipmentTags, searchExercises } from '../../domain/exerciseSearch';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { DownloadCloud, Dumbbell, Plus, Search, Upload, X } from 'lucide-react';
@@ -229,8 +230,7 @@ export function ExercisesLibraryPage() {
         </div>
       )}
 
-      {showUpload && (
-        <form
+      <Collapse open={Boolean(showUpload)}><form
           onSubmit={handleUploadSubmit}
           className="rounded-card border border-line bg-surface p-5 shadow-card space-y-4 sm:p-6"
         >
@@ -354,8 +354,7 @@ export function ExercisesLibraryPage() {
               {saving ? 'Salvando...' : 'Adicionar exercício'}
             </Button>
           </div>
-        </form>
-      )}
+        </form></Collapse>
 
       <div className="space-y-3">
         <div className="relative max-w-md">
@@ -422,7 +421,7 @@ export function ExercisesLibraryPage() {
               />
             </Card>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+            <ul className="foc-stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
               {filtered.map((ex) => (
                 <li key={ex.id}>
                   <Card interactive className="h-full overflow-hidden">
@@ -450,7 +449,7 @@ export function ExercisesLibraryPage() {
         </>
       )}
 
-      {opened && <ExercisePlayerSheet exercise={opened} onClose={closeSheet} />}
+      <PresenceBoundary>{opened && <ExercisePlayerSheet exercise={opened} onClose={closeSheet} />}</PresenceBoundary>
     </div>
   );
 }

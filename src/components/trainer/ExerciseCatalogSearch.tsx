@@ -1,3 +1,4 @@
+import { PresenceBoundary } from '../Motion';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Plus, Search, Star } from 'lucide-react';
 import type { Exercise } from '../../types/domain';
@@ -81,7 +82,7 @@ export function ExerciseCatalogSearch({ exercises, ownerId, onAdd, counts }: {
     {groups.map(group => {
       const items = group.items.slice(0, Math.max(0, limit - shown)); shown += items.length;
       if (!items.length) return null;
-      return <section key={group.title} aria-label={group.title} className="space-y-2"><h3 className="text-sm font-semibold text-ink">{group.title}</h3><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{items.map(ex => <article key={ex.id} className="foc-enter grid min-w-0 grid-cols-[96px_minmax(0,1fr)] gap-2 rounded-card sm:flex sm:flex-col border border-line bg-surface p-2 shadow-card sm:p-3">
+      return <section key={group.title} aria-label={group.title} className="space-y-2"><h3 className="text-sm font-semibold text-ink">{group.title}</h3><div className="foc-stagger grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{items.map(ex => <article key={ex.id} className="grid min-w-0 grid-cols-[96px_minmax(0,1fr)] gap-2 rounded-card sm:flex sm:flex-col border border-line bg-surface p-2 shadow-card sm:p-3">
         <div className="relative row-span-3 self-start sm:w-full"><Preview exercise={ex} onOpen={() => setOpened(ex)} active={activePreview === ex.id} onActivate={active => setActivePreview(current => active ? ex.id : current === ex.id ? null : current)} />
         <div className="mt-1 flex justify-center rounded-control bg-surface/95 sm:absolute sm:right-1 sm:top-1 sm:mt-0"><IconButton icon={Star} label={`${prefs.favorites.includes(ex.id) ? 'Desfavoritar' : 'Favoritar'} ${ex.namePt}`} aria-pressed={prefs.favorites.includes(ex.id)} className={prefs.favorites.includes(ex.id) ? 'shrink-0 text-brand-ink bg-brand-soft' : 'shrink-0'} onClick={() => persist({ ...prefs, favorites: prefs.favorites.includes(ex.id) ? prefs.favorites.filter(id => id !== ex.id) : [...prefs.favorites, ex.id] })} /></div></div>
         <h4 className="text-sm font-semibold text-ink">{ex.namePt}</h4>
@@ -92,7 +93,7 @@ export function ExerciseCatalogSearch({ exercises, ownerId, onAdd, counts }: {
       </article>)}</div></section>;
     })}
     {results.length > limit && <Button variant="secondary" className="w-full" onClick={() => setLimit(n => n + 12)}>Ver mais exercícios ({results.length - limit})</Button>}
-    {opened && <ExercisePlayerSheet exercise={opened} onClose={closePlayer} />}
+    <PresenceBoundary>{opened && <ExercisePlayerSheet exercise={opened} onClose={closePlayer} />}</PresenceBoundary>
     <p className="text-xs text-ink-muted">Favoritos e recentes ficam salvos neste aparelho, para sua conta.</p>
   </section>;
 }

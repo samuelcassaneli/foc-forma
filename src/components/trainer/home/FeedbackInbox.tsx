@@ -1,3 +1,4 @@
+import { Collapse } from '../../Motion';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MessageSquare } from 'lucide-react';
@@ -45,7 +46,7 @@ export function FeedbackInbox({ checkins, students }: { checkins: WorkoutCheckin
       {loaded && unread > 0 ? <StatusBadge tone="brand">{unread} não lidos</StatusBadge> : <span className="text-sm text-ink-secondary">{open ? 'Fechar' : 'Ver'}</span>}
     </button>
     {error && <div role="alert" className="mt-3 text-sm text-danger">{error} <Button type="button" variant="ghost" onClick={() => setRetry((n) => n + 1)}>Tentar de novo</Button></div>}
-    {open && loaded && <div className="mt-4 space-y-4">
+    <Collapse open={Boolean(open && loaded)}>{open && loaded && (<div className="mt-4 space-y-4">
       <Button type="button" variant="ghost" onClick={() => setShowResolved((v) => !v)}>{showResolved ? 'Ver pendentes' : 'Ver resolvidos'}</Button>
       {!entries.some((entry) => entry.resolved === showResolved) && <p className="text-sm text-ink-secondary">{showResolved ? 'Nenhum feedback resolvido.' : 'Nenhum feedback pendente. Os treinos concluídos aparecem aqui.'}</p>}
       {entries.filter((entry) => entry.resolved === showResolved).map((entry) => <article key={entry.key} className="space-y-3 border-t border-line pt-4">
@@ -61,6 +62,6 @@ export function FeedbackInbox({ checkins, students }: { checkins: WorkoutCheckin
           <Button type="button" variant="ghost" disabled={saving} onClick={() => void save(entry, entry.review?.reply ?? '', !entry.resolved)}>{entry.resolved ? 'Reabrir' : 'Resolver'}</Button>
         </div>}
       </article>)}
-    </div>}
+    </div>)}</Collapse>
   </Card>;
 }

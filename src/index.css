@@ -143,13 +143,13 @@
 }
 
 /* Entrada de tela/aba: leve e rápida */
-/* Parte de opacidade 0,65 (nunca de 0): troca de tela sem "piscar em branco" */
+/* Parte de opacidade 0,65: troca de tela sem "piscar em branco" */
 @keyframes foc-enter {
   from { opacity: 0.65; transform: translateY(3px); }
   to { opacity: 1; transform: none; }
 }
 .foc-enter {
-  animation: foc-enter 140ms ease-out both;
+  animation: foc-enter var(--motion-enter) var(--ease-out-soft) both;
 }
 
 /* Série marcada: confirmação breve */
@@ -159,7 +159,7 @@
   100% { transform: scale(1); }
 }
 .foc-pop {
-  animation: foc-pop 180ms ease-out;
+  animation: foc-pop var(--motion-enter) var(--ease-out-soft);
 }
 
 /* Skeleton de carregamento (no lugar de tela branca) */
@@ -174,25 +174,97 @@
   border-radius: 0.5rem;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 /* Mobile navigation keeps its touch area even when labels fold away. */
-.foc-nav-target { min-height: 56px; transition: min-height 180ms ease-out, color 150ms ease-out; }
-.foc-nav-label { max-height: 18px; opacity: 1; transition: max-height 180ms ease-out, opacity 120ms ease-out; }
+.foc-nav-target { min-height: 56px; transition: min-height var(--motion-enter) var(--ease-out-soft), color var(--motion-enter) var(--ease-out-soft); }
+.foc-nav-label { max-height: 18px; opacity: 1; transition: max-height var(--motion-enter) var(--ease-out-soft), opacity var(--motion-exit) var(--ease-out-soft); }
 .foc-bottom-nav[data-compact="true"] .foc-nav-target { min-height: 44px; gap: 0; }
 .foc-bottom-nav[data-compact="true"] .foc-nav-label { max-height: 0; opacity: 0; overflow: hidden; }
 .foc-nav-target:focus-visible { outline: 2px solid var(--color-brand-ink); outline-offset: -3px; border-radius: var(--radius-control); }
 .foc-nav-target[aria-current="page"] .foc-nav-icon,
-.foc-nav-target[aria-expanded="true"] .foc-nav-icon { animation: foc-nav-select 200ms ease-out; }
+.foc-nav-target[aria-expanded="true"] .foc-nav-icon { animation: foc-nav-select var(--motion-enter) var(--ease-out-soft); }
 @keyframes foc-nav-select { from { transform: scale(.88); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
   .foc-nav-target, .foc-nav-label { transition: none; }
   .foc-nav-target .foc-nav-icon { animation: none; }
 }
+
+/* Motion system: short, interruptible transitions, shared by every interactive surface. */
+:root {
+  --motion-press: 100ms;
+  --motion-exit: 140ms;
+  --motion-enter: 180ms;
+  --motion-expand: 220ms;
+  --motion-progress: 300ms;
+  --motion-stagger: 24ms;
+}
+.foc-motion {
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--motion-enter) var(--ease-out-soft), transform var(--motion-enter) var(--ease-out-soft);
+}
+.foc-motion-menu { transform-origin: var(--menu-origin, top right); }
+.foc-motion[data-motion="closed"] {
+  opacity: 0;
+  transform: translateY(-4px) scale(.98);
+  transition-duration: var(--motion-exit);
+  pointer-events: none;
+}
+.foc-motion-toast[data-motion="closed"] { transform: translateY(10px); }
+.foc-motion-backdrop[data-motion="closed"] { transform: none; }
+.foc-motion-backdrop > [role="dialog"] {
+  transition: transform var(--motion-enter) var(--ease-out-soft);
+}
+.foc-motion-backdrop[data-motion="closed"] > [role="dialog"] { transform: translateY(6px) scale(.99); }
+@starting-style {
+  .foc-motion { opacity: 0; transform: translateY(5px) scale(.98); }
+  .foc-motion-toast { transform: translateY(12px); }
+  .foc-motion-backdrop { transform: none; }
+  .foc-motion-backdrop > [role="dialog"] { transform: translateY(6px) scale(.99); }
+}
+.foc-collapse { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows var(--motion-expand) var(--ease-out-soft), opacity var(--motion-enter) var(--ease-out-soft); }
+.foc-collapse[data-open="false"] { grid-template-rows: 0fr; opacity: 0; transition-duration: var(--motion-exit); }
+.foc-collapse > div { min-height: 0; overflow: clip; }
+/* Native details keeps keyboard semantics and progressively enhances in modern browsers. */
+@supports (interpolate-size: allow-keywords) {
+  details { interpolate-size: allow-keywords; }
+  details::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    transition: block-size var(--motion-expand) var(--ease-out-soft), opacity var(--motion-enter) var(--ease-out-soft), content-visibility var(--motion-expand) allow-discrete;
+  }
+  details[open]::details-content { block-size: auto; opacity: 1; }
+}
+.foc-stagger > * { animation: foc-enter var(--motion-enter) var(--ease-out-soft) backwards; }
+.foc-stagger > :nth-child(2) { animation-delay: var(--motion-stagger); }
+.foc-stagger > :nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
+.foc-stagger > :nth-child(4) { animation-delay: calc(var(--motion-stagger) * 3); }
+.foc-stagger > :nth-child(n+5) { animation-delay: calc(var(--motion-stagger) * 4); }
+@keyframes foc-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes foc-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes foc-ring { from { stroke-dashoffset: var(--ring-circumference); } }
+.foc-fill { transform-origin: left; animation: foc-fill var(--motion-progress) var(--ease-out-soft); }
+.foc-grow { transform-origin: bottom; animation: foc-grow var(--motion-progress) var(--ease-out-soft); }
+.foc-ring { animation: foc-ring var(--motion-progress) var(--ease-out-soft); }
+button, a, summary, [role="button"] { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled), summary, a[class*="rounded"] {
+  transition-duration: var(--motion-enter);
+  transition-timing-function: var(--ease-out-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active, summary:active, a[class*="rounded"]:active { scale: .98; transition: scale var(--motion-press) var(--ease-out-soft); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, details::details-content {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .foc-motion, .foc-motion-backdrop > [role="dialog"] { transform: none !important; }
+}
+@starting-style {
+  .foc-collapse[data-open="true"] { grid-template-rows: 0fr; opacity: 0; }
+}
+.foc-collapse[data-open="false"]:not(:has(* > *)) { margin-block: 0; }
+
+summary { min-height: 44px; align-content: center; }

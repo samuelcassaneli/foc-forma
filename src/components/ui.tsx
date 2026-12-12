@@ -1,4 +1,6 @@
+import { AnimatedNumber } from './Motion';
 import type {
+  CSSProperties,
   ButtonHTMLAttributes,
   ComponentType,
   InputHTMLAttributes,
@@ -79,7 +81,7 @@ const BUTTON_SIZES: Record<ButtonSize, string> = {
 
 /** Classes do botão do sistema — também para <Link>/<a> que precisam parecer botão. */
 export function buttonClass(variant: ButtonVariant = 'dark', size: ButtonSize = 'md', extra = ''): string {
-  return `inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-[background-color,transform,box-shadow] duration-150 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${FOCUS_RING} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${extra}`.trim();
+  return `inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-[background-color,transform,box-shadow] duration-[var(--motion-enter)] ease-[var(--ease-out-soft)] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${FOCUS_RING} ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${extra}`.trim();
 }
 
 export function Button({
@@ -331,7 +333,7 @@ export function Card({
       {...rest}
       className={`rounded-card border border-line bg-surface shadow-card ${
         interactive
-          ? 'transition-[box-shadow,transform] duration-150 hover:shadow-card-hover active:scale-[0.995]'
+          ? 'transition-[box-shadow,transform] duration-[var(--motion-enter)] hover:shadow-card-hover active:scale-[0.995]'
           : ''
       } ${className}`}
     >
@@ -392,7 +394,7 @@ export function StatTile({
         {Icon && <Icon className="h-4 w-4 text-ink-faint" strokeWidth={ICON_STROKE} aria-hidden="true" />}
       </div>
       <p className={`mt-1 text-3xl font-extrabold tracking-tight tabular-nums leading-none ${toneClass}`}>
-        {value}
+        {typeof value === "number" ? <AnimatedNumber value={value} /> : value}
       </p>
       {hint && <p className="mt-1.5 text-xs text-ink-muted">{hint}</p>}
     </Card>
@@ -468,7 +470,7 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
       className="h-2 w-full overflow-hidden rounded-full bg-surface-sunken"
     >
       <div
-        className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+        className={`foc-fill h-full rounded-full transition-[width] duration-[var(--motion-progress)] ease-[var(--ease-out-soft)] ${
           pct >= 100 ? 'bg-success-fill' : 'bg-brand'
         }`}
         style={{ width: `${pct}%` }}
@@ -517,7 +519,8 @@ export function ProgressRing({
           strokeLinecap="round"
           strokeDasharray={circ}
           strokeDashoffset={circ * (1 - pct)}
-          className="transition-[stroke-dashoffset] duration-500 ease-out"
+          style={{ "--ring-circumference": circ } as CSSProperties}
+          className="foc-ring transition-[stroke-dashoffset] duration-[var(--motion-progress)] ease-[var(--ease-out-soft)]"
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
@@ -541,7 +544,7 @@ export function WeekBars({
           <div key={i} className="flex flex-1 flex-col items-center gap-1">
             <span className="text-[10px] font-semibold tabular-nums text-ink-muted">{d.value > 0 ? d.value : ''}</span>
             <div
-              className={`w-full max-w-7 rounded-md transition-[height] duration-300 ${
+              className={`foc-grow w-full max-w-7 rounded-md transition-[height] duration-[var(--motion-progress)] ${
                 d.isToday ? 'bg-brand' : d.value > 0 ? 'bg-chart-muted' : 'bg-surface-sunken'
               }`}
               style={{ height: d.value > 0 ? `${Math.max(8, (d.value / max) * 72)}px` : '2px' }}

@@ -1,3 +1,4 @@
+import { Collapse, Presence } from './Motion';
 import { AppUpdateNotice } from './AppUpdateNotice';
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -421,8 +422,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span>{moreOpen ? "Menos" : "Mais"}</span>
             </button>
           )}
-          {showMoreInSidebar &&
-            desktopMore.map((group) => (
+          <Collapse open={showMoreInSidebar}>
+            {desktopMore.map((group) => (
               <div key={group.title} className="pt-3">
                 <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                   {group.title}
@@ -447,6 +448,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 })}
               </div>
             ))}
+          </Collapse>
         </nav>
 
         <div className="shrink-0 space-y-1 border-t border-line p-3">
@@ -498,7 +500,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         {/* Menu completo mobile (acesso a todas as seções) */}
-        {mobileMenuOpen && (
+        <Presence open={mobileMenuOpen} kind="panel">
           <nav
             aria-label="Menu completo"
             className="fixed inset-x-0 top-14 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 flex flex-col overflow-hidden border-b border-line bg-surface shadow-card md:hidden"
@@ -561,7 +563,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </div>
           </nav>
-        )}
+        </Presence>
 
         {/* Faixa de status offline (útil na academia com sinal ruim) */}
         {!isOnline && (
@@ -627,7 +629,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <>
                       {/* Pílula ciano suave atrás do ícone ativo (acento pontual) */}
                       <span
-                        className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
+                        className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-[var(--motion-enter)] ${
                           isActive
                             ? "bg-brand-soft"
                             : "group-active:bg-surface-subtle"
@@ -668,7 +670,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               }`}
             >
               <span
-                className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${
+                className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-[var(--motion-enter)] ${
                   mobileMenuOpen || moreActive ? "bg-brand-soft" : ""
                 }`}
               >

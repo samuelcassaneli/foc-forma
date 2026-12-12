@@ -1,0 +1,90 @@
+[
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Bom dia, Conta"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/treinos?aluno=st-test",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Montador de Treinos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/evolucao",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Evolução dos Alunos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 375,
+    "path": "/app/personal/pagamentos",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Gestão de Pagamentos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Bom dia, Conta"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/treinos?aluno=st-test",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Montador de Treinos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/evolucao",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Evolução dos Alunos"
+    ]
+  },
+  {
+    "role": "personal",
+    "width": 1440,
+    "path": "/app/personal/pagamentos",
+    "overflow": false,
+    "unnamedButtons": 0,
+    "errors": [],
+    "heading": [
+      "Gestão de Pagamentos"
+    ]
+  }
+]

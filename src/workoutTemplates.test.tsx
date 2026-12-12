@@ -241,11 +241,12 @@ describe("Construtor de treino: simplificação", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: /^Adicionar Crucifixo no Cabo/i }),
     );
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+
     fireEvent.click(
       screen.getByRole("button", { name: /Aplicar modelo Hipertrofia — ABC/i }),
     );
-    expect(confirm).toHaveBeenCalled();
+    expect(await screen.findByRole("dialog", { name: "Confirmar ação" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("button", { name: /Treino C/ })).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { Collapse } from '../../components/Motion';
 import { TrainerFeedbackReplies } from '../../components/TrainerFeedbackReplies';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -612,8 +613,7 @@ export function StudentWorkoutPage() {
       )}
 
       {/* Gerador visual de card para Status WhatsApp / Instagram */}
-      {showSharePanel && activeDay && (
-        <WorkoutSharePanel
+      <Collapse open={Boolean(showSharePanel && activeDay)}>{showSharePanel && activeDay && (<WorkoutSharePanel
           dateIso={todayIso}
           onClose={() => setShowSharePanel(false)}
           summary={{
@@ -630,8 +630,7 @@ export function StudentWorkoutPage() {
             highlightText: dayStats.bestHighlight,
             exercises: dayStats.shareExercises,
           }}
-        />
-      )}
+        />)}</Collapse>
 
       {/* Timer de Descanso Fixo/Ativo */}
       {(restRunning || restRemaining > 0) && (
@@ -990,8 +989,7 @@ export function StudentWorkoutPage() {
                 )}
               </Button>
 
-              {showDetails && (
-                <div className="space-y-4 border-t border-line pt-4">
+              <Collapse open={Boolean(showDetails)}>{showDetails && (<div className="space-y-4 border-t border-line pt-4">
                   <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
                     <label className="inline-flex items-center gap-1.5 text-ink-secondary">
                       <span>Esforço (RPE):</span>
@@ -1103,8 +1101,7 @@ export function StudentWorkoutPage() {
                       </div>
                     </div>
                   )}
-                </div>
-              )}
+                </div>)}</Collapse>
             </Card>
 
             <div className="flex gap-3">
@@ -1223,8 +1220,7 @@ export function StudentWorkoutPage() {
           </Button>
         </div>
 
-        {showReviewBox && (
-          <form
+        <Collapse open={Boolean(showReviewBox)}>{showReviewBox && (<form
             onSubmit={async (e) => {
               e.preventDefault();
               setSavingReview(true);
@@ -1286,8 +1282,7 @@ export function StudentWorkoutPage() {
                 {savingReview ? 'Enviando...' : 'Publicar avaliação'}
               </Button>
             </div>
-          </form>
-        )}
+          </form>)}</Collapse>
       </Card>
     </div>
   );

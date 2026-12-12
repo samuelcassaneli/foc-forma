@@ -1,3 +1,4 @@
+import { Presence, motionExitMs } from './Motion';
 import {
   createContext,
   useCallback,
@@ -14,6 +15,7 @@ type ToastTone = 'success' | 'warning' | 'error' | 'info';
 
 interface ToastItem {
   id: string;
+  closing?: boolean;
   tone: ToastTone;
   title: string;
   description?: string;
@@ -39,7 +41,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const dismiss = useCallback((id: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    setItems(prev => prev.map(item => item.id === id ? { ...item, closing: true } : item));
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer);
+      setItems(prev => prev.filter(item => item.id !== id));
+    }, motionExitMs());
+    timers.current.add(timer);
   }, []);
 
   const notify = useCallback(
@@ -48,16 +55,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setItems((prev) => [...prev.slice(-3), { ...toast, id }]);
       const timer = window.setTimeout(() => {
         timers.current.delete(timer);
-        setItems((prev) => prev.filter((item) => item.id !== id));
+        dismiss(id);
       }, 5000);
       timers.current.add(timer);
     },
-    []
+    [dismiss]
   );
 
   const value: ToastContextValue = {
     notify,
-    clear: () => setItems([]),
+    clear: () => items.forEach(item => dismiss(item.id)),
     success: (title, description) => notify({ tone: 'success', title, description }),
     warning: (title, description) => notify({ tone: 'warning', title, description }),
     error: (title, description) => notify({ tone: 'error', title, description }),
@@ -99,10 +106,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           const cfg = styles[item.tone];
           const Icon = cfg.icon;
           return (
+            <Presence key={item.id} open={!item.closing} kind="toast">
             <div
-              key={item.id}
               role={item.tone === 'error' ? 'alert' : 'status'}
-              className={`pointer-events-auto flex w-full items-start gap-3 rounded-card border p-3.5 shadow-raised foc-enter ${cfg.box}`}
+              className={`pointer-events-auto flex w-full items-start gap-3 rounded-card border p-3.5 shadow-raised ${cfg.box}`}
             >
               <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${cfg.iconColor}`} strokeWidth={ICON_STROKE} aria-hidden="true" />
               <div className="min-w-0 flex-1 text-sm">
@@ -115,11 +122,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => dismiss(item.id)}
                 aria-label="Fechar aviso"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-subtle hover:text-ink"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-subtle hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
+            </Presence>
           );
         })}
       </div>

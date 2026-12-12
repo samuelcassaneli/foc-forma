@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { BASE_EXERCISES_CATALOG } from '../../data/exercisesCatalog';
 import { ExerciseCatalogSearch } from './ExerciseCatalogSearch';
@@ -7,7 +7,7 @@ const renderSearch = (ownerId = 'qa') => {
   return { ...render(<ExerciseCatalogSearch ownerId={ownerId} exercises={BASE_EXERCISES_CATALOG} onAdd={onAdd} counts={{}} />), onAdd };
 };
 describe('catálogo na montagem', () => {
-  it('abre vídeo ao clicar e fecha sem perder busca, filtro, foco ou adicionar exercício', () => {
+  it('abre vídeo ao clicar e fecha sem perder busca, filtro, foco ou adicionar exercício', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     const { onAdd } = renderSearch();
@@ -22,7 +22,7 @@ describe('catálogo na montagem', () => {
     fireEvent.click(within(dialog).getByRole('button', {name:'Fechar'}));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByLabelText('Buscar exercício no catálogo')).toHaveValue('supino');
-    expect(thumb).toHaveFocus();
+    await waitFor(() => expect(thumb).toHaveFocus());
     expect(onAdd).not.toHaveBeenCalled();
   });
   it('adiciona repetidamente sem perder busca, mostra poster real e confirmação', () => {

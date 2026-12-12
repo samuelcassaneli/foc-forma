@@ -1,5 +1,16 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## 12/dez/2026 — Polimento de animações — VALIDADO LOCAL / PUBLICAÇÃO EM ANDAMENTO
+
+- Motion consistente: 100/140/180/220/300 ms, easing único e stagger curto. Menus de três pontinhos com entrada/saída, portal e ajuste às bordas; Mais mobile/desktop animados, foco/Esc/setas e alvos de 44 px.
+- Modais de vídeo/confirmação com entrada/saída, fundo inerte e retorno de foco. Confirmações de desvincular aluno, remover aula/divisão/modelo e substituir ficha usam o diálogo do sistema. Formulários/seções expansíveis, `details`, toasts (entrada/saída), abas, onboarding, listas, feedback de toque e indicadores do Início polidos.
+- `prefers-reduced-motion` desliga os efeitos e a espera de saída. Valores acessíveis mantêm o resultado final. Visual aprovado preservado; sem migração ou mudança nas regras das métricas.
+- **289/289 testes (48 arquivos)** e typecheck/build/PWA aprovados. Chromium local: **68/68 telas/viewport em 390/1440**, motion/reduced-motion, **8/8 Mais** (320/375/667/1440, normal/Ver como), **8/8 Rex** + auto-ficha vinculada/legada. Sem erros JS/overflow nas rotas. Fullscreen, busca, scroll e foco preservados.
+- APIs fictícias e bloqueio de tráfego externo não permitido; nenhum login real ou dado do Marcos acessado/alterado. Nenhum item prioritário adiado. Seletores nativos e aviso de rascunho mantêm UI do navegador; `details` tem fallback imediato em navegadores antigos. Mobile emulado, sem aparelho físico/Safari.
+- Evidências e limites: `docs/verification/2026-12-12-motion/README.md`. Produção ainda aguardando reteste após o push.
+
+---
+
 ## 12/dez/2026 — Reteste Rex — PUBLICADO (`7d316c4`)
 
 - “Ver animação” unificado ao visualizador fullscreen do catálogo; eliminado o player inline que gerava expansão dentro da tela do montador. Miniatura e botão cobrem a viewport; vídeo inteiro, controles alcançáveis, Fechar/Esc e retorno preservado.

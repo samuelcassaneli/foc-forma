@@ -1,3 +1,5 @@
+import { useConfirmDialog } from '../hooks/useConfirmDialog';
+import { Collapse } from '../components/Motion';
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatConsultoriaWhen } from '../domain/consultoria';
 import { LinkButton } from '../components/shared/LinkButton';
@@ -27,6 +29,7 @@ function getYoutubeEmbedUrl(rawUrl?: string): string | null {
 export function HomeWorkoutsPage() {
   const { user } = useAuth();
   const toast = useToast();
+  const { confirm, dialog: confirmationDialog } = useConfirmDialog();
   const isTrainer = user?.role === 'personal';
 
   const [sessions, setSessions] = useState<HomeSession[]>([]);
@@ -98,7 +101,7 @@ export function HomeWorkoutsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!user || !window.confirm('Remover esta aula? Ela deixará de aparecer para os alunos.')) return;
+    if (!user || !await confirm('Remover esta aula? Ela deixará de aparecer para os alunos.')) return;
     try {
       await dataService.deleteHomeSession(user, id);
       setSessions((prev) => prev.filter((s) => s.id !== id));
@@ -115,6 +118,7 @@ export function HomeWorkoutsPage() {
 
   return (
     <div className="space-y-6">
+      {confirmationDialog}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
@@ -148,8 +152,7 @@ export function HomeWorkoutsPage() {
       </div>
 
 
-      {isTrainer && showForm && (
-        <Card as="form" onSubmit={handleCreate} className="p-5 space-y-4 border-border-strong!">
+      <Collapse open={Boolean(isTrainer && showForm)}>{isTrainer && showForm && (<Card as="form" onSubmit={handleCreate} className="p-5 space-y-4 border-border-strong!">
           <h2 className="font-display text-lg font-bold text-ink">
             Nova sessão em casa / live
           </h2>
@@ -242,8 +245,7 @@ export function HomeWorkoutsPage() {
               {saving ? 'Publicando...' : 'Publicar'}
             </Button>
           </div>
-        </Card>
-      )}
+        </Card>)}</Collapse>
 
       {(
         <div className="flex flex-wrap gap-1.5">

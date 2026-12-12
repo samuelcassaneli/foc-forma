@@ -1,3 +1,4 @@
+import { Collapse } from '../components/Motion';
 import { useEffect, useState, type FormEvent } from 'react';
 import { LinkButton } from '../components/shared/LinkButton';
 import { Link, useNavigate } from 'react-router-dom';
@@ -185,19 +186,16 @@ export function ConsultoriasPage() {
         )}
       </div>
 
-      {isTrainer && showSchedule && (
-        <TrainerScheduleForm
+      <Collapse open={Boolean(isTrainer && showSchedule)}>{isTrainer && showSchedule && (<TrainerScheduleForm
           students={students}
           onDone={async () => {
             setShowSchedule(false);
             setTab('proximas');
             await load();
           }}
-        />
-      )}
+        />)}</Collapse>
 
-      {!isTrainer && requestFor && (
-        <ConsultoriaRequestForm
+      <Collapse open={Boolean(!isTrainer && requestFor)}>{!isTrainer && requestFor && (<ConsultoriaRequestForm
           personalId={requestFor.personalId}
           personalNome={requestFor.personalNome}
           initialDataHora={requestFor.dataHora}
@@ -209,8 +207,7 @@ export function ConsultoriasPage() {
             setTab('pendentes');
             await load();
           }}
-        />
-      )}
+        />)}</Collapse>
 
       {!isTrainer && user?.selfCoached && (
         <Card className="p-4 text-sm text-ink-secondary">
@@ -253,7 +250,7 @@ export function ConsultoriasPage() {
       />
 
       {!loading && !loadError && shown.length === 0 && (
-        <Card className="px-5">
+        <Card key={tab} className="foc-enter px-5">
 <EmptyState icon={CalendarClock} title={<>Nada por aqui</>} description={<span className="block max-w-xs text-balance">
             {tab === 'pendentes'
               ? isTrainer
@@ -266,7 +263,7 @@ export function ConsultoriasPage() {
 </Card>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div key={tab} className="foc-stagger grid grid-cols-1 gap-4 lg:grid-cols-2">
         {shown.map((c) => (
           <ConsultoriaCard
             key={c.id}
@@ -449,8 +446,7 @@ function ConsultoriaCard({
         )
       )}
 
-      {mode !== 'idle' && (
-        <form onSubmit={submit} className="space-y-3 rounded-control border border-border p-3">
+      <Collapse open={Boolean(mode !== 'idle')}>{mode !== 'idle' && (<form onSubmit={submit} className="space-y-3 rounded-control border border-border p-3">
           {mode === 'confirmar' &&
             (c.modo === 'online' ? (
               <Field
@@ -545,8 +541,7 @@ function ConsultoriaCard({
                     : 'Salvar como realizada'}
             </Button>
           </div>
-        </form>
-      )}
+        </form>)}</Collapse>
 
       {mode === 'idle' && (
         <div className="flex flex-wrap gap-2 pt-1">
