@@ -1,5 +1,19 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## 12/dez/2026 — Envio da avaliação — VALIDADO LOCAL / BACKEND PUBLICADO
+
+- Botões de e-mail e WhatsApp na avaliação salva/lista e na aba Avaliação da ficha, com exportação PDF. E-mail ausente é solicitado, validado e salvo antes do envio; endereço existente é confirmado e editável enquanto não há conta ativa. Proteção anterior do e-mail de login preservada e explicada no diálogo.
+- Nova Edge Function `send-assessment-email` publicada (ACTIVE, v1): JWT/personal + propriedade da avaliação e do aluno; destinatário, convite e resultados lidos do banco. Template do convite com tabela, variações, recomendações e CTA contextual. PDF real anexado, até 2 MiB, corpo limitado e assinatura/EOF verificados.
+- WhatsApp: Web Share com arquivo PDF; cancelamento silencioso. Fallback baixa PDF, abre wa.me e deixa aviso persistente para anexar manualmente, com link para reabrir a conversa.
+- Remetente de produção confirmado por digest: **FOC Forma <nao-responda@focsmart.com.br>**, consistente com os convites. Runtime da função: GET 405, POST anônimo 401, nenhum envio.
+- **309/309 testes (53 arquivos)** com `npm test -- --maxWorkers=2`; typecheck/build/PWA aprovados. Uma execução anterior teve timeout isolado em `uxPos.test.tsx` (Pular configuração) sob concorrência com build/Chromium; suíte completa passou novamente sem alteração nesse fluxo. Avisos preexistentes jsdom/act e tamanho de bundle registrados.
+- Chromium local: envio/arquivo/cancelamento/fallback/ficha em **375/1440**, motion em **28/28 telas/tamanhos**, regressão Rex **8/8** + auto-ficha vinculada/legada. Sem erros JS/overflow; fullscreen e animações preservados. Capturas do template e das ações revisadas.
+- **Nenhum dado do Marcos acessado/alterado, nenhuma conta criada e nenhum e-mail real enviado.** APIs fictícias, sem teste em aparelho físico/Safari/WhatsApp real. Sem migração. Evidências: `docs/verification/2026-12-12-assessment-send/README.md`.
+- Frontend: aguardando push/publicação e reteste no domínio público.
+
+---
+
+
 ## 12/dez/2026 — Polimento de animações — PUBLICADO (`df407de`)
 
 - Motion consistente: 100/140/180/220/300 ms, easing único e stagger curto. Menus de três pontinhos com entrada/saída, portal e ajuste às bordas; Mais mobile/desktop animados, foco/Esc/setas e alvos de 44 px.

@@ -17,6 +17,8 @@ export interface EmailLayoutInput {
   title: string;
   /** Parágrafos já escapados (podem conter <strong>). */
   paragraphs: string[];
+  /** HTML confiável montado no servidor; escapar todo conteúdo do banco. */
+  contentHtml?: string;
   ctaLabel?: string;
   ctaUrl?: string;
   footnote?: string;
@@ -56,6 +58,7 @@ export function emailLayout(input: EmailLayoutInput): string {
 <tr><td style="padding:28px;">
 <h1 style="margin:0 0 18px 0;font-family:'Space Grotesk','Inter',Arial,sans-serif;font-size:22px;font-weight:700;line-height:1.3;color:#16181C;">${escapeHtml(input.title)}</h1>
 ${paragraphs}
+${input.contentHtml || ''}
 ${cta}
 ${footnote}
 </td></tr>
@@ -76,7 +79,7 @@ export interface SendEmailResult {
 }
 
 /** Envia e-mail via Resend. Se RESEND_API_KEY ausente, não envia (skipped). */
-export async function sendEmail(to: string, subject: string, html: string): Promise<SendEmailResult> {
+export async function sendEmail(to: string, subject: string, html: string, attachments?: Array<{ filename: string; content: string }>): Promise<SendEmailResult> {
   const apiKey = env('RESEND_API_KEY');
   if (!apiKey) return { sent: false, skipped: true };
   const from = env('BILLING_FROM_EMAIL') || 'FOC Forma <nao-responda@focsmart.com.br>';
@@ -88,7 +91,7 @@ export async function sendEmail(to: string, subject: string, html: string): Prom
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ from, to: [to], subject, html }),
+      body: JSON.stringify({ from, to: [to], subject, html, ...(attachments?.length ? { attachments } : {}) }),
     });
     const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string; name?: string };
     if (!res.ok) {

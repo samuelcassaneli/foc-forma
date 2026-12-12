@@ -1,3 +1,4 @@
+import { AssessmentActions } from '../../components/AssessmentActions';
 import { Collapse } from '../../components/Motion';
 import { AttendanceCalendar } from '../../components/progress/AttendanceCalendar';
 import { LoadProgressChart } from '../../components/progress/LoadProgressChart';
@@ -392,12 +393,13 @@ export function StudentDetailPage() {
               </Card>
             ) : (
               <Card as="section" className="overflow-hidden"><ul className="divide-y divide-line">
-                {assessments.map((a) => (
+                {assessments.map((a, idx) => (
                   <li key={a.id} className="flex flex-wrap justify-between gap-2 p-4 text-sm">
                     <span className="font-semibold text-ink">{formatDatePtBr(a.assessedAt)}</span>
                     <span className="text-ink-secondary">
                       {a.weightKg} kg · {a.heightCm} cm
                     </span>
+                    {user?.role === 'personal' && <AssessmentActions actor={user} student={student} current={a} previous={assessments[idx + 1]} onStudentUpdated={setStudent} />}
                   </li>
                 ))}
               </ul></Card>

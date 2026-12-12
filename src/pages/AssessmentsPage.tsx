@@ -1,3 +1,4 @@
+import { AssessmentActions } from '../components/AssessmentActions';
 import { Collapse } from '../components/Motion';
 import { isPlausibleBirthDate } from '../domain/birthDate';
 import { useEffect, useMemo, useState, useRef, type FormEvent } from 'react';
@@ -674,7 +675,10 @@ export function AssessmentsPage() {
                     </p>
                   </div>
 
-                  <Button
+                  {isTrainer && selectedStudent && user ? <AssessmentActions
+                    actor={user} student={selectedStudent} current={assessment} previous={prev}
+                    onStudentUpdated={updated => setStudents(list => list.map(s => s.id === updated.id ? updated : s))}
+                  /> : (<Button
                     type="button"
                     variant="dark"
                     onClick={() => handleExportPdf(assessment, idx)}
@@ -682,7 +686,7 @@ export function AssessmentsPage() {
                   >
                     <FileDown className="h-4 w-4" aria-hidden="true" />
                     Exportar Relatório PDF
-                  </Button>
+                  </Button>)}
                 </div>
 
                 {/* Indicadores da avaliação com variação vs anterior */}

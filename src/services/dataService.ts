@@ -2150,6 +2150,17 @@ export const dataService = {
   // --------------------------------------------------------------------------
   // AVALIAÇÕES FÍSICAS E FOTOS DE EVOLUÇÃO (COM GUARDA LGPD)
   // --------------------------------------------------------------------------
+  async sendAssessmentEmail(assessmentId: string, pdfBase64: string): Promise<void> {
+    const { data, error } = await requireSupabaseClient().functions.invoke('send-assessment-email', {
+      body: { assessmentId, pdfBase64 },
+    });
+    if (error || !data?.sent) {
+      throw new Error(data?.reason === 'email_not_configured'
+        ? 'Envio de e-mail ainda não configurado no servidor.'
+        : 'Não foi possível enviar o e-mail. Confira o endereço e tente novamente.');
+    }
+  },
+
   async listAssessments(
     actor: UserProfile,
     requestedStudentId?: string
@@ -2159,7 +2170,9 @@ export const dataService = {
     let query = supabase
       .from('assessments')
       .select('*, assessment_photos (*)')
-      .order('assessed_at', { ascending: false });
+      .order('assessed_at', { ascending: false })
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false });
     if (studentId) {
       query = query.eq('student_id', studentId);
     }
