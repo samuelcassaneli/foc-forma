@@ -1,5 +1,27 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## RODADA 12/dez/2026 — Correções pós-prints do redesign (revisão do Rex) — CONCLUÍDA
+
+Commit `602e53d`. Sem migração. 14 itens:
+1. Admin: decimais pt-BR (0,5), concordância (1 ativo / 2 ativos), sem termos internos (student_payments, RLS, SQL Editor) na tela.
+2. Lateral: nome do personal em até 2 linhas, sem cortar.
+3. Início: barra de valor 0 vira linha de base; semana zerada mostra "Ainda sem treinos nesta semana…"; cartões vazios compactos.
+4. Alunos/ficha: sem "0 anos" (data ausente ou implausível = "Nascimento não informado", regra em `formatAgeSex`); plano sem redundância ("Presencial 3x/semana" ou "Plano · 3x por semana"); abas sem barra cinza (`scrollbar-none` no `Tabs`).
+5. Novo aluno: asterisco nos obrigatórios + legenda; "Detalhes (opcional)" com chevron e "toque para abrir".
+6. Ficha: "Editar treino" dentro do cartão. Causa da ficha "sumindo": erro de leitura virava "sem ficha" e carga antiga podia sobrescrever a nova → sequência de carga, skeleton e erro com "Tentar de novo" (teste em produção: 3 aberturas seguidas, ficha sempre presente).
+7. Modelos: "N treinos · M exercícios" (o "(0)" era o botão de modelos salvos, agora "Meus modelos salvos (N)"); cartões alinhados.
+8. Biblioteca: duplicação vinha do escopo (Ver como do admin e conta dupla aluna de outro personal veem catálogos de outros) → `listExercises` filtra pelo escopo + deduplicação na tela; chips roláveis sem barra, com degradê indicando rolagem.
+9. Um só item ativo por rota (`resolveActiveNav` na lateral, Mais e barra inferior); medalhas com ícones coloridos (desbloqueada ciano, bloqueada cinza legível).
+10. Estados vazios sem palavra órfã (`text-balance`/`text-pretty` no `EmptyState`).
+11. Pagamentos: falha nas cobranças não esconde mais os alunos (`Promise.allSettled`); "Nenhuma cobrança ainda — lance a primeira mensalidade"; R$ 0,00 em Inadimplentes sem vermelho.
+12. Menu Mais com rolagem interna e "Sair da conta" fixo e visível; lateral desktop com rodapé fixo.
+13. Login: mostrar/ocultar senha (login, cadastro, convite, redefinir, assinar); login desktop centralizado.
+14. Transição entre telas sem piscar em branco (`foc-enter` parte de opacidade 0,65, 140 ms).
+
+Testes: Vitest 230/230, lint, build; E2E em produção com conta fictícia (mostrar senha, Mais com Sair visível, biblioteca 44 sem duplicata, pagamentos com aluno, ficha estável em 3 aberturas, sem "0 anos", 1 item ativo na lateral, 0 erros JS); contas apagadas, resíduo zero; Marcos intacto.
+
+---
+
 ## RODADA 11-12/dez/2026 — Redesign claro premium — CONCLUÍDA (aguardando aprovação visual do Samuel)
 
 Pedido: `REDESIGN-CLARO-PREMIUM-SPEC.md` (nível MFIT Personal ou melhor; reforço: um sistema visual só, estados desenhados, biblioteca como diferencial). Commits `039aba2`, `489355f` (+ ajuste de plural). Sem migração.
