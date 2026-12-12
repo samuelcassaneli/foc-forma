@@ -220,7 +220,7 @@ describe("Construtor de treino: simplificação", () => {
       .mockImplementation(async (_a, plan) => ({ ...plan, id: "novo" }));
     renderPage();
     fireEvent.click(
-      await screen.findByRole("button", { name: /Inserir no Treino A/i }),
+      await screen.findByRole("button", { name: /^Adicionar Crucifixo no Cabo/i }),
     );
     expect(await screen.findByDisplayValue("10-12")).toBeInTheDocument();
     fireEvent.click(
@@ -239,7 +239,7 @@ describe("Construtor de treino: simplificação", () => {
   it("pede confirmação antes de substituir uma ficha com exercícios", async () => {
     renderPage();
     fireEvent.click(
-      await screen.findByRole("button", { name: /Inserir no Treino A/i }),
+      await screen.findByRole("button", { name: /^Adicionar Crucifixo no Cabo/i }),
     );
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     fireEvent.click(

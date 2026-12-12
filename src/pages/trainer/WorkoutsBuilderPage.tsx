@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import {
+  ArrowUp,
+  ArrowDown,
+  GripVertical,
   BookmarkPlus,
   CheckCircle2,
   Dumbbell,
@@ -15,6 +19,8 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { getExerciseLoadHistory } from "../../domain/checkinStats";
 import { useToast } from "../../components/ToastProvider";
+import { ExerciseCatalogSearch } from "../../components/trainer/ExerciseCatalogSearch";
+import { reorderItems } from "../../domain/exerciseSearch";
 import { ReadyTemplatesPreview } from "../../components/trainer/ReadyTemplatesPreview";
 import { dataService } from "../../services/dataService";
 import type {
@@ -67,7 +73,8 @@ export function WorkoutsBuilderPage() {
   );
   const [studentCheckins, setStudentCheckins] = useState<WorkoutCheckin[]>([]);
   const [activeDayId, setActiveDayId] = useState<string>("");
-  const [newExerciseId, setNewExerciseId] = useState<string>("");
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [reorderMessage, setReorderMessage] = useState("");
   const [previewExerciseId, setPreviewExerciseId] = useState<string | null>(
     null,
   );
@@ -89,7 +96,7 @@ export function WorkoutsBuilderPage() {
         setStudents(st);
         setExercises(ex);
         setTemplates(tpl);
-        if (ex.length > 0) setNewExerciseId(ex[0].id);
+
         const initialStudent =
           searchParams.get("aluno") &&
           st.some((s) => s.id === searchParams.get("aluno"))
@@ -212,21 +219,23 @@ export function WorkoutsBuilderPage() {
     });
   };
 
-  const addExerciseToDay = () => {
-    if (!plan || !activeDay || !newExerciseId) return;
-    const newItem: WorkoutExerciseItem = {
-      id: `wex-${Date.now()}`,
-      exerciseId: newExerciseId,
-      sortOrder: activeDay.exercises.length,
-      sets: 3,
-      reps: "10-12",
-      loadKg: 0,
-      restSeconds: 60,
-      notes: "",
-    };
-    updateDayField(activeDay.id, {
-      exercises: [...activeDay.exercises, newItem],
-    });
+  const addExerciseToDay = (exerciseId: string) => {
+    if (!activeDay || !exerciseMap.has(exerciseId)) return;
+    const dayId = activeDay.id;
+    setSavedMsg(null);
+    setPlan(current => current ? { ...current, days: current.days.map(day => day.id !== dayId ? day : {
+      ...day, exercises: [...day.exercises, {
+        id: `wex-${crypto.randomUUID()}`, exerciseId, sortOrder: day.exercises.length,
+        sets: 3, reps: "10-12", loadKg: 0, restSeconds: 60, notes: "",
+      }],
+    }) } : current);
+  };
+
+  const moveExercise = (from: string, to: string) => {
+    if (!activeDay || from === to) return;
+    updateDayField(activeDay.id, { exercises: reorderItems(activeDay.exercises, from, to) });
+    setSavedMsg(null);
+    setReorderMessage('Ordem do treino atualizada. Salve a ficha para sincronizar.');
   };
 
   const updateExerciseItem = (
@@ -518,7 +527,14 @@ export function WorkoutsBuilderPage() {
     : null;
 
   return (
-    <div className="foc-enter space-y-6">
+    <div className="foc-enter space-y-6 pb-24">
+      {activeDay && createPortal(<div className="fixed bottom-20 inset-x-3 z-30 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-raised md:bottom-5 md:left-auto md:right-6">
+        <a href="#workout-order" className="min-w-0 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand-ink">
+          Treino {activeDay.code} · <span key={activeDay.exercises.length} className="foc-pop inline-block tabular-nums">{activeDay.exercises.length} exercícios</span>
+        </a>
+        <Button size="sm" disabled={saving || !plan} onClick={handleSave}>{saving ? 'Salvando…' : 'Salvar ficha'}</Button>
+      </div>, document.body)}
+
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
@@ -903,30 +919,14 @@ export function WorkoutsBuilderPage() {
                 </Field>
               </div>
 
-              {/* Adicionar exercício do catálogo */}
-              <div className="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface-subtle p-4">
-                <div className="flex-1 min-w-[240px]">
-                  <Field
-                    label="Adicionar exercício do catálogo pt-BR"
-                    htmlFor="add-ex-select"
-                  >
-                    <SelectInput
-                      id="add-ex-select"
-                      value={newExerciseId}
-                      onChange={(e) => setNewExerciseId(e.target.value)}
-                    >
-                      {exercises.map((ex) => (
-                        <option key={ex.id} value={ex.id}>
-                          {ex.namePt} — {ex.muscleGroup} ({ex.equipment})
-                        </option>
-                      ))}
-                    </SelectInput>
-                  </Field>
-                </div>
-                <Button type="button" variant="primary" onClick={addExerciseToDay}>
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  Inserir no Treino {activeDay.code}
-                </Button>
+              <ExerciseCatalogSearch key={user?.id} ownerId={user?.id ?? ''} exercises={exercises}
+                onAdd={addExerciseToDay} counts={activeDay.exercises.reduce<Record<string, number>>((counts, item) => {
+                  counts[item.exerciseId] = (counts[item.exerciseId] ?? 0) + 1; return counts;
+                }, {})} />
+              <div id="workout-order" className="scroll-mt-24">
+                <h2 className="font-display text-lg font-bold text-ink">Exercícios do treino {activeDay.code}</h2>
+                <p className="text-sm text-ink-secondary">Arraste pela alça para ordenar ou use as setas.</p>
+                <p role="status" className="text-sm text-brand-ink">{reorderMessage}</p>
               </div>
 
               {/* Preview rápido de animação quando solicitado */}
@@ -953,8 +953,7 @@ export function WorkoutsBuilderPage() {
               {/* Lista de exercícios da divisão */}
               {activeDay.exercises.length === 0 ? (
                 <p className="rounded-control border border-dashed border-border-strong bg-surface-subtle p-6 text-center text-sm text-ink-secondary">
-                  Nenhum exercício neste treino ainda. Selecione um exercício
-                  acima e clique em &quot;Inserir&quot;.
+                  Nenhum exercício neste treino ainda. Busque acima e toque em &quot;Adicionar&quot;.
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -968,10 +967,28 @@ export function WorkoutsBuilderPage() {
                     return (
                       <div
                         key={item.id}
-                        className="space-y-3 rounded-card border border-line bg-surface p-4 shadow-card"
+                        data-workout-item={item.id}
+                        onDragOver={e => e.preventDefault()}
+                        onDrop={e => { e.preventDefault(); if (draggedId) moveExercise(draggedId, item.id); setDraggedId(null); }}
+                        className="foc-enter space-y-3 rounded-card border border-line bg-surface p-4 shadow-card"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <button type="button" aria-label={`Arrastar ${ex?.namePt ?? 'exercício'}`} draggable
+                              className="flex h-11 w-11 shrink-0 touch-none items-center justify-center rounded-control text-ink-muted hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-brand-ink cursor-grab active:cursor-grabbing"
+                              onDragStart={e => { setDraggedId(item.id); e.dataTransfer.setData('text/plain', item.id); }}
+                              onDragEnd={() => setDraggedId(null)}
+                              onPointerDown={e => { if (e.pointerType !== 'mouse') { e.currentTarget.setPointerCapture(e.pointerId); setDraggedId(item.id); } }}
+                              onPointerMove={e => { if (e.pointerType !== 'mouse' && draggedId === item.id) {
+                                if (e.clientY > window.innerHeight - 100) window.scrollBy(0, 12);
+                                if (e.clientY < 100) window.scrollBy(0, -12);
+                              } }}
+                              onPointerUp={e => { if (e.pointerType !== 'mouse' && draggedId) {
+                                const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-workout-item]')?.getAttribute('data-workout-item');
+                                if (target) moveExercise(draggedId, target); setDraggedId(null);
+                              } }} onPointerCancel={() => setDraggedId(null)}>
+                              <GripVertical className="h-5 w-5" aria-hidden="true" />
+                            </button>
                             <span className="inline-flex h-7 w-7 items-center justify-center rounded-control bg-ink text-xs font-bold text-canvas tabular-nums">
                               {index + 1}
                             </span>
@@ -984,7 +1001,9 @@ export function WorkoutsBuilderPage() {
                               </StatusBadge>
                             )}
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <IconButton icon={ArrowUp} label={`Subir ${ex?.namePt}`} disabled={index === 0} onClick={() => moveExercise(item.id, activeDay.exercises[index - 1].id)} />
+                            <IconButton icon={ArrowDown} label={`Descer ${ex?.namePt}`} disabled={index === activeDay.exercises.length - 1} onClick={() => moveExercise(item.id, activeDay.exercises[index + 1].id)} />
                             {ex && (
                               <button
                                 type="button"

@@ -1,5 +1,16 @@
 # FOC Forma — Status da rodada atual (para continuar)
 
+## 12/dez/2026 — Item 2 (Samuel): busca do catálogo — CONCLUÍDO
+
+- Montador com busca instantânea sem acento/caixa, palavras em qualquer ordem e sinônimos comuns; filtros visíveis em chips por músculo/equipamento, agrupamento muscular e favoritos/recentes no topo. Preferências por conta no aparelho, sem migração.
+- Miniaturas reais dos 44 vídeos existentes; prévia ao passar/tocar, uma por vez, pausa fora do viewport. Mobile em cartões horizontais e desktop em grade; lotes de 12 para evitar lista enorme. Uploads próprios preservados.
+- Adicionar com um toque mantém busca/filtros, confirma com animação e atualiza contador sempre visível (portal fora do contêiner animado). Salvar continua explícito; IDs únicos para adições rápidas.
+- Reordenar pela alça no desktop e touch, com setas acessíveis; IDs/carga/séries preservados. Vazio oferece sugestões que limpam filtros conflitantes. Movimento reduzido respeitado.
+- **263/263 testes**, typecheck/build PWA aprovados; após ajustes finais, **16/16 testes focados** repetidos. Chromium **375 e 1440 px**: vídeo real reproduzindo, busca, filtros, favorito persistido, adicionar, arrastar por mouse/toque, setas, salvar ordem, contador visível, sem overflow/erros JS. Backend integralmente simulado; detector visual sem alertas.
+- Evidências e limites: `docs/verification/2026-12-12-busca/README.md`. Sem acesso/escrita em dados do Marcos; nenhuma migração ou conta real de QA. Favoritos/recentes não sincronizam entre aparelhos. Teste mobile em viewport Chromium, não aparelho físico.
+
+---
+
 ## 12/dez/2026 — Pagamentos / Pix — PUBLICADO (`f701c8f`)
 
 - Configuração Pix sempre disponível para personal, mesmo sem alunos: cadastrar/editar chave e nome do recebedor. Salva no perfil; novas cobranças recebem a chave configurada.
