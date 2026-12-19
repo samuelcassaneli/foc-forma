@@ -258,9 +258,9 @@ describe('Consultoria agendada — fluxo completo', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Criar treino para este aluno/i }));
 
     // Builder de treino abre com o aluno da consultoria selecionado
-    const select = (await screen.findByLabelText(/^Aluno$/i)) as HTMLSelectElement;
-    await waitFor(() => expect(select.value).toBe('st-novo'));
-    expect(screen.getByDisplayValue(/Ana Souza/)).toBeInTheDocument();
+    // (wizard guiado: o passo Aluno é pulado e o nome aparece no subtítulo)
+    expect(await screen.findByText('Passo 2 de 3')).toBeInTheDocument();
+    expect(screen.getByText(/Ana Souza ·/)).toBeInTheDocument();
     expect(dataService.ensureStudentForConsultoria).toHaveBeenCalledWith(
       PERSONAL,
       expect.objectContaining({ id: 'c-1', status: 'realizada' })

@@ -21,6 +21,7 @@ export function PrescriptionStepper({
   onIncrement,
   canDecrement,
   canIncrement,
+  layout = 'row',
 }: {
   id: string;
   label: string;
@@ -33,17 +34,19 @@ export function PrescriptionStepper({
   onIncrement: () => void;
   canDecrement: boolean;
   canIncrement: boolean;
+  /** 'stacked' = label above a full-width control (2x2 grid in the wizard). */
+  layout?: 'row' | 'stacked';
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <div className="flex min-w-0 items-center justify-between gap-3 sm:block sm:space-y-1.5">
+    <div className={layout === 'stacked' ? 'min-w-0 space-y-1' : 'flex min-w-0 items-center justify-between gap-3 sm:block sm:space-y-1.5'}>
       <label htmlFor={id} className="block min-w-0 whitespace-nowrap text-sm font-semibold text-ink">
         {label}
       </label>
       <div
         role="group"
         aria-label={`${label} — ${context}`}
-        className="flex w-44 shrink-0 items-stretch overflow-hidden rounded-control sm:w-auto sm:min-w-0 border border-border-strong bg-surface transition-[border-color,box-shadow] focus-within:border-brand-ink focus-within:shadow-[var(--shadow-focus)]"
+        className={`flex ${layout === 'stacked' ? 'w-full min-w-0' : 'w-44 shrink-0 sm:w-auto sm:min-w-0'} items-stretch overflow-hidden rounded-control border border-border-strong bg-surface transition-[border-color,box-shadow] focus-within:border-brand-ink focus-within:shadow-[var(--shadow-focus)]`}
       >
         <button type="button" aria-label={`Diminuir ${label.toLocaleLowerCase('pt-BR')} de ${context}`}
           className={`${STEP_BUTTON} border-r border-line`} disabled={!canDecrement}

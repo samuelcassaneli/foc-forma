@@ -1,0 +1,26 @@
+TAREFA: Refazer a criação/edição de treino do FOC Forma como wizard guiado tipo onboarding.
+
+CONTEXTO / REPROVAÇÃO DO SAMUEL (dono, literal):
+"a criação de treino ainda está ruim, tem que ser simples pra pessoa ser guiada tipo onboarding bem guiadinho. Pra ser simples pro personal criar e editar também na hora de criar só numa tela em vez de ficar arrastando pra baixo pra ver o que coloca"
+Ou seja: o montador numerado atual (commit 4b7723c) continua exigindo scroll longo no celular. Isso foi REPROVADO. Não é ajuste fino: é refazer o fluxo.
+
+OBJETIVO DO NOVO FLUXO (criar E editar treino, mesmo wizard):
+Wizard guiado passo a passo, uma decisão por tela, tudo cabendo numa tela de celular (390x844 e também 360x740) SEM scroll longo:
+1. Passo Aluno: escolher aluno (lista/busca curta) — se já vier de um aluno, pular direto.
+2. Passo Exercícios um a um: adicionar exercício (busca/grupos) e, NA MESMA TELA, ajustar séries | repetições | carga (kg) | intervalo (s) com steppers grandes + digitação (carga aceita vírgula; repetições aceita faixa "8-10"). Botões claros: "Adicionar e continuar" (próximo exercício) e "Concluir exercícios".
+   - Resumo SEMPRE visível nessa tela (fixo no topo ou rodapé, sem scroll): quantos exercícios já entraram e lista compacta/chips dos já adicionados, tocável pra editar/remover/duplicar sem sair do fluxo.
+3. Passo Revisão: resumo final compacto cabendo numa tela (rolagem só se muitos exercícios, mas cabeçalho + botão Salvar fixos), editar qualquer item voltando ao passo dele, salvar.
+
+REGRAS DE UX OBRIGATÓRIAS:
+- Nenhuma tela do wizard pode exigir arrastar pra baixo pra ver o que colocou ou pra achar o botão principal: botão principal fixo no rodapé, resumo fixo.
+- Progresso visível (passo X de Y / barra), Voltar sempre disponível, linguagem simples pt-BR, alvos de toque grandes.
+- Editar treino existente usa o MESMO wizard, pré-preenchido, podendo pular entre passos.
+- Manter: vídeos CC0 v2, catálogo, IDs, dados fictícios apenas em prints/testes (Personal Teste / Ana Souza). Não inventar nascimento/sexo de aluno.
+- Não quebrar rotas/links existentes que levam ao montador; se trocar a página, manter a mesma rota.
+- Visual: padrão claro premium atual do FOC Forma, sem emoji, sem neon.
+
+ENTREGA:
+- Implementar, rodar testes existentes + novos testes do wizard, typecheck e build limpos.
+- Prints separados (um por tela, celular 390x844) em prints-guiado/ dentro do projeto: passo aluno, adicionar exercício, ajustar séries/carga/intervalo na mesma tela com resumo visível, revisão, e edição de treino existente. Conferir visualmente cada print: nada cortado, botão principal visível sem scroll.
+- Commit local descritivo. NÃO fazer push (aguarda aprovação do Samuel).
+- Relatório curto RELATORIO-GUIADO.md no projeto: o que mudou, como o fluxo funciona passo a passo, testes, ressalvas honestas.
