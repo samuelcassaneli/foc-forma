@@ -236,6 +236,47 @@ describe("Construtor de treino: simplificação", () => {
     ]);
   });
 
+  it("ajusta séries/repetições/carga/intervalo com steppers e digitação, duplica, remove e desfaz", async () => {
+    const save = vi
+      .spyOn(dataService, "saveWorkoutPlan")
+      .mockImplementation(async (_a, plan) => ({ ...plan, id: "novo" }));
+    renderPage();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Adicionar Supino Reto com Barra/i }),
+    );
+    const ctx = "Supino Reto com Barra";
+    expect(await screen.findByLabelText("Séries")).toHaveValue("3");
+    expect(screen.getByLabelText("Repetições")).toHaveValue("10-12");
+    expect(screen.getByLabelText("Carga (kg)")).toHaveValue("0");
+    expect(screen.getByLabelText("Intervalo (s)")).toHaveValue("60");
+
+    fireEvent.click(screen.getByRole("button", { name: `Aumentar séries de ${ctx}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Diminuir repetições de ${ctx}` }));
+    fireEvent.click(screen.getByRole("button", { name: `Aumentar intervalo (s) de ${ctx}` }));
+    expect(screen.getByRole("button", { name: `Diminuir carga (kg) de ${ctx}` })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Carga (kg)"), { target: { value: "42,5" } });
+    fireEvent.blur(screen.getByLabelText("Carga (kg)"));
+    expect(screen.getByLabelText("Carga (kg)")).toHaveValue("42,5");
+    fireEvent.click(screen.getByRole("button", { name: `Aumentar carga (kg) de ${ctx}` }));
+    expect(screen.getByLabelText("Carga (kg)")).toHaveValue("43,5");
+
+    fireEvent.click(screen.getByRole("button", { name: `Duplicar ${ctx}` }));
+    expect(screen.getAllByLabelText("Séries")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: `Remover ${ctx}` })[0]);
+    expect(screen.getAllByLabelText("Séries")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Desfazer/ }));
+    expect(screen.getAllByLabelText("Séries")).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: /Salvar ficha do aluno/i }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    const items = save.mock.calls[0][1].days[0].exercises;
+    expect(items).toHaveLength(2);
+    expect(new Set(items.map((i) => i.id)).size).toBe(2);
+    for (const item of items) {
+      expect([item.sets, item.reps, item.loadKg, item.restSeconds]).toEqual([4, "9-11", 43.5, 75]);
+    }
+    }, 15000);
+
   it("pede confirmação antes de substituir uma ficha com exercícios", async () => {
     renderPage();
     fireEvent.click(

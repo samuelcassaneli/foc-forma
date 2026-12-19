@@ -1,5 +1,5 @@
 import { PresenceBoundary } from '../Motion';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Plus, Search, Star } from 'lucide-react';
 import type { Exercise } from '../../types/domain';
 import { equipmentTags, searchExercises } from '../../domain/exerciseSearch';
@@ -35,8 +35,10 @@ function Preview({ exercise, active, onActivate, onOpen }: { exercise: Exercise;
     {failed && <span className="absolute inset-x-0 bottom-0 bg-surface p-1 text-xs text-ink-secondary">Vídeo indisponível</span>}
   </button>;
 }
-export function ExerciseCatalogSearch({ exercises, ownerId, onAdd, counts }: {
+export function ExerciseCatalogSearch({ exercises, ownerId, onAdd, counts, heading }: {
   exercises: Exercise[]; ownerId: string; onAdd: (id: string) => void; counts: Record<string, number>;
+  /** Optional heading replacing the default "Encontre e adicione". */
+  heading?: ReactNode;
 }) {
   const key = `foc_catalog_preferences:${ownerId}`;
   const [prefs, setPrefs] = useState(() => readPreferences(key));
@@ -68,7 +70,7 @@ export function ExerciseCatalogSearch({ exercises, ownerId, onAdd, counts }: {
   let shown = 0;
   const clear = () => { setQuery(''); setMuscle(''); setEquipment(''); };
   return <section aria-label="Catálogo de exercícios" className="min-w-0 space-y-4 rounded-card border border-line bg-surface-subtle p-3 sm:p-5">
-    <div><h2 className="font-display text-lg font-bold text-ink">Encontre e adicione</h2><p className="text-sm text-ink-secondary">Toque na miniatura para ver o movimento. Adicione sem sair da busca.</p></div>
+    <div>{heading ?? <h2 className="font-display text-lg font-bold text-ink">Encontre e adicione</h2>}<p className="text-sm text-ink-secondary">Toque na miniatura para ver o movimento. Adicione sem sair da busca.</p></div>
     <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-3 h-5 w-5 text-ink-muted" /><TextInput aria-label="Buscar exercício no catálogo" value={query} onChange={e => setQuery(e.target.value)} placeholder="Ex.: supino, rosca, puxada…" className="pl-10" /></div>
     <div className="space-y-2">
       <p className="text-xs font-semibold text-ink-secondary">Grupo muscular</p>

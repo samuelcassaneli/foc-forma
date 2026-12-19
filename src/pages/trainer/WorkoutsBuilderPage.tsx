@@ -16,7 +16,9 @@ import {
   Plus,
   Save,
   Sparkles,
+  PlayCircle,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { useAuth } from "../../context/AuthContext";
@@ -25,6 +27,8 @@ import { useToast } from "../../components/ToastProvider";
 import { ExerciseCatalogSearch } from "../../components/trainer/ExerciseCatalogSearch";
 import { reorderItems } from "../../domain/exerciseSearch";
 import { ReadyTemplatesPreview } from "../../components/trainer/ReadyTemplatesPreview";
+import { BuilderStepTitle, PrescriptionStepper } from "../../components/trainer/PrescriptionStepper";
+import { PRESCRIPTION_LIMITS as LIMITS, parseTypedNumber, stepNumber, stepReps } from "../../domain/prescription";
 import { dataService } from "../../services/dataService";
 import type {
   Exercise,
@@ -84,6 +88,12 @@ export function WorkoutsBuilderPage() {
   const [activeDayId, setActiveDayId] = useState<string>("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [reorderMessage, setReorderMessage] = useState("");
+  const [lastRemoved, setLastRemoved] = useState<{ item: WorkoutExerciseItem; dayId: string; index: number; name: string } | null>(null);
+  useEffect(() => {
+    if (!lastRemoved) return;
+    const timer = window.setTimeout(() => setLastRemoved(null), 10000);
+    return () => window.clearTimeout(timer);
+  }, [lastRemoved]);
   const [previewExerciseId, setPreviewExerciseId] = useState<string | null>(
     null,
   );
@@ -210,6 +220,7 @@ export function WorkoutsBuilderPage() {
   const handleSelectStudent = (id: string) => {
     if (!confirmLeave()) return;
     setSavedSnapshot("");
+    setLastRemoved(null);
     setSelectedStudentId(id);
     setSearchParams({ aluno: id });
   };
@@ -285,9 +296,39 @@ export function WorkoutsBuilderPage() {
 
   const removeExerciseItem = (itemId: string) => {
     if (!plan || !activeDay) return;
+    const index = activeDay.exercises.findIndex((item) => item.id === itemId);
+    if (index < 0) return;
+    const item = activeDay.exercises[index];
     updateDayField(activeDay.id, {
-      exercises: activeDay.exercises.filter((item) => item.id !== itemId),
+      exercises: activeDay.exercises.filter((entry) => entry.id !== itemId),
     });
+    setSavedMsg(null);
+    setLastRemoved({ item, dayId: activeDay.id, index, name: exerciseMap.get(item.exerciseId)?.namePt ?? 'Exercício' });
+  };
+
+  const undoRemove = () => {
+    if (!lastRemoved) return;
+    const { item, dayId, index } = lastRemoved;
+    setPlan(current => current ? { ...current, days: current.days.map(day => {
+      if (day.id !== dayId || day.exercises.some(entry => entry.id === item.id)) return day;
+      const exercises = [...day.exercises];
+      exercises.splice(Math.min(index, exercises.length), 0, item);
+      return { ...day, exercises };
+    }) } : current);
+    setActiveDayId(dayId);
+    setLastRemoved(null);
+  };
+
+  const duplicateExerciseItem = (itemId: string) => {
+    if (!plan || !activeDay) return;
+    const index = activeDay.exercises.findIndex((item) => item.id === itemId);
+    if (index < 0) return;
+    const copy = { ...activeDay.exercises[index], id: `wex-${crypto.randomUUID()}` };
+    const exercises = [...activeDay.exercises];
+    exercises.splice(index + 1, 0, copy);
+    updateDayField(activeDay.id, { exercises });
+    setSavedMsg(null);
+    setReorderMessage(`${exerciseMap.get(copy.exerciseId)?.namePt ?? 'Exercício'} duplicado logo abaixo.`);
   };
 
   const handleSave = async () => {
@@ -584,20 +625,366 @@ export function WorkoutsBuilderPage() {
           </p>
         </div>
 
-        {students.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="primary"
-            disabled={saving || !currentHasExercises}
-            onClick={handleSave}
-          >
-            <Save className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
-            {saving ? "Salvando ficha..." : "Salvar ficha do aluno"}
-          </Button>
-        </div>
-        )}
       </div>
+
+      {savedMsg && (
+        <div
+          role="status"
+          className="inline-flex w-full items-center gap-2 rounded-control border border-success-line bg-success-soft px-4 py-3 text-sm text-success"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {savedMsg}
+        </div>
+      )}
+
+      {/* Aviso quando não há aluno cadastrado */}
+      {!loadingStudents && students.length === 0 ? (
+        <ReadyTemplatesPreview />
+      ) : (
+        /* Seleção do Aluno e Cabeçalho da Ficha */
+        <Card as="section" className="space-y-4 p-5 sm:p-6">
+          <BuilderStepTitle step={1} title="Escolha o aluno" />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <Field label="Aluno" htmlFor="wb-student">
+              <SelectInput
+                id="wb-student"
+                value={selectedStudentId}
+                onChange={(e) => handleSelectStudent(e.target.value)}
+              >
+                {students.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.fullName} ({st.status})
+                  </option>
+                ))}
+              </SelectInput>
+            </Field>
+
+            {plan && (
+              <>
+                <Field label="Título da ficha" htmlFor="wb-title">
+                  <TextInput
+                    id="wb-title"
+                    value={plan.title}
+                    onChange={(e) =>
+                      setPlan({ ...plan, title: e.target.value })
+                    }
+                  />
+                </Field>
+                <Field label="Objetivo do ciclo" htmlFor="wb-obj">
+                  <TextInput
+                    id="wb-obj"
+                    value={plan.objective}
+                    onChange={(e) =>
+                      setPlan({ ...plan, objective: e.target.value })
+                    }
+                  />
+                </Field>
+              </>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {plan && (
+        <Card as="section" className="space-y-5 p-5 sm:p-6">
+          {/* Abas das Divisões A/B/C */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-line pb-4">
+            {plan.days.map((day) => (
+              <Chip
+                key={day.id}
+                active={activeDay?.id === day.id}
+                onClick={() => setActiveDayId(day.id)}
+              >
+                {day.alternativeForCode ? `Alternativo ${day.alternativeForCode}` : `Treino ${day.code}`} ({day.exercises.length})
+              </Chip>
+            ))}
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={addSplitDay}
+              size="sm"
+            >
+              <Plus className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
+              Nova divisão
+            </Button>
+            {activeDay && !activeDay.alternativeForCode && (
+              <Button type="button" variant="secondary" size="sm" onClick={addAlternative}>
+                {plan.days.some((d) => d.alternativeForCode === activeDay.code) ? 'Editar alternativo' : 'Adicionar treino alternativo'}
+              </Button>
+            )}
+            {activeDay && (activeDay.alternativeForCode || plan.days.filter((d) => !d.alternativeForCode).length > 1) && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => removeDay(activeDay.id)}
+                size="sm"
+                className="text-danger hover:text-danger"
+              >
+                Remover Treino {activeDay.code}
+              </Button>
+            )}
+          </div>
+
+          {activeDay && (
+            <div className="space-y-5">
+              {activeDay.alternativeForCode && <p className="text-sm text-ink-secondary">Alternativa ao treino {activeDay.alternativeForCode}. Edite os exercícios e salve a ficha; o aluno alterna com um toque.</p>}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  label={`Nome do Treino ${activeDay.code}`}
+                  htmlFor="day-name"
+                >
+                  <TextInput
+                    id="day-name"
+                    value={activeDay.name}
+                    onChange={(e) =>
+                      updateDayField(activeDay.id, { name: e.target.value })
+                    }
+                  />
+                </Field>
+                <Field label="Dias sugeridos" htmlFor="day-hint">
+                  <TextInput
+                    id="day-hint"
+                    value={activeDay.weekdayHint}
+                    onChange={(e) =>
+                      updateDayField(activeDay.id, {
+                        weekdayHint: e.target.value,
+                      })
+                    }
+                    placeholder="Ex.: Segunda e Quinta"
+                  />
+                </Field>
+              </div>
+
+              <ExerciseCatalogSearch key={user?.id} ownerId={user?.id ?? ''} exercises={exercises}
+                onAdd={addExerciseToDay} counts={activeDay.exercises.reduce<Record<string, number>>((counts, item) => {
+                  counts[item.exerciseId] = (counts[item.exerciseId] ?? 0) + 1; return counts;
+                }, {})} heading={<BuilderStepTitle step={2} title="Adicione exercícios" />} />
+              <div id="workout-order" className="scroll-mt-24 space-y-1">
+                <BuilderStepTitle step={3} title={`Ajuste o treino ${activeDay.code}`} />
+                <p className="text-sm text-ink-secondary">Séries, repetições, carga e intervalo em cada exercício. Arraste pela alça ou use as setas para ordenar.</p>
+                <p role="status" className="text-sm text-brand-ink">{reorderMessage}</p>
+              </div>
+
+              <PresenceBoundary>{previewExercise && <ExercisePlayerSheet exercise={previewExercise} onClose={closePreview} />}</PresenceBoundary>
+
+              {/* Lista de exercícios da divisão */}
+              {activeDay.exercises.length === 0 ? (
+                <p className="rounded-control border border-dashed border-border-strong bg-surface-subtle p-6 text-center text-sm text-ink-secondary">
+                  Nenhum exercício neste treino ainda. Busque acima e toque em &quot;Adicionar&quot;.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {activeDay.exercises.map((item, index) => {
+                    const ex = exerciseMap.get(item.exerciseId);
+                    const exName = ex?.namePt ?? "exercício";
+                    const loadHist = getExerciseLoadHistory(
+                      studentCheckins,
+                      item.exerciseId,
+                      3,
+                    );
+                    return (
+                      <div
+                        key={item.id}
+                        data-workout-item={item.id}
+                        onDragOver={e => e.preventDefault()}
+                        onDrop={e => { e.preventDefault(); if (draggedId) moveExercise(draggedId, item.id); setDraggedId(null); }}
+                        className="foc-enter space-y-3 rounded-card border border-line bg-surface p-4 shadow-card"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <button type="button" aria-label={`Arrastar ${ex?.namePt ?? 'exercício'}`} draggable
+                              className="flex h-11 w-11 shrink-0 touch-none items-center justify-center rounded-control text-ink-muted hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-brand-ink cursor-grab active:cursor-grabbing"
+                              onDragStart={e => { setDraggedId(item.id); e.dataTransfer.setData('text/plain', item.id); }}
+                              onDragEnd={() => setDraggedId(null)}
+                              onPointerDown={e => { if (e.pointerType !== 'mouse') { e.currentTarget.setPointerCapture(e.pointerId); setDraggedId(item.id); } }}
+                              onPointerMove={e => { if (e.pointerType !== 'mouse' && draggedId === item.id) {
+                                if (e.clientY > window.innerHeight - 100) window.scrollBy(0, 12);
+                                if (e.clientY < 100) window.scrollBy(0, -12);
+                              } }}
+                              onPointerUp={e => { if (e.pointerType !== 'mouse' && draggedId) {
+                                const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-workout-item]')?.getAttribute('data-workout-item');
+                                if (target) moveExercise(draggedId, target); setDraggedId(null);
+                              } }} onPointerCancel={() => setDraggedId(null)}>
+                              <GripVertical className="h-5 w-5" aria-hidden="true" />
+                            </button>
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-control bg-ink text-xs font-bold text-canvas tabular-nums">
+                              {index + 1}
+                            </span>
+                            <h3 className="font-display text-base font-bold text-ink">
+                              {ex?.namePt ?? "Exercício"}
+                            </h3>
+                            {ex && (
+                              <StatusBadge tone="neutral">
+                                {ex.muscleGroup}
+                              </StatusBadge>
+                            )}
+                          </div>
+                          <div className="flex w-full items-center gap-1 sm:w-auto">
+                            <IconButton icon={ArrowUp} label={`Subir ${ex?.namePt}`} disabled={index === 0} onClick={() => moveExercise(item.id, activeDay.exercises[index - 1].id)} />
+                            <IconButton icon={ArrowDown} label={`Descer ${ex?.namePt}`} disabled={index === activeDay.exercises.length - 1} onClick={() => moveExercise(item.id, activeDay.exercises[index + 1].id)} />
+                            <IconButton icon={CopyPlus} label={`Duplicar ${ex?.namePt ?? "exercício"}`} onClick={() => duplicateExerciseItem(item.id)} />
+                            {ex && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewExerciseId(
+                                    previewExerciseId === ex.id ? null : ex.id,
+                                  )
+                                }
+                                aria-label={`Ver vídeo de ${ex.namePt}`}
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-2.5 text-sm font-semibold text-brand-ink hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-brand-ink"
+                              >
+                                <PlayCircle className="h-5 w-5" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                                Vídeo
+                              </button>
+                            )}
+                            <IconButton
+                              icon={Trash2}
+                              label={`Remover ${ex?.namePt ?? "exercício"}`}
+                              onClick={() => removeExerciseItem(item.id)}
+                              className="ml-auto text-danger hover:bg-danger-soft hover:text-danger"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Histórico real de carga executada pelo aluno para ajuste do próximo treino */}
+                        {loadHist.lastLoadKg !== null && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-brand-line bg-brand-soft px-3 py-2 text-xs tabular-nums">
+                            <span className="inline-flex items-center gap-1.5 text-ink">
+                              <History
+                                className="h-3.5 w-3.5 text-brand-ink"
+                                aria-hidden="true"
+                              />
+                              Última carga executada:{" "}
+                              <strong>{loadHist.lastLoadKg} kg</strong> (
+                              {formatDatePtBr(loadHist.lastDate ?? "")})
+                              {loadHist.bestLoadKg !== null &&
+                              loadHist.bestLoadKg > loadHist.lastLoadKg
+                                ? ` · Recorde: ${loadHist.bestLoadKg} kg`
+                                : ""}
+                            </span>
+                            {loadHist.lastLoadKg !== item.loadKg && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateExerciseItem(item.id, {
+                                    loadKg: loadHist.lastLoadKg!,
+                                  })
+                                }
+                                className="font-semibold text-brand-ink hover:underline"
+                              >
+                                Aplicar {loadHist.lastLoadKg} kg na ficha
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-y-4 lg:grid-cols-4">
+                          <PrescriptionStepper
+                            id={`sets-${item.id}`}
+                            label="Séries"
+                            context={exName}
+                            inputMode="numeric"
+                            display={String(item.sets)}
+                            onType={(raw) => {
+                              const value = parseTypedNumber(raw, { integer: true });
+                              if (value !== null && value >= LIMITS.sets.min && value <= LIMITS.sets.max) updateExerciseItem(item.id, { sets: value });
+                            }}
+                            canDecrement={item.sets > LIMITS.sets.min}
+                            canIncrement={item.sets < LIMITS.sets.max}
+                            onDecrement={() => updateExerciseItem(item.id, { sets: stepNumber(item.sets, -1, LIMITS.sets.min, LIMITS.sets.max) })}
+                            onIncrement={() => updateExerciseItem(item.id, { sets: stepNumber(item.sets, 1, LIMITS.sets.min, LIMITS.sets.max) })}
+                          />
+                          <PrescriptionStepper
+                            id={`reps-${item.id}`}
+                            label="Repetições"
+                            context={exName}
+                            inputMode="text"
+                            display={item.reps}
+                            onType={(raw) => updateExerciseItem(item.id, { reps: raw })}
+                            canDecrement={stepReps(item.reps, -1) !== null}
+                            canIncrement={stepReps(item.reps, 1) !== null}
+                            onDecrement={() => { const next = stepReps(item.reps, -1); if (next) updateExerciseItem(item.id, { reps: next }); }}
+                            onIncrement={() => { const next = stepReps(item.reps, 1); if (next) updateExerciseItem(item.id, { reps: next }); }}
+                          />
+                          <PrescriptionStepper
+                            id={`load-${item.id}`}
+                            label="Carga (kg)"
+                            context={exName}
+                            inputMode="decimal"
+                            display={String(item.loadKg).replace('.', ',')}
+                            onType={(raw) => {
+                              const value = parseTypedNumber(raw);
+                              if (raw.trim() === '') updateExerciseItem(item.id, { loadKg: 0 });
+                              else if (value !== null && value <= LIMITS.loadKg.max) updateExerciseItem(item.id, { loadKg: value });
+                            }}
+                            canDecrement={item.loadKg > LIMITS.loadKg.min}
+                            canIncrement={item.loadKg < LIMITS.loadKg.max}
+                            onDecrement={() => updateExerciseItem(item.id, { loadKg: stepNumber(item.loadKg, -LIMITS.loadKg.step, LIMITS.loadKg.min, LIMITS.loadKg.max) })}
+                            onIncrement={() => updateExerciseItem(item.id, { loadKg: stepNumber(item.loadKg, LIMITS.loadKg.step, LIMITS.loadKg.min, LIMITS.loadKg.max) })}
+                          />
+                          <PrescriptionStepper
+                            id={`rest-${item.id}`}
+                            label="Intervalo (s)"
+                            context={exName}
+                            inputMode="numeric"
+                            display={String(item.restSeconds)}
+                            onType={(raw) => {
+                              const value = parseTypedNumber(raw, { integer: true });
+                              if (value !== null && value <= LIMITS.restSeconds.max) updateExerciseItem(item.id, { restSeconds: value });
+                            }}
+                            canDecrement={item.restSeconds > LIMITS.restSeconds.min}
+                            canIncrement={item.restSeconds < LIMITS.restSeconds.max}
+                            onDecrement={() => updateExerciseItem(item.id, { restSeconds: stepNumber(item.restSeconds, -LIMITS.restSeconds.step, LIMITS.restSeconds.min, LIMITS.restSeconds.max) })}
+                            onIncrement={() => updateExerciseItem(item.id, { restSeconds: stepNumber(item.restSeconds, LIMITS.restSeconds.step, LIMITS.restSeconds.min, LIMITS.restSeconds.max) })}
+                          />
+                        </div>
+
+                        <Field
+                          label="Observações técnicas para o aluno"
+                          htmlFor={`notes-${item.id}`}
+                        >
+                          <TextInput
+                            id={`notes-${item.id}`}
+                            value={item.notes ?? ""}
+                            onChange={(e) =>
+                              updateExerciseItem(item.id, {
+                                notes: e.target.value,
+                              })
+                            }
+                            placeholder="Ex.: Cadência controlada, pausa de 1s no pico..."
+                          />
+                        </Field>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {lastRemoved && lastRemoved.dayId === activeDay.id && (
+                <div role="status" className="foc-pop flex flex-wrap items-center justify-between gap-2 rounded-control border border-line bg-surface-subtle px-4 py-2">
+                  <span className="min-w-0 text-sm text-ink"><strong>{lastRemoved.name}</strong> removido do treino.</span>
+                  <Button type="button" size="sm" variant="secondary" onClick={undoRemove}>
+                    <Undo2 className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                    Desfazer
+                  </Button>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 space-y-1">
+                  <BuilderStepTitle step={4} title="Salve a ficha" />
+                  <p className="text-sm text-ink-secondary">O aluno só vê as mudanças depois de salvar.</p>
+                </div>
+                <Button type="button" variant="primary" disabled={saving || !currentHasExercises} onClick={handleSave} className="w-full sm:w-auto">
+                  <Save className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
+                  {saving ? "Salvando ficha..." : "Salvar ficha do aluno"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
 
       {plan && (
         <Card as="section" className="space-y-4 p-5 sm:p-6">
@@ -827,340 +1214,6 @@ export function WorkoutsBuilderPage() {
             </>
           )}
         </Card>)}</Collapse>
-
-      {savedMsg && (
-        <div
-          role="status"
-          className="inline-flex w-full items-center gap-2 rounded-control border border-success-line bg-success-soft px-4 py-3 text-sm text-success"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {savedMsg}
-        </div>
-      )}
-
-      {/* Aviso quando não há aluno cadastrado */}
-      {!loadingStudents && students.length === 0 ? (
-        <ReadyTemplatesPreview />
-      ) : (
-        /* Seleção do Aluno e Cabeçalho da Ficha */
-        <Card as="section" className="space-y-4 p-5 sm:p-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <Field label="Aluno" htmlFor="wb-student">
-              <SelectInput
-                id="wb-student"
-                value={selectedStudentId}
-                onChange={(e) => handleSelectStudent(e.target.value)}
-              >
-                {students.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.fullName} ({st.status})
-                  </option>
-                ))}
-              </SelectInput>
-            </Field>
-
-            {plan && (
-              <>
-                <Field label="Título da ficha" htmlFor="wb-title">
-                  <TextInput
-                    id="wb-title"
-                    value={plan.title}
-                    onChange={(e) =>
-                      setPlan({ ...plan, title: e.target.value })
-                    }
-                  />
-                </Field>
-                <Field label="Objetivo do ciclo" htmlFor="wb-obj">
-                  <TextInput
-                    id="wb-obj"
-                    value={plan.objective}
-                    onChange={(e) =>
-                      setPlan({ ...plan, objective: e.target.value })
-                    }
-                  />
-                </Field>
-              </>
-            )}
-          </div>
-        </Card>
-      )}
-
-      {plan && (
-        <Card as="section" className="space-y-5 p-5 sm:p-6">
-          {/* Abas das Divisões A/B/C */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-line pb-4">
-            {plan.days.map((day) => (
-              <Chip
-                key={day.id}
-                active={activeDay?.id === day.id}
-                onClick={() => setActiveDayId(day.id)}
-              >
-                {day.alternativeForCode ? `Alternativo ${day.alternativeForCode}` : `Treino ${day.code}`} ({day.exercises.length})
-              </Chip>
-            ))}
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={addSplitDay}
-              size="sm"
-            >
-              <Plus className="h-4 w-4" strokeWidth={ICON_STROKE} aria-hidden="true" />
-              Nova divisão
-            </Button>
-            {activeDay && !activeDay.alternativeForCode && (
-              <Button type="button" variant="secondary" size="sm" onClick={addAlternative}>
-                {plan.days.some((d) => d.alternativeForCode === activeDay.code) ? 'Editar alternativo' : 'Adicionar treino alternativo'}
-              </Button>
-            )}
-            {activeDay && (activeDay.alternativeForCode || plan.days.filter((d) => !d.alternativeForCode).length > 1) && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => removeDay(activeDay.id)}
-                size="sm"
-                className="text-danger hover:text-danger"
-              >
-                Remover Treino {activeDay.code}
-              </Button>
-            )}
-          </div>
-
-          {activeDay && (
-            <div className="space-y-5">
-              {activeDay.alternativeForCode && <p className="text-sm text-ink-secondary">Alternativa ao treino {activeDay.alternativeForCode}. Edite os exercícios e salve a ficha; o aluno alterna com um toque.</p>}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Field
-                  label={`Nome do Treino ${activeDay.code}`}
-                  htmlFor="day-name"
-                >
-                  <TextInput
-                    id="day-name"
-                    value={activeDay.name}
-                    onChange={(e) =>
-                      updateDayField(activeDay.id, { name: e.target.value })
-                    }
-                  />
-                </Field>
-                <Field label="Dias sugeridos" htmlFor="day-hint">
-                  <TextInput
-                    id="day-hint"
-                    value={activeDay.weekdayHint}
-                    onChange={(e) =>
-                      updateDayField(activeDay.id, {
-                        weekdayHint: e.target.value,
-                      })
-                    }
-                    placeholder="Ex.: Segunda e Quinta"
-                  />
-                </Field>
-              </div>
-
-              <ExerciseCatalogSearch key={user?.id} ownerId={user?.id ?? ''} exercises={exercises}
-                onAdd={addExerciseToDay} counts={activeDay.exercises.reduce<Record<string, number>>((counts, item) => {
-                  counts[item.exerciseId] = (counts[item.exerciseId] ?? 0) + 1; return counts;
-                }, {})} />
-              <div id="workout-order" className="scroll-mt-24">
-                <h2 className="font-display text-lg font-bold text-ink">Exercícios do treino {activeDay.code}</h2>
-                <p className="text-sm text-ink-secondary">Arraste pela alça para ordenar ou use as setas.</p>
-                <p role="status" className="text-sm text-brand-ink">{reorderMessage}</p>
-              </div>
-
-              <PresenceBoundary>{previewExercise && <ExercisePlayerSheet exercise={previewExercise} onClose={closePreview} />}</PresenceBoundary>
-
-              {/* Lista de exercícios da divisão */}
-              {activeDay.exercises.length === 0 ? (
-                <p className="rounded-control border border-dashed border-border-strong bg-surface-subtle p-6 text-center text-sm text-ink-secondary">
-                  Nenhum exercício neste treino ainda. Busque acima e toque em &quot;Adicionar&quot;.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {activeDay.exercises.map((item, index) => {
-                    const ex = exerciseMap.get(item.exerciseId);
-                    const loadHist = getExerciseLoadHistory(
-                      studentCheckins,
-                      item.exerciseId,
-                      3,
-                    );
-                    return (
-                      <div
-                        key={item.id}
-                        data-workout-item={item.id}
-                        onDragOver={e => e.preventDefault()}
-                        onDrop={e => { e.preventDefault(); if (draggedId) moveExercise(draggedId, item.id); setDraggedId(null); }}
-                        className="foc-enter space-y-3 rounded-card border border-line bg-surface p-4 shadow-card"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            <button type="button" aria-label={`Arrastar ${ex?.namePt ?? 'exercício'}`} draggable
-                              className="flex h-11 w-11 shrink-0 touch-none items-center justify-center rounded-control text-ink-muted hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-brand-ink cursor-grab active:cursor-grabbing"
-                              onDragStart={e => { setDraggedId(item.id); e.dataTransfer.setData('text/plain', item.id); }}
-                              onDragEnd={() => setDraggedId(null)}
-                              onPointerDown={e => { if (e.pointerType !== 'mouse') { e.currentTarget.setPointerCapture(e.pointerId); setDraggedId(item.id); } }}
-                              onPointerMove={e => { if (e.pointerType !== 'mouse' && draggedId === item.id) {
-                                if (e.clientY > window.innerHeight - 100) window.scrollBy(0, 12);
-                                if (e.clientY < 100) window.scrollBy(0, -12);
-                              } }}
-                              onPointerUp={e => { if (e.pointerType !== 'mouse' && draggedId) {
-                                const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-workout-item]')?.getAttribute('data-workout-item');
-                                if (target) moveExercise(draggedId, target); setDraggedId(null);
-                              } }} onPointerCancel={() => setDraggedId(null)}>
-                              <GripVertical className="h-5 w-5" aria-hidden="true" />
-                            </button>
-                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-control bg-ink text-xs font-bold text-canvas tabular-nums">
-                              {index + 1}
-                            </span>
-                            <h3 className="font-display text-base font-bold text-ink">
-                              {ex?.namePt ?? "Exercício"}
-                            </h3>
-                            {ex && (
-                              <StatusBadge tone="neutral">
-                                {ex.muscleGroup}
-                              </StatusBadge>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <IconButton icon={ArrowUp} label={`Subir ${ex?.namePt}`} disabled={index === 0} onClick={() => moveExercise(item.id, activeDay.exercises[index - 1].id)} />
-                            <IconButton icon={ArrowDown} label={`Descer ${ex?.namePt}`} disabled={index === activeDay.exercises.length - 1} onClick={() => moveExercise(item.id, activeDay.exercises[index + 1].id)} />
-                            {ex && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setPreviewExerciseId(
-                                    previewExerciseId === ex.id ? null : ex.id,
-                                  )
-                                }
-                                className="text-xs font-semibold text-brand-ink hover:underline"
-                              >
-                                {previewExerciseId === ex.id
-                                  ? "Ocultar animação"
-                                  : "Ver animação"}
-                              </button>
-                            )}
-                            <IconButton
-                              icon={Trash2}
-                              label={`Remover ${ex?.namePt ?? "exercício"}`}
-                              onClick={() => removeExerciseItem(item.id)}
-                              className="text-danger hover:bg-danger-soft hover:text-danger"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Histórico real de carga executada pelo aluno para ajuste do próximo treino */}
-                        {loadHist.lastLoadKg !== null && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-brand-line bg-brand-soft px-3 py-2 text-xs tabular-nums">
-                            <span className="inline-flex items-center gap-1.5 text-ink">
-                              <History
-                                className="h-3.5 w-3.5 text-brand-ink"
-                                aria-hidden="true"
-                              />
-                              Última carga executada:{" "}
-                              <strong>{loadHist.lastLoadKg} kg</strong> (
-                              {formatDatePtBr(loadHist.lastDate ?? "")})
-                              {loadHist.bestLoadKg !== null &&
-                              loadHist.bestLoadKg > loadHist.lastLoadKg
-                                ? ` · Recorde: ${loadHist.bestLoadKg} kg`
-                                : ""}
-                            </span>
-                            {loadHist.lastLoadKg !== item.loadKg && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateExerciseItem(item.id, {
-                                    loadKg: loadHist.lastLoadKg!,
-                                  })
-                                }
-                                className="font-semibold text-brand-ink hover:underline"
-                              >
-                                Aplicar {loadHist.lastLoadKg} kg na ficha
-                              </button>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                          <Field label="Séries" htmlFor={`sets-${item.id}`}>
-                            <TextInput
-                              id={`sets-${item.id}`}
-                              type="number"
-                              min={1}
-                              max={12}
-                              value={item.sets}
-                              onChange={(e) =>
-                                updateExerciseItem(item.id, {
-                                  sets: Number(e.target.value),
-                                })
-                              }
-                            />
-                          </Field>
-                          <Field label="Repetições" htmlFor={`reps-${item.id}`}>
-                            <TextInput
-                              id={`reps-${item.id}`}
-                              value={item.reps}
-                              onChange={(e) =>
-                                updateExerciseItem(item.id, {
-                                  reps: e.target.value,
-                                })
-                              }
-                            />
-                          </Field>
-                          <Field label="Carga (kg)" htmlFor={`load-${item.id}`}>
-                            <TextInput
-                              id={`load-${item.id}`}
-                              type="number"
-                              min={0}
-                              step={0.5}
-                              value={item.loadKg}
-                              onChange={(e) =>
-                                updateExerciseItem(item.id, {
-                                  loadKg: Number(e.target.value),
-                                })
-                              }
-                            />
-                          </Field>
-                          <Field
-                            label="Descanso (seg)"
-                            htmlFor={`rest-${item.id}`}
-                          >
-                            <TextInput
-                              id={`rest-${item.id}`}
-                              type="number"
-                              min={15}
-                              max={300}
-                              step={5}
-                              value={item.restSeconds}
-                              onChange={(e) =>
-                                updateExerciseItem(item.id, {
-                                  restSeconds: Number(e.target.value),
-                                })
-                              }
-                            />
-                          </Field>
-                        </div>
-
-                        <Field
-                          label="Observações técnicas para o aluno"
-                          htmlFor={`notes-${item.id}`}
-                        >
-                          <TextInput
-                            id={`notes-${item.id}`}
-                            value={item.notes ?? ""}
-                            onChange={(e) =>
-                              updateExerciseItem(item.id, {
-                                notes: e.target.value,
-                              })
-                            }
-                            placeholder="Ex.: Cadência controlada, pausa de 1s no pico..."
-                          />
-                        </Field>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
-      )}
     </div>
   );
 }
