@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BASE_EXERCISES_CATALOG, withCatalogVideo } from '../../data/exercisesCatalog';
+import { BASE_EXERCISES_CATALOG, CC0_VIDEO_IDS, withCatalogVideo } from '../../data/exercisesCatalog';
 import { ExerciseMediaPlayer } from '../ExerciseMediaPlayer';
 import { ExerciseThumb } from './ExerciseThumb';
 import { existsSync } from 'node:fs';
@@ -18,6 +18,16 @@ describe('approved catalog videos', () => {
       expect(existsSync(`public${exercise.posterUrl}`)).toBe(true);
     }
     expect(BASE_EXERCISES_CATALOG[0].fallbackMediaUrl).toMatch(/\.gif$/);
+  });
+  it('serves 41 CC0 videos from v2 and keeps the 3 uncovered on v1', () => {
+    expect(CC0_VIDEO_IDS.size).toBe(41);
+    const uncovered = BASE_EXERCISES_CATALOG.filter((e) => e.mediaUrl?.includes('/v1/')).map((e) => e.id).sort();
+    expect(uncovered).toEqual(['ex-agachamento-bulgaro', 'ex-crucifixo-cabo', 'ex-polichinelo-cardio']);
+    for (const id of CC0_VIDEO_IDS) {
+      const entry = BASE_EXERCISES_CATALOG.find((e) => e.id === id)!;
+      expect(entry.mediaUrl).toBe(`/exercise-videos/v2/${id}.mp4`);
+      expect(entry.posterUrl).toBe(`/exercise-videos/v2/${id}.jpg`);
+    }
   });
   it('upgrades existing database rows without changing UUIDs or custom uploads', () => {
     const base = BASE_EXERCISES_CATALOG[0];

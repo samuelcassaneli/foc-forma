@@ -902,12 +902,66 @@ const ORIGINAL_EXERCISES_CATALOG: Exercise[] = [
 ];
 
 
-/** Approved originals, hosted with the app; GIFs stay available as fallback. */
+/**
+ * Exercises whose video was replaced by the CC0 library (v2, 12/dez/2026 round).
+ * Mapping source -> id in `cc0-mapping.tsv`. The ones not listed here
+ * (crucifixo no cabo, agachamento búlgaro, polichinelo) have no CC0 coverage
+ * and keep the v1 video. v1 stays published (immutable cache for old clients).
+ */
+export const CC0_VIDEO_IDS: ReadonlySet<string> = new Set([
+  'ex-flexao-solo',
+  'ex-puxada-frontal',
+  'ex-barra-fixa-neutra',
+  'ex-leg-press-45',
+  'ex-afundo-carga',
+  'ex-mesa-flexora',
+  'ex-abducao-quadril',
+  'ex-desenvolvimento-barra',
+  'ex-rosca-inversa',
+  'ex-mergulho-triceps',
+  'ex-elevacao-joelhos',
+  'ex-panturrilha-unilateral',
+  'ex-mobilidade-toracica',
+  'ex-supino-reto-barra',
+  'ex-supino-inclinado-halter',
+  'ex-peck-deck',
+  'ex-remada-curvada-barra',
+  'ex-remada-unilateral-halter',
+  'ex-puxada-triangulo',
+  'ex-face-pull',
+  'ex-agachamento-livre',
+  'ex-agachamento-goblet',
+  'ex-cadeira-extensora',
+  'ex-stiff-barra',
+  'ex-elevacao-pelvica',
+  'ex-gluteo-cabo',
+  'ex-ponte-gluteo-solo',
+  'ex-elevacao-lateral',
+  'ex-desenvolvimento-halter',
+  'ex-crucifixo-inverso',
+  'ex-rosca-direta-barra',
+  'ex-rosca-martelo',
+  'ex-rosca-scott',
+  'ex-triceps-polia-corda',
+  'ex-triceps-testa',
+  'ex-triceps-frances',
+  'ex-prancha-isometrica',
+  'ex-abdominal-dead-bug',
+  'ex-abdominal-infra',
+  'ex-panturrilha-sentado',
+  'ex-mobilidade-quadril-9090',
+]);
+
+export function catalogVideoVersion(id: string): 'v1' | 'v2' {
+  return CC0_VIDEO_IDS.has(id) ? 'v2' : 'v1';
+}
+
+/** Approved videos, hosted with the app; GIFs stay available as fallback. */
 export const BASE_EXERCISES_CATALOG: Exercise[] = ORIGINAL_EXERCISES_CATALOG.map((exercise) => ({
   ...exercise,
   mediaType: 'video',
-  mediaUrl: `/exercise-videos/v1/${exercise.id}.mp4`,
-  posterUrl: `/exercise-videos/v1/${exercise.id}.jpg`,
+  mediaUrl: `/exercise-videos/${catalogVideoVersion(exercise.id)}/${exercise.id}.mp4`,
+  posterUrl: `/exercise-videos/${catalogVideoVersion(exercise.id)}/${exercise.id}.jpg`,
   fallbackMediaUrl: exercise.mediaUrl,
 }));
 
